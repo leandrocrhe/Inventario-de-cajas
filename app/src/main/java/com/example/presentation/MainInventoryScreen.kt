@@ -1400,16 +1400,21 @@ fun MainInventoryScreen(
                                             modifier = Modifier.fillMaxWidth(),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
+                                            val activeBoxIcon = remember(activeBox.iconName) {
+                                                IconMapper.getBoxIconOption(activeBox.iconName)
+                                            }
                                             Box(
                                                 modifier = Modifier
                                                     .size(46.dp)
                                                     .clip(RoundedCornerShape(12.dp))
-                                                    .background(accentColor.copy(alpha = 0.2f)),
+                                                    .background(accentColor.copy(alpha = 0.2f))
+                                                    .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                                                    .testTag("detail_box_icon_${activeBox.id}"),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Icon(
-                                                    imageVector = IconMapper.getBoxIcon(activeBox.iconName),
-                                                    contentDescription = null,
+                                                    imageVector = activeBoxIcon.vector,
+                                                    contentDescription = activeBoxIcon.label,
                                                     tint = accentColor,
                                                     modifier = Modifier.size(24.dp)
                                                 )
@@ -1755,11 +1760,12 @@ fun MainInventoryScreen(
     }
 
     boxToMove?.let { box ->
+        val liveBoxToMove = allBoxes.find { it.id == box.id } ?: box
         MoveBoxDialog(
-            boxToMove = box,
+            boxToMove = liveBoxToMove,
             allBoxes = allBoxes,
             validator = { bId, targetParentId -> viewModel.canMoveBoxTo(bId, targetParentId) },
-            onConfirm = { targetParentId -> viewModel.executeMoveBox(box.id, targetParentId) },
+            onConfirm = { targetParentId -> viewModel.executeMoveBox(liveBoxToMove.id, targetParentId) },
             onDismiss = { viewModel.dismissMoveBoxDialog() }
         )
     }

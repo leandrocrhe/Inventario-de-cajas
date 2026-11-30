@@ -1,7 +1,10 @@
 package com.example.presentation.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,9 +112,29 @@ fun BreadcrumbBar(
                 Spacer(modifier = Modifier.width(4.dp))
 
                 val isLast = index == breadcrumbs.lastIndex
+                val boxColor = parseColorSafe(box.colorHex)
+                val boxIcon = IconMapper.getBoxIconOption(box.iconName)
                 AssistChip(
                     onClick = { onCrumbClick(box) },
                     shape = RoundedCornerShape(9999.dp),
+                    leadingIcon = {
+                        Box(
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(boxColor.copy(alpha = 0.2f))
+                                .border(1.dp, boxColor.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                                .testTag("breadcrumb_icon_${box.id}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = boxIcon.vector,
+                                contentDescription = boxIcon.label,
+                                tint = boxColor,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                    },
                     label = {
                         Text(
                             text = box.name,
@@ -122,19 +146,20 @@ fun BreadcrumbBar(
                     },
                     border = BorderStroke(
                         1.dp,
-                        if (isLast) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outlineVariant
+                        if (isLast) boxColor.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant
                     ),
                     colors = AssistChipDefaults.assistChipColors(
                         containerColor = if (isLast) {
-                            MaterialTheme.colorScheme.primaryContainer
+                            boxColor.copy(alpha = 0.14f)
                         } else {
                             MaterialTheme.colorScheme.surfaceVariant
                         },
                         labelColor = if (isLast) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
+                            MaterialTheme.colorScheme.onSurface
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
-                        }
+                        },
+                        leadingIconContentColor = boxColor
                     ),
                     modifier = Modifier.testTag("breadcrumb_${box.id}")
                 )

@@ -109,14 +109,6 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
     private val _currentBoxId = MutableStateFlow<String?>(null)
     val currentBoxId: StateFlow<String?> = _currentBoxId.asStateFlow()
 
-    // Current box entity if inside a box
-    private val _currentBox = MutableStateFlow<BoxEntity?>(null)
-    val currentBox: StateFlow<BoxEntity?> = _currentBox.asStateFlow()
-
-    // Breadcrumbs path
-    private val _breadcrumbs = MutableStateFlow<List<BoxEntity>>(emptyList())
-    val breadcrumbs: StateFlow<List<BoxEntity>> = _breadcrumbs.asStateFlow()
-
     // Search state
     private val _isSearchActive = MutableStateFlow(false)
     val isSearchActive: StateFlow<Boolean> = _isSearchActive.asStateFlow()
@@ -215,7 +207,29 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
     @OptIn(ExperimentalCoroutinesApi::class)
     val allBoxes: StateFlow<List<BoxEntity>> = _sortOption
         .flatMapLatest { sort -> repository.getAllBoxes(sort) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    // Reactive current box entity synced live with Room updates (iconName, colorHex, name, isFragile, zone)
+    val currentBox: StateFlow<BoxEntity?> = combine(_currentBoxId, allBoxes) { boxId, boxes ->
+        boxId?.let { id -> boxes.find { it.id == id } }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    // Reactive breadcrumbs path synced live with Room updates for all ancestor boxes
+    val breadcrumbs: StateFlow<List<BoxEntity>> = combine(_currentBoxId, allBoxes) { boxId, boxes ->
+        if (boxId == null) {
+            emptyList()
+        } else {
+            val map = boxes.associateBy { it.id }
+            val path = mutableListOf<BoxEntity>()
+            var current = map[boxId]
+            val visited = mutableSetOf<String>()
+            while (current != null && visited.add(current.id)) {
+                path.add(0, current)
+                current = current.parentBoxId?.let { map[it] }
+            }
+            path
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val allInventoryItems: StateFlow<List<ItemEntity>> = _sortOption
@@ -290,12 +304,8 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun openBox(boxId: String) {
-        viewModelScope.launch {
-            _currentBoxId.value = boxId
-            _currentBox.value = repository.getBoxById(boxId)
-            _breadcrumbs.value = repository.getBreadcrumbs(boxId)
-            _isSearchActive.value = false
-        }
+        _currentBoxId.value = boxId
+        _isSearchActive.value = false
     }
 
     fun navigateBack(): Boolean {
@@ -304,12 +314,12 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
             return true
         }
 
-        val currentCrumbs = _breadcrumbs.value
+        val currentCrumbs = breadcrumbs.value
         return if (currentCrumbs.size > 1) {
             val parentBox = currentCrumbs[currentCrumbs.size - 2]
             openBox(parentBox.id)
             true
-        } else if (currentCrumbs.size == 1) {
+        } else if (currentCrumbs.size == 1 || _currentBoxId.value != null) {
             navigateToRoot()
             true
         } else {
@@ -319,8 +329,6 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun navigateToRoot() {
         _currentBoxId.value = null
-        _currentBox.value = null
-        _breadcrumbs.value = emptyList()
         _isSearchActive.value = false
     }
 
@@ -493,9 +501,6 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                 )
                 _snackbarMessage.value = "Caja actualizada: $name"
-                if (_currentBoxId.value == editing.id) {
-                    _currentBox.value = repository.getBoxById(editing.id)
-                }
             } else {
                 repository.createBox(
                     name = name,
@@ -724,9 +729,6 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
                 is MoveBoxResult.Success -> {
                     _snackbarMessage.value = "Caja movida correctamente."
                     dismissMoveBoxDialog()
-                    _currentBoxId.value?.let { currentId ->
-                        _breadcrumbs.value = repository.getBreadcrumbs(currentId)
-                    }
                 }
                 is MoveBoxResult.Error -> {
                     _snackbarMessage.value = result.message
@@ -864,8 +866,6 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
                     _snackbarMessage.value = result.message
                     // Reset navigation to root to avoid stale selections
                     _currentBoxId.value = null
-                    _currentBox.value = null
-                    _breadcrumbs.value = emptyList()
                     _searchQuery.value = ""
                     _selectedCategoryFilter.value = null
                     refreshStats()
@@ -893,8 +893,6 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
                     _backupProgressState.value = BackupProgressState.Success(result.message)
                     _snackbarMessage.value = result.message
                     _currentBoxId.value = null
-                    _currentBox.value = null
-                    _breadcrumbs.value = emptyList()
                     _searchQuery.value = ""
                     _selectedCategoryFilter.value = null
                     refreshStats()

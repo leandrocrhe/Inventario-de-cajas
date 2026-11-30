@@ -1078,4 +1078,90 @@ class ExampleRobolectricTest {
             )
         )
     }
+
+    @Test
+    fun testReactiveCurrentBoxAndBreadcrumbsReflectIconAndColorUpdates(): Unit = kotlinx.coroutines.runBlocking {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val db = com.example.data.local.AppDatabase.getDatabase(app)
+
+        val parentBox = BoxEntity(
+            id = "reactive_parent",
+            name = "Estantería Taller",
+            parentBoxId = null,
+            colorHex = "#F59E0B",
+            iconName = "build",
+            zone = "Taller"
+        )
+        val childBox = BoxEntity(
+            id = "reactive_child",
+            name = "Subcaja Cables",
+            parentBoxId = "reactive_parent",
+            colorHex = "#3B82F6",
+            iconName = "cable",
+            zone = "Taller"
+        )
+        db.boxDao().insertBoxes(listOf(parentBox, childBox))
+
+        val vm = com.example.presentation.InventoryViewModel(app)
+        var attempts = 0
+        while (
+            (!vm.allBoxes.value.any { it.id == "reactive_parent" } ||
+                !vm.allBoxes.value.any { it.id == "reactive_child" }) &&
+            attempts < 80
+        ) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            kotlinx.coroutines.delay(25)
+            attempts++
+        }
+        assertTrue(vm.allBoxes.value.any { it.id == "reactive_parent" })
+        assertTrue(vm.allBoxes.value.any { it.id == "reactive_child" })
+
+        vm.openBox("reactive_child")
+        attempts = 0
+        while (vm.breadcrumbs.value.size < 2 && attempts < 80) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            kotlinx.coroutines.delay(25)
+            attempts++
+        }
+
+        assertEquals("reactive_child", vm.currentBox.value?.id)
+        assertEquals("cable", vm.currentBox.value?.iconName)
+        assertEquals("#3B82F6", vm.currentBox.value?.colorHex)
+        assertEquals(listOf("reactive_parent", "reactive_child"), vm.breadcrumbs.value.map { it.id })
+        assertEquals(listOf("build", "cable"), vm.breadcrumbs.value.map { it.iconName })
+
+        // Edit parent and child iconName + colorHex directly in Room; reactive flows must update live
+        db.boxDao().updateBox(parentBox.copy(iconName = "memory", colorHex = "#8B5CF6"))
+        db.boxDao().updateBox(childBox.copy(iconName = "headphones", colorHex = "#10B981"))
+
+        attempts = 0
+        while (
+            (vm.currentBox.value?.iconName != "headphones" ||
+                vm.breadcrumbs.value.firstOrNull()?.iconName != "memory") &&
+            attempts < 80
+        ) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            kotlinx.coroutines.delay(25)
+            attempts++
+        }
+
+        assertEquals("headphones", vm.currentBox.value?.iconName)
+        assertEquals("#10B981", vm.currentBox.value?.colorHex)
+        assertEquals(listOf("memory", "headphones"), vm.breadcrumbs.value.map { it.iconName })
+        assertEquals(listOf("#8B5CF6", "#10B981"), vm.breadcrumbs.value.map { it.colorHex })
+
+        // Verify navigateBack steps up to parent
+        assertTrue(vm.navigateBack())
+        attempts = 0
+        while (vm.currentBox.value?.id != "reactive_parent" && attempts < 80) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            kotlinx.coroutines.delay(25)
+            attempts++
+        }
+        assertEquals(listOf("reactive_parent"), vm.breadcrumbs.value.map { it.id })
+
+        db.boxDao().deleteBoxById("reactive_child")
+        db.boxDao().deleteBoxById("reactive_parent")
+        Unit
+    }
 }

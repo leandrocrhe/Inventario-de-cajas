@@ -1013,9 +1013,10 @@ fun SearchScreen(
 
                 // Section 4: 2-COLUMN GRID OF MATCHING BOXES
                 items(matchingBoxes, key = { it.id }) { box ->
+                    val childCount = allBoxes.count { it.parentBoxId == box.id }
                     val itemCount = itemsInInventory.count { it.boxId == box.id }
                     BoxGridCard(
-                        boxWithCounts = BoxWithCounts(box, 0, itemCount),
+                        boxWithCounts = BoxWithCounts(box, childCount, itemCount),
                         itemPhotos = boxItemPhotos[box.id] ?: emptyList(),
                         onClick = { onBoxClick(box.id) },
                         onMove = { onMoveBox(box) },
@@ -1116,17 +1117,29 @@ fun SearchScreen(
                                     onClick = { onItemClick(item) }
                                 )
                                 if (box != null) {
+                                    val boxColor = parseColorSafe(box.colorHex)
+                                    val boxIconOption = IconMapper.getBoxIconOption(box.iconName)
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Default.LocationOn,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(13.dp)
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(20.dp)
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(boxColor.copy(alpha = 0.18f))
+                                                .border(1.dp, boxColor.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
+                                                .testTag("search_item_box_icon_${box.id}"),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = boxIconOption.vector,
+                                                contentDescription = boxIconOption.label,
+                                                tint = boxColor,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        }
                                         Text(
                                             text = "Ubicación: ${box.name}${if (!box.zone.isNullOrBlank()) " (${box.zone})" else ""}",
                                             style = MaterialTheme.typography.labelSmall,
