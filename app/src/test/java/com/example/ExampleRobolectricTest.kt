@@ -1014,4 +1014,68 @@ class ExampleRobolectricTest {
         dbFile.delete()
         Unit
     }
+
+    @Test
+    fun testBoxGridCardBadgeIconMappingAndContrast() {
+        // 1. All 12 box icons resolve directly with concise shortLabel and matching vector
+        val expectedLabels = mapOf(
+            "inventory_2" to "Estándar",
+            "build" to "Taller",
+            "memory" to "Electrónica",
+            "cable" to "Cables",
+            "folder" to "Documentos",
+            "home" to "Hogar",
+            "headphones" to "Audio",
+            "lightbulb" to "Iluminación",
+            "cleaning_services" to "Limpieza",
+            "menu_book" to "Manuales",
+            "description" to "Oficina",
+            "package_2" to "Miscelánea"
+        )
+        expectedLabels.forEach { (key, expectedShort) ->
+            val resolved = com.example.presentation.components.IconMapper.getBoxIconOption(key)
+            assertEquals(expectedShort, resolved.shortLabel)
+            assertEquals(com.example.presentation.components.IconMapper.getBoxIcon(key), resolved.vector)
+        }
+
+        // 2. Null, blank, and unknown iconName safely fall back to Estándar / Caja
+        listOf(null, "", "   ", "nonexistent_icon_xyz").forEach { invalidKey ->
+            val fallback = com.example.presentation.components.IconMapper.getBoxIconOption(invalidKey)
+            assertEquals("inventory_2", fallback.key)
+            assertEquals("Estándar", fallback.shortLabel)
+            assertEquals("Estándar / Caja", fallback.label)
+        }
+
+        // 3. Semantic color fallback for blank/invalid hex + contrast color computation
+        val defaultAmber = com.example.presentation.components.parseColorSafe("")
+        assertEquals(androidx.compose.ui.graphics.Color(0xFFF59E0B), defaultAmber)
+        assertEquals(
+            androidx.compose.ui.graphics.Color(0xFF14100D),
+            com.example.presentation.components.computeContrastingBadgeContentColor(defaultAmber)
+        )
+        assertEquals(
+            androidx.compose.ui.graphics.Color(0xFF14100D),
+            com.example.presentation.components.computeContrastingBadgeContentColor(
+                androidx.compose.ui.graphics.Color(0xFFFFB77C)
+            )
+        )
+        assertEquals(
+            androidx.compose.ui.graphics.Color.White,
+            com.example.presentation.components.computeContrastingBadgeContentColor(
+                androidx.compose.ui.graphics.Color(0xFF64748B)
+            )
+        )
+        assertEquals(
+            androidx.compose.ui.graphics.Color.White,
+            com.example.presentation.components.computeContrastingBadgeContentColor(
+                androidx.compose.ui.graphics.Color(0xFF6366F1)
+            )
+        )
+        assertEquals(
+            androidx.compose.ui.graphics.Color.White,
+            com.example.presentation.components.computeContrastingBadgeContentColor(
+                androidx.compose.ui.graphics.Color(0xFF181512)
+            )
+        )
+    }
 }

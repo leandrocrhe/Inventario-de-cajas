@@ -148,7 +148,7 @@ object IconMapper {
         BoxIconOption("inventory_2", "Estándar / Caja", "Estándar", Icons.Default.Inventory2),
         BoxIconOption("build", "Herramientas / Taller", "Taller", Icons.Default.Build),
         BoxIconOption("memory", "Electrónica / Tech", "Electrónica", Icons.Default.Memory),
-        BoxIconOption("cable", "Cables / Red", "Cables / Red", Icons.Default.Cable),
+        BoxIconOption("cable", "Cables / Red", "Cables", Icons.Default.Cable),
         BoxIconOption("folder", "Documentos / Archivos", "Documentos", Icons.Default.Folder),
         BoxIconOption("home", "Hogar / Repuestos", "Hogar", Icons.Default.Home)
     )
@@ -177,12 +177,24 @@ object IconMapper {
                 "bolt" -> additionalBoxIcons[1]
                 "badge" -> additionalBoxIcons[4]
                 "category" -> additionalBoxIcons[5]
-                else -> BoxIconOption(
-                    key = key,
-                    label = getOption(key)?.label ?: "Estándar / Caja",
-                    shortLabel = getOption(key)?.label ?: "Caja",
-                    vector = iconMap[key] ?: legacyAliasMap[key] ?: Icons.Default.Inventory2
-                )
+                else -> {
+                    val curatedMatch = getOption(key)
+                    if (curatedMatch != null) {
+                        BoxIconOption(
+                            key = curatedMatch.key,
+                            label = curatedMatch.label,
+                            shortLabel = curatedMatch.label,
+                            vector = curatedMatch.vector
+                        )
+                    } else {
+                        val legacyVector = legacyAliasMap[key]
+                        if (legacyVector == Icons.Default.AllInbox) {
+                            additionalBoxIcons.last()
+                        } else {
+                            primaryBoxIcons.first()
+                        }
+                    }
+                }
             }
     }
 

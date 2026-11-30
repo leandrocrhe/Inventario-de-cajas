@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -78,7 +79,8 @@ import com.example.domain.util.TagUtils
 
 fun parseColorSafe(hex: String, fallback: Color = Color(0xFFF59E0B)): Color {
     return try {
-        val cleanHex = hex.removePrefix("#")
+        val cleanHex = hex.trim().removePrefix("#")
+        if (cleanHex.isEmpty()) return fallback
         val longVal = cleanHex.toLong(16)
         if (cleanHex.length == 6) {
             Color(longVal or 0xFF000000)
@@ -88,6 +90,17 @@ fun parseColorSafe(hex: String, fallback: Color = Color(0xFFF59E0B)): Color {
     } catch (_: Exception) {
         fallback
     }
+}
+
+fun computeContrastingBadgeContentColor(backgroundColor: Color): Color {
+    val bgLum = backgroundColor.luminance()
+    val darkInk = Color(0xFF14100D)
+    val whiteInk = Color.White
+    val darkLum = darkInk.luminance()
+    val whiteLum = whiteInk.luminance()
+    val contrastWithDark = (maxOf(bgLum, darkLum) + 0.05f) / (minOf(bgLum, darkLum) + 0.05f)
+    val contrastWithWhite = (maxOf(bgLum, whiteLum) + 0.05f) / (minOf(bgLum, whiteLum) + 0.05f)
+    return if (contrastWithDark >= contrastWithWhite) darkInk else whiteInk
 }
 
 /**
@@ -179,11 +192,14 @@ fun BoxGridCard(
 ) {
     val box = boxWithCounts.box
     val tagColor = remember(box.colorHex) { parseColorSafe(box.colorHex) }
-    val semanticColor = remember(box.colorHex) { resolveSemanticBoxColor(box.colorHex) }
-    val displayCatColor = remember(categoryColorHex, tagColor) {
+    val boxIconOption = remember(box.iconName) { IconMapper.getBoxIconOption(box.iconName) }
+    val badgeBgColor = remember(categoryColorHex, tagColor) {
         categoryColorHex?.let { parseColorSafe(it) } ?: tagColor
     }
-    val catLabel = categoryName ?: semanticColor.shortBadge
+    val badgeContentColor = remember(badgeBgColor) {
+        computeContrastingBadgeContentColor(badgeBgColor)
+    }
+    val badgeLabel = categoryName?.takeIf { it.isNotBlank() } ?: boxIconOption.shortLabel
 
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -279,32 +295,39 @@ fun BoxGridCard(
                         )
                 )
 
-                // Top-Left Semantic Tag Badge
+                // Top-Left Representative Icon + Semantic Color Pill (fixed with or without photo)
                 Surface(
-                    shape = RoundedCornerShape(9999.dp),
-                    color = displayCatColor.copy(alpha = 0.92f),
+                    shape = CircleShape,
+                    color = badgeBgColor.copy(alpha = 0.94f),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        badgeContentColor.copy(alpha = 0.2f)
+                    ),
                     shadowElevation = 2.dp,
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(8.dp)
+                        .padding(start = 8.dp, top = 8.dp, end = 44.dp)
+                        .testTag("box_icon_badge_${box.id}")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
-                            imageVector = IconMapper.getBoxIcon(box.iconName),
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(11.dp)
+                            imageVector = boxIconOption.vector,
+                            contentDescription = boxIconOption.label,
+                            tint = badgeContentColor,
+                            modifier = Modifier.size(12.dp)
                         )
-                        Spacer(modifier = Modifier.width(3.dp))
                         Text(
-                            text = catLabel,
+                            text = badgeLabel,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            fontSize = 10.sp
+                            color = badgeContentColor,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
