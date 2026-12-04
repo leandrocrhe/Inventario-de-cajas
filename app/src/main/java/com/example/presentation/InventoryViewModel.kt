@@ -13,6 +13,8 @@ import com.example.data.local.entity.ItemEntity
 import com.example.data.local.entity.SearchHistoryEntity
 import com.example.data.repository.CategoryStat
 import com.example.data.repository.InventoryRepository
+import com.example.domain.model.BoxDisplayFormat
+import com.example.domain.model.BoxGroupingMode
 import com.example.domain.model.InventorySortOption
 import com.example.domain.usecase.MoveBoxResult
 import com.example.domain.util.TagStat
@@ -54,11 +56,7 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val repository = InventoryRepository(AppDatabase.getDatabase(application))
 
-    // Layout view mode (Grid vs List)
-    private val _isGridView = MutableStateFlow(true)
-    val isGridView: StateFlow<Boolean> = _isGridView.asStateFlow()
-
-    // Preferences: Theme mode (System auto, Dark, Light)
+    // Preferences: Unified view, grouping, grid density & theme
     private val prefs = application.getSharedPreferences("inventory_user_prefs", Context.MODE_PRIVATE)
 
     private val _themeMode = MutableStateFlow(
@@ -75,19 +73,53 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
         prefs.edit().putString("theme_mode", mode.name).apply()
     }
 
-    // Preferences: Default view mode and grid density
-    private val _boxViewMode = MutableStateFlow("Portadas")
-    val boxViewMode: StateFlow<String> = _boxViewMode.asStateFlow()
+    private val _groupingMode = MutableStateFlow(
+        BoxGroupingMode.fromStored(prefs.getString("box_grouping_mode", BoxGroupingMode.POR_ZONAS.name))
+    )
+    val groupingMode: StateFlow<BoxGroupingMode> = _groupingMode.asStateFlow()
 
-    private val _gridColumns = MutableStateFlow(2)
-    val gridColumns: StateFlow<Int> = _gridColumns.asStateFlow()
-
-    fun setBoxViewMode(mode: String) {
-        _boxViewMode.value = mode
+    fun setGroupingMode(mode: BoxGroupingMode) {
+        _groupingMode.value = mode
+        prefs.edit().putString("box_grouping_mode", mode.name).apply()
     }
 
+    private val _displayFormat = MutableStateFlow(
+        BoxDisplayFormat.fromStored(
+            prefs.getString("box_display_format", prefs.getString("box_view_mode", BoxDisplayFormat.CUADRICULA.name))
+        )
+    )
+    val displayFormat: StateFlow<BoxDisplayFormat> = _displayFormat.asStateFlow()
+
+    fun setDisplayFormat(format: BoxDisplayFormat) {
+        _displayFormat.value = format
+        prefs.edit()
+            .putString("box_display_format", format.name)
+            .putString("box_view_mode", format.legacySettingsKey)
+            .apply()
+    }
+
+    private val _gridColumns = MutableStateFlow(
+        prefs.getInt("grid_columns", 2).let { if (it == 3) 3 else 2 }
+    )
+    val gridColumns: StateFlow<Int> = _gridColumns.asStateFlow()
+
     fun setGridColumns(cols: Int) {
-        _gridColumns.value = cols
+        val sanitized = if (cols == 3) 3 else 2
+        _gridColumns.value = sanitized
+        prefs.edit().putInt("grid_columns", sanitized).apply()
+    }
+
+    // Derived compatibility bridges for legacy callers/tests
+    val isGridView: StateFlow<Boolean> = _displayFormat
+        .map { it != BoxDisplayFormat.LISTA_DENSA }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, _displayFormat.value != BoxDisplayFormat.LISTA_DENSA)
+
+    val boxViewMode: StateFlow<String> = _displayFormat
+        .map { it.legacySettingsKey }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, _displayFormat.value.legacySettingsKey)
+
+    fun setBoxViewMode(mode: String) {
+        setDisplayFormat(BoxDisplayFormat.fromStored(mode))
     }
 
     // Inventory sort preference (Fecha de creación, Nombre A-Z, Más recientes)
@@ -250,6 +282,10 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
     val loanedItems: StateFlow<List<ItemEntity>> = repository.getLoanedItems()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val loanedCountsByBox: StateFlow<Map<String, Int>> = loanedItems
+        .map { items -> items.groupingBy { it.boxId }.eachCount() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
     val boxItemPhotos: StateFlow<Map<String, List<String>>> = repository.getAllItemsWithPhotos()
         .map { items ->
             items.filter { !it.primaryPhotoUri.isNullOrBlank() }
@@ -300,7 +336,12 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun toggleViewMode() {
-        _isGridView.value = !_isGridView.value
+        val next = when (_displayFormat.value) {
+            BoxDisplayFormat.DOSSIER -> BoxDisplayFormat.CUADRICULA
+            BoxDisplayFormat.CUADRICULA -> BoxDisplayFormat.LISTA_DENSA
+            BoxDisplayFormat.LISTA_DENSA -> BoxDisplayFormat.DOSSIER
+        }
+        setDisplayFormat(next)
     }
 
     fun openBox(boxId: String) {

@@ -55,6 +55,8 @@ import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.ViewDay
+import com.example.domain.model.BoxDisplayFormat
 import com.example.ui.theme.ThemeMode
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -62,6 +64,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -97,9 +100,11 @@ fun SettingsScreen(
     totalItemUnitsCount: Int = 0,
     storageUsageMb: String = "1.4 MB",
     onRefreshStorageStats: (() -> Unit)? = null,
-    boxViewMode: String = "Portadas",
+    boxViewMode: String = "Cuadrícula",
+    displayFormat: BoxDisplayFormat = BoxDisplayFormat.fromStored(boxViewMode),
     gridColumns: Int = 2,
     onViewModeChange: (String) -> Unit = {},
+    onDisplayFormatChange: ((BoxDisplayFormat) -> Unit)? = null,
     onGridColumnsChange: (Int) -> Unit = {},
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     onThemeModeChange: (ThemeMode) -> Unit = {},
@@ -116,8 +121,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var currentBoxViewMode by remember(boxViewMode) { mutableStateOf(boxViewMode) }
-    var currentGridCols by remember(gridColumns) { mutableStateOf(gridColumns) }
+    val currentGridCols = if (gridColumns == 3) 3 else 2
     var cacheSizeText by remember { mutableStateOf("Calculando...") }
     var storageUsageText by remember { mutableStateOf(storageUsageMb) }
     var deviceTotalBytes by remember { mutableLongStateOf(0L) }
@@ -569,7 +573,7 @@ fun SettingsScreen(
                 Icon(
                     imageVector = Icons.Outlined.Palette,
                     contentDescription = null,
-                    tint = Color(0xFFFFB77C),
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -577,7 +581,7 @@ fun SettingsScreen(
                     text = "Apariencia y Visualización",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium,
-                    color = Color(0xFFECE0DA)
+                    color = MaterialTheme.colorScheme.onBackground
                 )
             }
 
@@ -680,10 +684,10 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(1.dp)
-                            .background(Color(0xFF2C2622))
+                            .background(MaterialTheme.colorScheme.outlineVariant)
                     )
 
-                    // Option 2: Vista predeterminada de cajas (Portadas, Mosaico, Densa)
+                    // Option 2: Vista predeterminada de cajas (Dossier, Cuadrícula, Lista Densa)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -702,10 +706,10 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = currentBoxViewMode,
+                                text = displayFormat.shortLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFFFB77C)
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
 
@@ -714,46 +718,48 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             val viewOptions = listOf(
-                                Triple("Portadas", Icons.Outlined.PhotoLibrary, "portadas"),
-                                Triple("Mosaico", Icons.Outlined.GridOn, "mosaico"),
-                                Triple("Densa", Icons.AutoMirrored.Outlined.ViewList, "densa")
+                                BoxDisplayFormat.DOSSIER to Icons.Outlined.ViewDay,
+                                BoxDisplayFormat.CUADRICULA to Icons.Outlined.GridView,
+                                BoxDisplayFormat.LISTA_DENSA to Icons.AutoMirrored.Outlined.ViewList
                             )
 
-                            viewOptions.forEach { (label, icon, _) ->
-                                val isSelected = currentBoxViewMode == label
+                            viewOptions.forEach { (format, icon) ->
+                                val isSelected = displayFormat == format
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (isSelected) Color(0xFF8B4A00) else Color(0xFF1C1814),
+                                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                                     border = BorderStroke(
                                         1.dp,
-                                        if (isSelected) Color(0xFFFFB77C) else Color(0xFF2C2622)
+                                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
+                                        .minimumInteractiveComponentSize()
                                         .clip(RoundedCornerShape(12.dp))
                                         .clickable {
-                                            currentBoxViewMode = label
-                                            onViewModeChange(label)
+                                            onDisplayFormatChange?.invoke(format)
+                                            onViewModeChange(format.legacySettingsKey)
                                         }
-                                        .testTag("view_mode_$label")
+                                        .testTag("view_mode_${format.name.lowercase()}")
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
                                         horizontalArrangement = Arrangement.Center,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
                                             imageVector = icon,
                                             contentDescription = null,
-                                            tint = if (isSelected) Color(0xFFFFFFFF) else Color(0xFFA89F95),
+                                            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(16.dp)
                                         )
-                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Spacer(modifier = Modifier.width(5.dp))
                                         Text(
-                                            text = label,
+                                            text = format.shortLabel,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) Color(0xFFFFFFFF) else Color(0xFFA89F95)
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
                                         )
                                     }
                                 }
@@ -765,7 +771,7 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(1.dp)
-                            .background(Color(0xFF2C2622))
+                            .background(MaterialTheme.colorScheme.outlineVariant)
                     )
 
                     // Option 3: Densidad de cuadrícula (2 cols, 3 cols)
@@ -784,7 +790,7 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Distribución en pantalla móvil",
+                                text = "Columnas en formato Cuadrícula Fotos",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -792,8 +798,8 @@ fun SettingsScreen(
 
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF1C1814),
-                            border = BorderStroke(1.dp, Color(0xFF2C2622))
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Row(
                                 modifier = Modifier.padding(3.dp),
@@ -803,11 +809,12 @@ fun SettingsScreen(
                                     val isSelected = currentGridCols == cols
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = if (isSelected) Color(0xFF8B4A00) else Color.Transparent,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                        border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)) else null,
                                         modifier = Modifier
+                                            .minimumInteractiveComponentSize()
                                             .clip(RoundedCornerShape(8.dp))
                                             .clickable {
-                                                currentGridCols = cols
                                                 onGridColumnsChange(cols)
                                             }
                                             .testTag("cols_$cols")
@@ -815,9 +822,9 @@ fun SettingsScreen(
                                         Text(
                                             text = "$cols cols",
                                             style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isSelected) Color(0xFFFFFFFF) else Color(0xFFA89F95),
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
                                         )
                                     }
                                 }

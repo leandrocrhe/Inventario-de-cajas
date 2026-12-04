@@ -42,28 +42,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
-import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddBox
-import androidx.compose.material.icons.filled.AutoAwesomeMosaic
 import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PostAdd
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
@@ -80,15 +69,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -96,7 +81,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -112,29 +96,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.local.dao.BoxWithCounts
 import com.example.data.local.entity.BoxEntity
 import com.example.data.local.entity.ItemEntity
+import com.example.domain.model.BoxDisplayFormat
+import com.example.domain.model.BoxGroupingMode
 import com.example.domain.model.InventorySortOption
 import com.example.presentation.components.BackupDialog
-import com.example.presentation.components.BoxCard
-import com.example.presentation.components.BoxGridCard
-import com.example.presentation.components.FragileBoxBadge
+import com.example.presentation.components.BoxesFormatSection
 import com.example.presentation.components.BreadcrumbBar
 import com.example.presentation.components.CategoryManagementBottomSheet
 import com.example.presentation.components.DeleteConfirmDialog
 import com.example.presentation.components.EditBoxDialog
 import com.example.presentation.components.EditItemDialog
+import com.example.presentation.components.FragileBoxBadge
 import com.example.presentation.components.IconMapper
 import com.example.presentation.components.ItemCard
 import com.example.presentation.components.ItemGridCard
@@ -145,10 +130,12 @@ import com.example.presentation.components.MoveItemDialog
 import com.example.presentation.components.ObjectDetailSheet
 import com.example.presentation.components.SearchScreen
 import com.example.presentation.components.SettingsScreen
-import com.example.presentation.components.SettingsView
 import com.example.presentation.components.StatsDashboardDialog
 import com.example.presentation.components.TagManagementBottomSheet
+import com.example.presentation.components.ViewSettingsPopover
 import com.example.presentation.components.ZonesView
+import com.example.presentation.components.boxesFormatItems
+import com.example.presentation.components.displayFormatIcon
 import com.example.presentation.components.parseColorSafe
 
 enum class AppBottomTab {
@@ -156,19 +143,6 @@ enum class AppBottomTab {
     ZONAS,
     PRESTAMOS,
     AJUSTES
-}
-
-enum class GroupingFilterMode {
-    POR_ZONAS,
-    CATEGORIAS,
-    RECIENTES
-}
-
-enum class DateFilterMode(val label: String) {
-    RECENT("Recientes"),
-    LAST_7_DAYS("7 días"),
-    LAST_30_DAYS("30 días"),
-    TODAY("Hoy")
 }
 
 /**
@@ -181,7 +155,9 @@ fun MainInventoryScreen(
     viewModel: InventoryViewModel = viewModel()
 ) {
     val context = LocalContext.current
-    val isGridView by viewModel.isGridView.collectAsState()
+    val groupingMode by viewModel.groupingMode.collectAsState()
+    val displayFormat by viewModel.displayFormat.collectAsState()
+    val gridColumns by viewModel.gridColumns.collectAsState()
     val currentBoxId by viewModel.currentBoxId.collectAsState()
     val currentBox by viewModel.currentBox.collectAsState()
     val breadcrumbs by viewModel.breadcrumbs.collectAsState()
@@ -192,14 +168,13 @@ fun MainInventoryScreen(
     val categories by viewModel.allCategories.collectAsState()
     val allZones by viewModel.allZones.collectAsState()
     val boxItemPhotos by viewModel.boxItemPhotos.collectAsState()
+    val loanedCountsByBox by viewModel.loanedCountsByBox.collectAsState()
     val prefilledZone by viewModel.prefilledZone.collectAsState()
 
     val isSearchActive by viewModel.isSearchActive.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val selectedCategoryFilter by viewModel.selectedCategoryFilter.collectAsState()
     val searchResultsItems by viewModel.searchResultsItems.collectAsState()
-    val searchResultsBoxes by viewModel.searchResultsBoxes.collectAsState()
-    val recentSearches by viewModel.recentSearches.collectAsState()
 
     val totalBoxesCount by viewModel.totalBoxesCount.collectAsState()
     val totalItemsCount by viewModel.totalItemsCount.collectAsState()
@@ -228,7 +203,6 @@ fun MainInventoryScreen(
     val backupDialogInitialTab by viewModel.backupDialogInitialTab.collectAsState()
     val backupProgressState by viewModel.backupProgressState.collectAsState()
     val boxViewMode by viewModel.boxViewMode.collectAsState()
-    val gridColumns by viewModel.gridColumns.collectAsState()
     val storageUsageMb by viewModel.storageUsageMb.collectAsState()
     val themeMode by viewModel.themeMode.collectAsState()
     val sortOption by viewModel.sortOption.collectAsState()
@@ -239,12 +213,9 @@ fun MainInventoryScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var currentBottomTab by remember { mutableStateOf(AppBottomTab.CAJAS) }
     var isSearchAndFilterOpen by remember { mutableStateOf(false) }
-    var groupingFilter by remember { mutableStateOf(GroupingFilterMode.POR_ZONAS) }
+    var isViewPopoverOpen by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableIntStateOf(0) } // 0: Todo, 1: Subcajas, 2: Objetos
     var fabMenuExpanded by remember { mutableStateOf(false) }
-    var isSearchBarVisible by remember { mutableStateOf(false) }
-    var showCategoryFilterRow by remember { mutableStateOf(false) }
-    var selectedDateFilter by remember { mutableStateOf<DateFilterMode?>(null) }
 
     // Map of collapsed state per zone name
     val collapsedZones = remember { mutableStateMapOf<String, Boolean>() }
@@ -253,6 +224,56 @@ fun MainInventoryScreen(
 
     // Selected item for rich Object Detail Sheet (Stitch AI Modal 2)
     var selectedItemForDetail by remember { mutableStateOf<ItemEntity?>(null) }
+
+    // Zone grouping computed once for both Popover counts and Root view
+    val zoneGroups = remember(currentBoxId, rootBoxesWithCounts, allZones, sortOption) {
+        if (currentBoxId != null) {
+            emptyList()
+        } else {
+            val assignedZones = rootBoxesWithCounts.mapNotNull {
+                it.box.zone?.trim()?.takeIf { z -> z.isNotEmpty() && !z.equals("null", ignoreCase = true) }
+            }.distinct()
+            val allKnownZones = (allZones.filter { it.isNotBlank() && !it.equals("null", ignoreCase = true) } + assignedZones).distinct()
+
+            val map = linkedMapOf<String, MutableList<BoxWithCounts>>()
+            allKnownZones.forEach { z -> map[z] = mutableListOf() }
+            val unassigned = mutableListOf<BoxWithCounts>()
+
+            rootBoxesWithCounts.forEach { bwc ->
+                val z = bwc.box.zone?.trim()
+                if (!z.isNullOrBlank() && !z.equals("null", ignoreCase = true)) {
+                    map.getOrPut(z) { mutableListOf() }.add(bwc)
+                } else {
+                    unassigned.add(bwc)
+                }
+            }
+
+            val namedZones = map.entries
+                .filter { (zName, boxes) -> boxes.isNotEmpty() || allZones.contains(zName) }
+                .map { it.key to it.value.toList() }
+
+            val sortedNamedZones = when (sortOption) {
+                InventorySortOption.NAME_ASC -> namedZones.sortedBy { it.first.lowercase() }
+                InventorySortOption.CREATED_DATE -> namedZones.sortedWith(
+                    compareBy<Pair<String, List<BoxWithCounts>>> { (_, boxes) ->
+                        boxes.minOfOrNull { it.box.createdAt } ?: Long.MAX_VALUE
+                    }.thenBy { it.first.lowercase() }
+                )
+                InventorySortOption.MOST_RECENT -> namedZones.sortedWith(
+                    compareByDescending<Pair<String, List<BoxWithCounts>>> { (_, boxes) ->
+                        boxes.maxOfOrNull { it.box.createdAt } ?: Long.MIN_VALUE
+                    }.thenBy { it.first.lowercase() }
+                )
+            }
+
+            val result = sortedNamedZones.toMutableList()
+            if (unassigned.isNotEmpty()) {
+                result.add("Cajas sin zona asignada" to unassigned)
+            }
+            result.toList()
+        }
+    }
+    val activeZonesCount = remember(zoneGroups) { zoneGroups.count { it.second.isNotEmpty() } }
 
     // Map to cache box paths for search results and item badges
     val boxPaths = remember { mutableStateMapOf<String, String>() }
@@ -265,9 +286,12 @@ fun MainInventoryScreen(
         }
     }
 
-    // Intercept back button for nested navigation, tabs, search, and detail modal
-    BackHandler(enabled = isTagManagementOpen || isCategoryManagementOpen || selectedItemForDetail != null || isSearchAndFilterOpen || isSearchActive || searchQuery.isNotBlank() || currentBottomTab != AppBottomTab.CAJAS || currentBoxId != null) {
+    // Intercept back button for nested navigation, tabs, popover, search, and detail modal
+    BackHandler(enabled = isViewPopoverOpen || isTagManagementOpen || isCategoryManagementOpen || selectedItemForDetail != null || isSearchAndFilterOpen || isSearchActive || searchQuery.isNotBlank() || currentBottomTab != AppBottomTab.CAJAS || currentBoxId != null) {
         when {
+            isViewPopoverOpen -> {
+                isViewPopoverOpen = false
+            }
             isTagManagementOpen -> {
                 viewModel.closeTagManagement()
             }
@@ -300,7 +324,7 @@ fun MainInventoryScreen(
         }
     }
 
-    val isFiltering = searchQuery.isNotBlank() || isSearchActive || selectedCategoryFilter != null || selectedDateFilter != null
+    val isFiltering = searchQuery.isNotBlank() || isSearchActive || selectedCategoryFilter != null
 
     Scaffold(
         topBar = {
@@ -350,14 +374,14 @@ fun MainInventoryScreen(
                                     modifier = Modifier
                                         .size(38.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFF181512))
-                                        .border(1.dp, Color(0xFF2C2622), CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                                         .testTag("nav_back_button")
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                         contentDescription = "Atrás",
-                                        tint = Color(0xFFECE0DA),
+                                        tint = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -367,8 +391,8 @@ fun MainInventoryScreen(
                                     modifier = Modifier
                                         .size(38.dp)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(Color(0xFF241B14))
-                                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f), RoundedCornerShape(10.dp)),
+                                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f))
+                                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f), RoundedCornerShape(10.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -391,7 +415,7 @@ fun MainInventoryScreen(
                                     },
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White,
+                                    color = MaterialTheme.colorScheme.onBackground,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -400,95 +424,101 @@ fun MainInventoryScreen(
                                         AppBottomTab.ZONAS -> "${allZones.size} zonas · $totalBoxesCount cajas"
                                         AppBottomTab.PRESTAMOS -> "$totalLoanedCount en préstamo"
                                         AppBottomTab.AJUSTES -> "Preferencias y respaldos"
-                                        AppBottomTab.CAJAS -> if (currentBoxId == null) "Cajas" else "${rootBoxesWithCounts.size} subcajas · ${itemsInBox.size} objetos"
+                                        AppBottomTab.CAJAS -> if (currentBoxId == null) {
+                                            "$totalBoxesCount cajas · $totalItemsCount objetos (${totalItemUnitsCount ?: 0} uds)"
+                                        } else {
+                                            "${rootBoxesWithCounts.size} subcajas · ${itemsInBox.size} objetos"
+                                        }
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFFA89F95),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
 
-                        // Right Action Controls matching prototype: View Switcher Pill + Search + Filter
+                        // Right Action Controls: Dynamic View Button (+ Popover) + Search + Filter Tune
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             if (currentBottomTab == AppBottomTab.CAJAS) {
-                                // View Switcher Capsule (Mosaico / Cuadrícula / Lista)
-                                Surface(
-                                    shape = RoundedCornerShape(9999.dp),
-                                    color = Color(0xFF181512),
-                                    border = BorderStroke(1.dp, Color(0xFF2C2622)),
-                                    modifier = Modifier.padding(end = 4.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(2.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                Box {
+                                    IconButton(
+                                        onClick = { isViewPopoverOpen = !isViewPopoverOpen },
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                                            .border(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                                                CircleShape
+                                            )
+                                            .testTag("toggle_view_mode_button")
                                     ) {
-                                        // Cuadrícula con portada (Active Amber in design)
-                                        IconButton(
-                                            onClick = { if (!isGridView) viewModel.toggleViewMode() },
-                                            modifier = Modifier
-                                                .size(28.dp)
-                                                .clip(CircleShape)
-                                                .background(if (isGridView) MaterialTheme.colorScheme.primary else Color.Transparent)
-                                                .testTag("toggle_view_mode_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.GridView,
-                                                contentDescription = "Cuadrícula con portada",
-                                                tint = if (isGridView) Color(0xFF2F1500) else Color(0xFFA89F95),
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-
-                                        // Lista compacta
-                                        IconButton(
-                                            onClick = { if (isGridView) viewModel.toggleViewMode() },
-                                            modifier = Modifier
-                                                .size(28.dp)
-                                                .clip(CircleShape)
-                                                .background(if (!isGridView) MaterialTheme.colorScheme.primary else Color.Transparent)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.ViewList,
-                                                contentDescription = "Lista compacta",
-                                                tint = if (!isGridView) Color(0xFF2F1500) else Color(0xFFA89F95),
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
+                                        Icon(
+                                            imageVector = displayFormatIcon(displayFormat),
+                                            contentDescription = "Configuración de vista (${displayFormat.title})",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
                                     }
+
+                                    ViewSettingsPopover(
+                                        expanded = isViewPopoverOpen,
+                                        groupingMode = groupingMode,
+                                        displayFormat = displayFormat,
+                                        gridColumns = gridColumns,
+                                        activeZonesCount = activeZonesCount,
+                                        totalBoxesCount = rootBoxesWithCounts.size,
+                                        showGroupingSection = currentBoxId == null,
+                                        onSelectGrouping = { viewModel.setGroupingMode(it) },
+                                        onSelectFormat = { viewModel.setDisplayFormat(it) },
+                                        onDismiss = { isViewPopoverOpen = false }
+                                    )
                                 }
 
                                 // Search Button -> opens SearchScreen
                                 IconButton(
-                                    onClick = { isSearchAndFilterOpen = true },
+                                    onClick = {
+                                        isViewPopoverOpen = false
+                                        isSearchAndFilterOpen = true
+                                    },
                                     modifier = Modifier
-                                        .size(36.dp)
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .border(1.dp, Color(0xFF3B82F6).copy(alpha = 0.35f), CircleShape)
                                         .testTag("btn_open_search")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Search,
                                         contentDescription = "Buscar",
-                                        tint = Color(0xFFA89F95),
-                                        modifier = Modifier.size(20.dp)
+                                        tint = Color(0xFF60A5FA),
+                                        modifier = Modifier.size(19.dp)
                                     )
                                 }
 
                                 // Filter Button (Tune) -> opens SearchScreen
                                 IconButton(
-                                    onClick = { isSearchAndFilterOpen = true },
+                                    onClick = {
+                                        isViewPopoverOpen = false
+                                        isSearchAndFilterOpen = true
+                                    },
                                     modifier = Modifier
-                                        .size(36.dp)
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .border(1.dp, Color(0xFF10B981).copy(alpha = 0.35f), CircleShape)
                                         .testTag("btn_open_tune")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Tune,
-                                        contentDescription = "Filtros",
-                                        tint = Color(0xFFA89F95),
-                                        modifier = Modifier.size(20.dp)
+                                        contentDescription = "Filtros avanzados",
+                                        tint = Color(0xFF10B981),
+                                        modifier = Modifier.size(19.dp)
                                     )
                                 }
                             }
@@ -536,8 +566,8 @@ fun MainInventoryScreen(
                                 if (isFiltering) {
                                     viewModel.setSearchQuery("")
                                     viewModel.setSearchActive(false)
-                                    isSearchBarVisible = false
                                 }
+                                isViewPopoverOpen = false
                                 isSearchAndFilterOpen = false
                                 currentBottomTab = AppBottomTab.CAJAS
                             }
@@ -546,7 +576,7 @@ fun MainInventoryScreen(
                         Icon(
                             imageVector = Icons.Default.Inventory2,
                             contentDescription = "Cajas",
-                            tint = if (isCajasActive) MaterialTheme.colorScheme.primary else Color(0xFFA89F95),
+                            tint = if (isCajasActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.height(2.dp))
@@ -554,7 +584,7 @@ fun MainInventoryScreen(
                             text = "Cajas",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (isCajasActive) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isCajasActive) MaterialTheme.colorScheme.primary else Color(0xFFA89F95),
+                            color = if (isCajasActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp
                         )
                     }
@@ -566,13 +596,17 @@ fun MainInventoryScreen(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable { isSearchAndFilterOpen = false; currentBottomTab = AppBottomTab.ZONAS }
+                            .clickable {
+                                isViewPopoverOpen = false
+                                isSearchAndFilterOpen = false
+                                currentBottomTab = AppBottomTab.ZONAS
+                            }
                             .padding(vertical = 4.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.GridView,
                             contentDescription = "Zonas",
-                            tint = if (isZonasActive) MaterialTheme.colorScheme.primary else Color(0xFFA89F95),
+                            tint = if (isZonasActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.height(2.dp))
@@ -580,7 +614,7 @@ fun MainInventoryScreen(
                             text = "Zonas",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (isZonasActive) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isZonasActive) MaterialTheme.colorScheme.primary else Color(0xFFA89F95),
+                            color = if (isZonasActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp
                         )
                     }
@@ -592,14 +626,18 @@ fun MainInventoryScreen(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable { isSearchAndFilterOpen = false; currentBottomTab = AppBottomTab.PRESTAMOS }
+                            .clickable {
+                                isViewPopoverOpen = false
+                                isSearchAndFilterOpen = false
+                                currentBottomTab = AppBottomTab.PRESTAMOS
+                            }
                             .padding(vertical = 4.dp)
                     ) {
                         Box {
                             Icon(
                                 imageVector = Icons.Default.SwapHoriz,
                                 contentDescription = "Préstamos",
-                                tint = if (isPrestamosActive) MaterialTheme.colorScheme.primary else Color(0xFFA89F95),
+                                tint = if (isPrestamosActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(22.dp)
                             )
                             if (totalLoanedCount > 0) {
@@ -617,7 +655,7 @@ fun MainInventoryScreen(
                             text = "Préstamos",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (isPrestamosActive) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isPrestamosActive) MaterialTheme.colorScheme.primary else Color(0xFFA89F95),
+                            color = if (isPrestamosActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp
                         )
                     }
@@ -629,13 +667,17 @@ fun MainInventoryScreen(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable { isSearchAndFilterOpen = false; currentBottomTab = AppBottomTab.AJUSTES }
+                            .clickable {
+                                isViewPopoverOpen = false
+                                isSearchAndFilterOpen = false
+                                currentBottomTab = AppBottomTab.AJUSTES
+                            }
                             .padding(vertical = 4.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Settings,
                             contentDescription = "Ajustes",
-                            tint = if (isAjustesActive) MaterialTheme.colorScheme.primary else Color(0xFFA89F95),
+                            tint = if (isAjustesActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.height(2.dp))
@@ -643,7 +685,7 @@ fun MainInventoryScreen(
                             text = "Ajustes",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (isAjustesActive) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isAjustesActive) MaterialTheme.colorScheme.primary else Color(0xFFA89F95),
+                            color = if (isAjustesActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp
                         )
                     }
@@ -771,8 +813,10 @@ fun MainInventoryScreen(
                         storageUsageMb = storageUsageMb,
                         onRefreshStorageStats = { viewModel.refreshStorageStats() },
                         boxViewMode = boxViewMode,
+                        displayFormat = displayFormat,
                         gridColumns = gridColumns,
                         onViewModeChange = { viewModel.setBoxViewMode(it) },
+                        onDisplayFormatChange = { viewModel.setDisplayFormat(it) },
                         onGridColumnsChange = { viewModel.setGridColumns(it) },
                         themeMode = themeMode,
                         onThemeModeChange = { viewModel.setThemeMode(it) },
@@ -823,7 +867,7 @@ fun MainInventoryScreen(
                         )
                     } else if (currentBoxId == null) {
                         // =============================================================
-                        // VISTA PRINCIPAL RAÍZ: CUADRÍCULA POR ZONAS (Stitch AI Layout)
+                        // VISTA PRINCIPAL RAÍZ: POR ZONAS / TODAS LAS CAJAS
                         // =============================================================
                         val zonePalette = remember {
                             listOf(
@@ -839,227 +883,100 @@ fun MainInventoryScreen(
                             )
                         }
 
-                        val zoneGroups = remember(rootBoxesWithCounts, allBoxes, allZones, sortOption) {
-                            val assignedZones = rootBoxesWithCounts.mapNotNull {
-                                it.box.zone?.trim()?.takeIf { z -> z.isNotEmpty() && !z.equals("null", ignoreCase = true) }
-                            }.distinct()
-                            val allKnownZones = (allZones.filter { it.isNotBlank() && !it.equals("null", ignoreCase = true) } + assignedZones).distinct()
-
-                            val map = linkedMapOf<String, MutableList<BoxWithCounts>>()
-                            allKnownZones.forEach { z -> map[z] = mutableListOf() }
-                            val unassigned = mutableListOf<BoxWithCounts>()
-
-                            // rootBoxesWithCounts already arrives sorted by sortOption from the repository
-                            rootBoxesWithCounts.forEach { bwc ->
-                                val z = bwc.box.zone?.trim()
-                                if (!z.isNullOrBlank() && !z.equals("null", ignoreCase = true)) {
-                                    map.getOrPut(z) { mutableListOf() }.add(bwc)
-                                } else {
-                                    unassigned.add(bwc)
-                                }
-                            }
-
-                            val namedZones = map.entries
-                                .filter { (zName, boxes) -> boxes.isNotEmpty() || allZones.contains(zName) }
-                                .map { it.key to it.value.toList() }
-
-                            val sortedNamedZones = when (sortOption) {
-                                InventorySortOption.NAME_ASC -> namedZones.sortedBy { it.first.lowercase() }
-                                InventorySortOption.CREATED_DATE -> namedZones.sortedWith(
-                                    compareBy<Pair<String, List<BoxWithCounts>>> { (_, boxes) ->
-                                        boxes.minOfOrNull { it.box.createdAt } ?: Long.MAX_VALUE
-                                    }.thenBy { it.first.lowercase() }
-                                )
-                                InventorySortOption.MOST_RECENT -> namedZones.sortedWith(
-                                    compareByDescending<Pair<String, List<BoxWithCounts>>> { (_, boxes) ->
-                                        boxes.maxOfOrNull { it.box.createdAt } ?: Long.MIN_VALUE
-                                    }.thenBy { it.first.lowercase() }
-                                )
-                            }
-
-                            val result = sortedNamedZones.toMutableList()
-                            if (unassigned.isNotEmpty()) {
-                                result.add("Cajas sin zona asignada" to unassigned)
-                            }
-                            result.toList()
-                        }
-
-                        val activeZonesCount = remember(zoneGroups) { zoneGroups.count { it.second.isNotEmpty() } }
-
                         LazyColumn(
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            // Fila 1: Filtros de Vista (Por Zonas / Categorías / Recientes) + Botón Colapsar Todo
-                            item {
+                            // Sub-barra compacta: Agrupación activa + colapsar zonas + Ordenar (desacoplada)
+                            item(key = "inventory_sub_bar") {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("inventory_sub_bar"),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         modifier = Modifier
                                             .weight(1f)
-                                            .horizontalScroll(rememberScrollState())
-                                    ) {
-                                        // "Por Zonas" chip
-                                        Surface(
-                                            shape = RoundedCornerShape(9999.dp),
-                                            color = if (groupingFilter == GroupingFilterMode.POR_ZONAS) MaterialTheme.colorScheme.primary else Color(0xFF181512),
-                                            border = if (groupingFilter == GroupingFilterMode.POR_ZONAS) null else BorderStroke(1.dp, Color(0xFF2C2622)),
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(9999.dp))
-                                                .clickable { groupingFilter = GroupingFilterMode.POR_ZONAS }
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.PhotoLibrary,
-                                                    contentDescription = null,
-                                                    tint = if (groupingFilter == GroupingFilterMode.POR_ZONAS) Color(0xFF2F1500) else Color(0xFFA89F95),
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text(
-                                                    text = "Por Zonas",
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = if (groupingFilter == GroupingFilterMode.POR_ZONAS) Color(0xFF2F1500) else Color(0xFFA89F95)
-                                                )
-                                            }
-                                        }
-
-                                        // "Categorías" chip
-                                        Surface(
-                                            shape = RoundedCornerShape(9999.dp),
-                                            color = if (groupingFilter == GroupingFilterMode.CATEGORIAS) MaterialTheme.colorScheme.primary else Color(0xFF181512),
-                                            border = if (groupingFilter == GroupingFilterMode.CATEGORIAS) null else BorderStroke(1.dp, Color(0xFF2C2622)),
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(9999.dp))
-                                                .clickable {
-                                                    isSearchAndFilterOpen = true
-                                                }
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Category,
-                                                    contentDescription = null,
-                                                    tint = if (groupingFilter == GroupingFilterMode.CATEGORIAS) Color(0xFF2F1500) else Color(0xFFA89F95),
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text(
-                                                    text = "Categorías",
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    fontWeight = if (groupingFilter == GroupingFilterMode.CATEGORIAS) FontWeight.Bold else FontWeight.Normal,
-                                                    color = if (groupingFilter == GroupingFilterMode.CATEGORIAS) Color(0xFF2F1500) else Color(0xFFA89F95)
-                                                )
-                                            }
-                                        }
-
-                                        // "Recientes" chip
-                                        Surface(
-                                            shape = RoundedCornerShape(9999.dp),
-                                            color = if (groupingFilter == GroupingFilterMode.RECIENTES) MaterialTheme.colorScheme.primary else Color(0xFF181512),
-                                            border = if (groupingFilter == GroupingFilterMode.RECIENTES) null else BorderStroke(1.dp, Color(0xFF2C2622)),
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(9999.dp))
-                                                .clickable {
-                                                    groupingFilter = GroupingFilterMode.RECIENTES
-                                                    viewModel.setSortOption(InventorySortOption.MOST_RECENT)
-                                                }
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Schedule,
-                                                    contentDescription = null,
-                                                    tint = if (groupingFilter == GroupingFilterMode.RECIENTES) Color(0xFF2F1500) else Color(0xFFA89F95),
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text(
-                                                    text = "Recientes",
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    fontWeight = if (groupingFilter == GroupingFilterMode.RECIENTES) FontWeight.Bold else FontWeight.Normal,
-                                                    color = if (groupingFilter == GroupingFilterMode.RECIENTES) Color(0xFF2F1500) else Color(0xFFA89F95)
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.width(8.dp))
-
-                                    // Botón Contraer / Expandir todas las zonas
-                                    IconButton(
-                                        onClick = {
-                                            allZonesCollapsed = !allZonesCollapsed
-                                            zoneGroups.forEach { (zoneName, _) ->
-                                                collapsedZones[zoneName] = allZonesCollapsed
-                                            }
-                                        },
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(0xFF181512))
-                                            .border(1.dp, Color(0xFF2C2622), CircleShape)
+                                            .padding(end = 8.dp)
                                     ) {
                                         Icon(
-                                            imageVector = if (allZonesCollapsed) Icons.Default.ExpandMore else Icons.Default.ExpandLess,
-                                            contentDescription = "Expandir o contraer todas las zonas",
-                                            tint = if (allZonesCollapsed) MaterialTheme.colorScheme.primary else Color(0xFFA89F95),
-                                            modifier = Modifier.size(20.dp)
+                                            imageVector = Icons.Default.AccountTree,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
                                         )
-                                    }
-                                }
-                            }
-
-                            // Fila 2: Subtotal y Menú desplegable de ordenación
-                            item {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        val groupingSummary = buildAnnotatedString {
+                                            append("Agrupación: ")
+                                            withStyle(
+                                                SpanStyle(
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onBackground
+                                                )
+                                            ) {
+                                                if (groupingMode == BoxGroupingMode.POR_ZONAS) {
+                                                    append("Por Zonas ($activeZonesCount)")
+                                                } else {
+                                                    append("Todas las Cajas (${rootBoxesWithCounts.size})")
+                                                }
+                                            }
+                                        }
                                         Text(
-                                            text = "$totalBoxesCount Cajas",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "· $activeZonesCount ${if (activeZonesCount == 1) "Zona activa" else "Zonas activas"}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = Color(0xFFA89F95)
+                                            text = groupingSummary,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
 
-                                    InventorySortDropdownMenu(
-                                        currentSort = sortOption,
-                                        onSelectSort = { viewModel.setSortOption(it) }
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        if (groupingMode == BoxGroupingMode.POR_ZONAS && zoneGroups.isNotEmpty()) {
+                                            IconButton(
+                                                onClick = {
+                                                    allZonesCollapsed = !allZonesCollapsed
+                                                    zoneGroups.forEach { (zoneName, _) ->
+                                                        collapsedZones[zoneName] = allZonesCollapsed
+                                                    }
+                                                },
+                                                modifier = Modifier
+                                                    .size(36.dp)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.surface)
+                                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                                                    .testTag("collapse_all_zones_button")
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (allZonesCollapsed) Icons.Default.ExpandMore else Icons.Default.ExpandLess,
+                                                    contentDescription = "Expandir o contraer todas las zonas",
+                                                    tint = if (allZonesCollapsed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
+
+                                        InventorySortDropdownMenu(
+                                            currentSort = sortOption,
+                                            onSelectSort = { viewModel.setSortOption(it) }
+                                        )
+                                    }
                                 }
                             }
 
                             // Estado vacío si no hay cajas
                             if (rootBoxesWithCounts.isEmpty()) {
-                                item {
+                                item(key = "empty_boxes_state") {
                                     Surface(
                                         shape = RoundedCornerShape(20.dp),
-                                        color = Color(0xFF14110E),
-                                        border = BorderStroke(1.dp, Color(0xFF2C2622)),
+                                        color = MaterialTheme.colorScheme.surface,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(
@@ -1069,7 +986,7 @@ fun MainInventoryScreen(
                                             Icon(
                                                 imageVector = Icons.Default.Inventory2,
                                                 contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
+                                                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
                                                 modifier = Modifier.size(56.dp)
                                             )
                                             Spacer(modifier = Modifier.height(14.dp))
@@ -1077,292 +994,170 @@ fun MainInventoryScreen(
                                                 text = "No tienes cajas todavía",
                                                 style = MaterialTheme.typography.titleMedium,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color.White
+                                                color = MaterialTheme.colorScheme.onSurface
                                             )
                                             Spacer(modifier = Modifier.height(6.dp))
                                             Text(
                                                 text = "Pulsa «Nueva Caja» para empezar a organizar tu inventario por zonas.",
                                                 style = MaterialTheme.typography.bodyMedium,
-                                                color = Color(0xFFA89F95),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                             )
                                         }
                                     }
                                 }
-                            }
-
-                            if (groupingFilter == GroupingFilterMode.RECIENTES && rootBoxesWithCounts.isNotEmpty()) {
-                                if (isGridView) {
-                                    val chunkedRecentBoxes = rootBoxesWithCounts.chunked(2)
-                                    items(chunkedRecentBoxes, key = { row -> row.joinToString("_") { it.box.id } }) { rowBoxes ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                        ) {
-                                            rowBoxes.forEach { bwc ->
-                                                Box(modifier = Modifier.weight(1f)) {
-                                                    BoxGridCard(
-                                                        boxWithCounts = bwc,
-                                                        itemPhotos = boxItemPhotos[bwc.box.id] ?: emptyList(),
-                                                        onClick = { viewModel.openBox(bwc.box.id) },
-                                                        onMove = { viewModel.openMoveBoxDialog(bwc.box) },
-                                                        onEdit = { viewModel.openEditBoxDialog(bwc.box) },
-                                                        onDelete = { viewModel.requestDeleteBox(bwc) }
-                                                    )
-                                                }
-                                            }
-                                            if (rowBoxes.size == 1) {
-                                                Spacer(modifier = Modifier.weight(1f))
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    items(rootBoxesWithCounts, key = { it.box.id }) { bwc ->
-                                        BoxCard(
-                                            boxWithCounts = bwc,
-                                            itemPhotos = boxItemPhotos[bwc.box.id] ?: emptyList(),
-                                            onClick = { viewModel.openBox(bwc.box.id) },
-                                            onMove = { viewModel.openMoveBoxDialog(bwc.box) },
-                                            onEdit = { viewModel.openEditBoxDialog(bwc.box) },
-                                            onDelete = { viewModel.requestDeleteBox(bwc) }
-                                        )
-                                    }
-                                }
+                            } else if (groupingMode == BoxGroupingMode.TODAS_LAS_CAJAS) {
+                                // Listado continuo respetando sortOption y displayFormat/gridColumns
+                                boxesFormatItems(
+                                    boxes = rootBoxesWithCounts,
+                                    displayFormat = displayFormat,
+                                    gridColumns = gridColumns,
+                                    boxItemPhotos = boxItemPhotos,
+                                    loanedCountsByBox = loanedCountsByBox,
+                                    showZoneInCards = true,
+                                    keyPrefix = "all_boxes",
+                                    onBoxClick = { viewModel.openBox(it) },
+                                    onMoveBox = { viewModel.openMoveBoxDialog(it) },
+                                    onEditBox = { viewModel.openEditBoxDialog(it) },
+                                    onDeleteBox = { viewModel.requestDeleteBox(it) }
+                                )
                             } else {
                                 // =============================================================
-                                // ZONE ACCORDIONS: Cada zona agrupa sus cajas
+                                // POR ZONAS: Acordeones por zona usando el formato visual activo
                                 // =============================================================
                                 zoneGroups.forEach { (zoneName, displayBoxes) ->
-                                item(key = "zone_$zoneName") {
-                                    val isCollapsed = collapsedZones[zoneName] ?: false
-                                    val zoneColorIndex = (Math.abs(zoneName.hashCode()) % zonePalette.size)
-                                    val zoneTagColor = zonePalette[zoneColorIndex]
+                                    item(key = "zone_$zoneName") {
+                                        val isCollapsed = collapsedZones[zoneName] ?: false
+                                        val zoneColorIndex = kotlin.math.abs(zoneName.hashCode()) % zonePalette.size
+                                        val zoneTagColor = zonePalette[zoneColorIndex]
 
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        // Header de Zona Acordeón (Nombre de la Zona/Estancia)
-                                        Surface(
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = Color.Transparent,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .clickable {
-                                                    collapsedZones[zoneName] = !isCollapsed
-                                                }
-                                                .padding(horizontal = 4.dp, vertical = 4.dp)
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
+                                            Surface(
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = Color.Transparent,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .clickable {
+                                                        collapsedZones[zoneName] = !isCollapsed
+                                                    }
+                                                    .padding(horizontal = 4.dp, vertical = 4.dp)
                                             ) {
                                                 Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    modifier = Modifier.weight(1f)
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
                                                 ) {
-                                                    val isUnassignedGroup = zoneName == "Cajas sin zona asignada"
-                                                    // Badge de Zona
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(34.dp)
-                                                            .clip(CircleShape)
-                                                            .background(Color(0xFF1E1915))
-                                                            .border(1.dp, Color(0xFF2C2622), CircleShape),
-                                                        contentAlignment = Alignment.Center
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        modifier = Modifier.weight(1f)
                                                     ) {
-                                                        Icon(
-                                                            imageVector = if (isUnassignedGroup) Icons.Default.Inventory2 else Icons.Default.LocationOn,
-                                                            contentDescription = null,
-                                                            tint = if (isUnassignedGroup) Color(0xFFA89F95) else zoneTagColor,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                    }
-                                                    Spacer(modifier = Modifier.width(10.dp))
-
-                                                    Column(modifier = Modifier.weight(1f)) {
-                                                        Row(
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                        val isUnassignedGroup = zoneName == "Cajas sin zona asignada"
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(34.dp)
+                                                                .clip(CircleShape)
+                                                                .background(MaterialTheme.colorScheme.surface)
+                                                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                                                            contentAlignment = Alignment.Center
                                                         ) {
+                                                            Icon(
+                                                                imageVector = if (isUnassignedGroup) Icons.Default.Inventory2 else Icons.Default.LocationOn,
+                                                                contentDescription = null,
+                                                                tint = if (isUnassignedGroup) MaterialTheme.colorScheme.onSurfaceVariant else zoneTagColor,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                        }
+                                                        Spacer(modifier = Modifier.width(10.dp))
+
+                                                        Column(modifier = Modifier.weight(1f)) {
+                                                            Row(
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                            ) {
+                                                                Text(
+                                                                    text = zoneName,
+                                                                    style = MaterialTheme.typography.titleMedium,
+                                                                    fontWeight = FontWeight.Bold,
+                                                                    color = MaterialTheme.colorScheme.onBackground,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis
+                                                                )
+                                                                Surface(
+                                                                    shape = RoundedCornerShape(9999.dp),
+                                                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                                                ) {
+                                                                    Text(
+                                                                        text = "${displayBoxes.size} ${if (displayBoxes.size == 1) "caja" else "cajas"}",
+                                                                        style = MaterialTheme.typography.labelSmall,
+                                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                                        fontSize = 10.sp,
+                                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                                    )
+                                                                }
+                                                            }
                                                             Text(
-                                                                text = zoneName,
-                                                                style = MaterialTheme.typography.titleMedium,
-                                                                fontWeight = FontWeight.Bold,
-                                                                color = Color.White,
+                                                                text = if (isUnassignedGroup) {
+                                                                    "Cajas sin ubicación específica"
+                                                                } else if (displayBoxes.isEmpty()) {
+                                                                    "Sin cajas asignadas todavía"
+                                                                } else {
+                                                                    "${displayBoxes.size} ${if (displayBoxes.size == 1) "caja en esta estancia" else "cajas en esta estancia"}"
+                                                                },
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis
                                                             )
-                                                            Surface(
-                                                                shape = RoundedCornerShape(9999.dp),
-                                                                color = Color(0xFF1C1713),
-                                                                border = BorderStroke(1.dp, Color(0xFF2C2622))
-                                                            ) {
-                                                                Text(
-                                                                    text = "${displayBoxes.size} ${if (displayBoxes.size == 1) "caja" else "cajas"}",
-                                                                    style = MaterialTheme.typography.labelSmall,
-                                                                    color = Color(0xFFECE0DA),
-                                                                    fontSize = 10.sp,
-                                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                                )
-                                                            }
                                                         }
-                                                        Text(
-                                                            text = if (isUnassignedGroup) {
-                                                                "Cajas huérfanas sin ubicación específica"
-                                                            } else if (displayBoxes.isEmpty()) {
-                                                                "Sin cajas asignadas todavía"
-                                                            } else {
-                                                                "${displayBoxes.size} ${if (displayBoxes.size == 1) "caja en esta estancia" else "cajas en esta estancia"}"
-                                                            },
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = Color(0xFFA89F95),
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
                                                     }
-                                                }
 
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    val rotation by animateFloatAsState(targetValue = if (isCollapsed) -90f else 0f)
+                                                    val rotation by animateFloatAsState(
+                                                        targetValue = if (isCollapsed) -90f else 0f,
+                                                        label = "zone_chevron_rotation"
+                                                    )
                                                     Icon(
                                                         imageVector = Icons.Default.ExpandMore,
                                                         contentDescription = if (isCollapsed) "Expandir" else "Contraer",
-                                                        tint = Color(0xFFA89F95),
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                         modifier = Modifier
                                                             .size(20.dp)
                                                             .rotate(rotation)
                                                     )
                                                 }
                                             }
-                                        }
 
-                                        // Contenido Expandido: Cuadrícula de 2 columnas de cajas con foto portada
-                                        AnimatedVisibility(
-                                            visible = !isCollapsed,
-                                            enter = fadeIn(),
-                                            exit = fadeOut()
-                                        ) {
-                                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                // Grilla en filas de 2 elementos
-                                                val chunkedBoxes = displayBoxes.chunked(2)
-                                                chunkedBoxes.forEach { rowBoxes ->
-                                                    Row(
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                                    ) {
-                                                        rowBoxes.forEach { bwc ->
-                                                            Box(modifier = Modifier.weight(1f)) {
-                                                                BoxGridCard(
-                                                                    boxWithCounts = bwc,
-                                                                    itemPhotos = boxItemPhotos[bwc.box.id] ?: emptyList(),
-                                                                    onClick = { viewModel.openBox(bwc.box.id) },
-                                                                    onMove = { viewModel.openMoveBoxDialog(bwc.box) },
-                                                                    onEdit = { viewModel.openEditBoxDialog(bwc.box) },
-                                                                    onDelete = { viewModel.requestDeleteBox(bwc) }
-                                                                )
-                                                            }
-                                                        }
-                                                        // Si es fila impar, dejamos la tarjeta de asignar caja en el segundo hueco
-                                                        if (rowBoxes.size == 1) {
-                                                            Surface(
-                                                                shape = RoundedCornerShape(16.dp),
-                                                                color = Color(0xFF12100E),
-                                                                border = BorderStroke(1.dp, Color(0xFF2C2622)),
-                                                                modifier = Modifier
-                                                                    .weight(1f)
-                                                                    .clip(RoundedCornerShape(16.dp))
-                                                                    .clickable {
-                                                                        createBoxInitialZone = if (zoneName == "Cajas sin zona asignada" || zoneName == "Sin estancia asignada") null else zoneName
-                                                                        viewModel.openCreateBoxDialog()
-                                                                    }
-                                                            ) {
-                                                                Column(
-                                                                    modifier = Modifier
-                                                                        .fillMaxWidth()
-                                                                        .padding(16.dp),
-                                                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                                                    verticalArrangement = Arrangement.Center
-                                                                ) {
-                                                                    Box(
-                                                                        modifier = Modifier
-                                                                            .size(46.dp)
-                                                                            .clip(CircleShape)
-                                                                            .background(Color(0xFF1E1915))
-                                                                            .border(1.dp, Color(0xFF2C2622), CircleShape),
-                                                                        contentAlignment = Alignment.Center
-                                                                    ) {
-                                                                        Icon(
-                                                                            imageVector = Icons.Default.Add,
-                                                                            contentDescription = "Asignar",
-                                                                            tint = MaterialTheme.colorScheme.primary,
-                                                                            modifier = Modifier.size(24.dp)
-                                                                        )
-                                                                    }
-                                                                    Spacer(modifier = Modifier.height(8.dp))
-                                                                    Text(
-                                                                        text = "Asignar Caja",
-                                                                        style = MaterialTheme.typography.titleSmall,
-                                                                        fontWeight = FontWeight.Bold,
-                                                                        color = Color.White
-                                                                    )
-                                                                    Text(
-                                                                        text = "Añadir a $zoneName",
-                                                                        style = MaterialTheme.typography.labelSmall,
-                                                                        color = Color(0xFFA89F95),
-                                                                        fontSize = 10.sp,
-                                                                        maxLines = 1,
-                                                                        overflow = TextOverflow.Ellipsis
-                                                                    )
-                                                                }
-                                                            }
-                                                        }
+                                            AnimatedVisibility(
+                                                visible = !isCollapsed,
+                                                enter = fadeIn(),
+                                                exit = fadeOut()
+                                            ) {
+                                                val targetZone = if (zoneName == "Cajas sin zona asignada" || zoneName == "Sin estancia asignada") null else zoneName
+                                                BoxesFormatSection(
+                                                    boxes = displayBoxes,
+                                                    displayFormat = displayFormat,
+                                                    gridColumns = gridColumns,
+                                                    boxItemPhotos = boxItemPhotos,
+                                                    loanedCountsByBox = loanedCountsByBox,
+                                                    showZoneInCards = false,
+                                                    onBoxClick = { viewModel.openBox(it) },
+                                                    onMoveBox = { viewModel.openMoveBoxDialog(it) },
+                                                    onEditBox = { viewModel.openEditBoxDialog(it) },
+                                                    onDeleteBox = { viewModel.requestDeleteBox(it) },
+                                                    zoneNameForAddAction = zoneName,
+                                                    onAddBoxToZone = {
+                                                        createBoxInitialZone = targetZone
+                                                        viewModel.openCreateBoxDialog(initialZone = targetZone)
                                                     }
-                                                }
-                                                // Si el número de cajas es par (por ejemplo 0 o 2 o 4), añadimos una fila con botón "+ Añadir caja a esta zona"
-                                                if (displayBoxes.size % 2 == 0) {
-                                                    Surface(
-                                                        shape = RoundedCornerShape(14.dp),
-                                                        color = Color(0xFF12100E),
-                                                        border = BorderStroke(1.dp, Color(0xFF2C2622)),
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .clip(RoundedCornerShape(14.dp))
-                                                            .clickable {
-                                                                createBoxInitialZone = if (zoneName == "Cajas sin zona asignada" || zoneName == "Sin estancia asignada") null else zoneName
-                                                                viewModel.openCreateBoxDialog()
-                                                            }
-                                                    ) {
-                                                        Row(
-                                                            modifier = Modifier
-                                                                .fillMaxWidth()
-                                                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                                                            horizontalArrangement = Arrangement.Center,
-                                                            verticalAlignment = Alignment.CenterVertically
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.Default.Add,
-                                                                contentDescription = null,
-                                                                tint = MaterialTheme.colorScheme.primary,
-                                                                modifier = Modifier.size(18.dp)
-                                                            )
-                                                            Spacer(modifier = Modifier.width(8.dp))
-                                                            Text(
-                                                                text = "Añadir caja a $zoneName",
-                                                                style = MaterialTheme.typography.labelMedium,
-                                                                fontWeight = FontWeight.SemiBold,
-                                                                color = Color.White
-                                                            )
-                                                        }
-                                                    }
-                                                }
+                                                )
                                             }
                                         }
                                     }
                                 }
-                            }
                             }
                         }
                     } else {
@@ -1383,247 +1178,259 @@ fun MainInventoryScreen(
                             val accentColor = remember(activeBox.colorHex) { parseColorSafe(activeBox.colorHex) }
 
                             LazyColumn(
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            // Banner de caja activa
-                            item {
-                                Card(
-                                    shape = RoundedCornerShape(20.dp),
-                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF14110E)),
-                                    border = BorderStroke(1.dp, Color(0xFF28211B)),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(modifier = Modifier.padding(14.dp)) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            val activeBoxIcon = remember(activeBox.iconName) {
-                                                IconMapper.getBoxIconOption(activeBox.iconName)
-                                            }
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(46.dp)
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(accentColor.copy(alpha = 0.2f))
-                                                    .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                                                    .testTag("detail_box_icon_${activeBox.id}"),
-                                                contentAlignment = Alignment.Center
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                // Banner de caja activa
+                                item {
+                                    Card(
+                                        shape = RoundedCornerShape(20.dp),
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(modifier = Modifier.padding(14.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Icon(
-                                                    imageVector = activeBoxIcon.vector,
-                                                    contentDescription = activeBoxIcon.label,
-                                                    tint = accentColor,
-                                                    modifier = Modifier.size(24.dp)
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                val activeBoxIcon = remember(activeBox.iconName) {
+                                                    IconMapper.getBoxIconOption(activeBox.iconName)
+                                                }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(46.dp)
+                                                        .clip(RoundedCornerShape(12.dp))
+                                                        .background(accentColor.copy(alpha = 0.2f))
+                                                        .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                                                        .testTag("detail_box_icon_${activeBox.id}"),
+                                                    contentAlignment = Alignment.Center
                                                 ) {
-                                                    Text(
-                                                        text = activeBox.name,
-                                                        style = MaterialTheme.typography.titleMedium,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = Color.White,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        modifier = Modifier.weight(1f, fill = false)
+                                                    Icon(
+                                                        imageVector = activeBoxIcon.vector,
+                                                        contentDescription = activeBoxIcon.label,
+                                                        tint = accentColor,
+                                                        modifier = Modifier.size(24.dp)
                                                     )
-                                                    if (activeBox.isFragile) {
-                                                        FragileBoxBadge(
-                                                            modifier = Modifier.testTag("fragile_badge_${activeBox.id}")
+                                                }
+                                                Spacer(modifier = Modifier.width(12.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = activeBox.name,
+                                                            style = MaterialTheme.typography.titleMedium,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier = Modifier.weight(1f, fill = false)
+                                                        )
+                                                        if (activeBox.isFragile) {
+                                                            FragileBoxBadge(
+                                                                modifier = Modifier.testTag("fragile_badge_${activeBox.id}")
+                                                            )
+                                                        }
+                                                    }
+                                                    if (!activeBox.description.isNullOrBlank()) {
+                                                        Text(
+                                                            text = activeBox.description,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
                                                         )
                                                     }
                                                 }
-                                                if (!activeBox.description.isNullOrBlank()) {
-                                                    Text(
-                                                        text = activeBox.description,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = Color(0xFFA89F95),
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
+
+                                                IconButton(onClick = { viewModel.openEditBoxDialog(activeBox) }) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Edit,
+                                                        contentDescription = "Editar detalles",
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
                                                 }
                                             }
 
-                                            IconButton(onClick = { viewModel.openEditBoxDialog(activeBox) }) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Edit,
-                                                    contentDescription = "Editar detalles",
-                                                    tint = Color(0xFFA89F95)
-                                                )
-                                            }
-                                        }
+                                            Spacer(modifier = Modifier.height(10.dp))
 
-                                        Spacer(modifier = Modifier.height(10.dp))
-
-                                        // Quick Action Bar
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Button(
-                                                onClick = { viewModel.openMoveBoxDialog(activeBox) },
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = Color(0xFF201811),
-                                                    contentColor = MaterialTheme.colorScheme.primary
-                                                ),
-                                                border = BorderStroke(1.dp, Color(0xFF3E2C1E)),
-                                                shape = RoundedCornerShape(12.dp),
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .height(40.dp)
+                                            // Quick Action Bar
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text("Mover de Zona", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                            }
+                                                Button(
+                                                    onClick = { viewModel.openMoveBoxDialog(activeBox) },
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                                        contentColor = MaterialTheme.colorScheme.primary
+                                                    ),
+                                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .height(40.dp)
+                                                ) {
+                                                    Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text("Mover de Zona", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                                }
 
-                                            IconButton(
-                                                onClick = {
-                                                    val shareIntent = Intent().apply {
-                                                        action = Intent.ACTION_SEND
-                                                        type = "text/plain"
-                                                        putExtra(Intent.EXTRA_TEXT, "Caja: ${activeBox.name}\n${activeBox.description ?: ""}\nContenido: ${itemsInBox.size} objetos")
-                                                    }
-                                                    context.startActivity(Intent.createChooser(shareIntent, "Compartir caja"))
-                                                },
-                                                modifier = Modifier
-                                                    .size(40.dp)
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(Color(0xFF201811))
-                                                    .border(1.dp, Color(0xFF3E2C1E), RoundedCornerShape(12.dp))
-                                            ) {
-                                                Icon(Icons.Default.Share, contentDescription = "Compartir", tint = Color(0xFFECE0DA), modifier = Modifier.size(18.dp))
-                                            }
+                                                IconButton(
+                                                    onClick = {
+                                                        val shareIntent = Intent().apply {
+                                                            action = Intent.ACTION_SEND
+                                                            type = "text/plain"
+                                                            putExtra(Intent.EXTRA_TEXT, "Caja: ${activeBox.name}\n${activeBox.description ?: ""}\nContenido: ${itemsInBox.size} objetos")
+                                                        }
+                                                        context.startActivity(Intent.createChooser(shareIntent, "Compartir caja"))
+                                                    },
+                                                    modifier = Modifier
+                                                        .size(40.dp)
+                                                        .clip(RoundedCornerShape(12.dp))
+                                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Share,
+                                                        contentDescription = "Compartir",
+                                                        tint = MaterialTheme.colorScheme.onSurface,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
 
-                                            Button(
-                                                onClick = { viewModel.openCreateItemDialog() },
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = MaterialTheme.colorScheme.primary,
-                                                    contentColor = Color(0xFF2F1500)
-                                                ),
-                                                shape = RoundedCornerShape(12.dp),
-                                                modifier = Modifier.height(40.dp)
-                                            ) {
-                                                Icon(Icons.Default.AddBox, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Text("+ Objeto", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                Button(
+                                                    onClick = { viewModel.openCreateItemDialog() },
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        containerColor = MaterialTheme.colorScheme.primary,
+                                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                                    ),
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    modifier = Modifier.height(40.dp)
+                                                ) {
+                                                    Icon(Icons.Default.AddBox, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text("+ Objeto", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                }
                                             }
                                         }
                                     }
                                 }
-                            }
 
-                            // Primary Tab Row (Todo / Subcajas / Objetos)
-                            item {
-                                PrimaryTabRow(
-                                    selectedTabIndex = selectedTab,
-                                    containerColor = Color.Black,
-                                    contentColor = MaterialTheme.colorScheme.primary
-                                ) {
-                                    Tab(
-                                        selected = selectedTab == 0,
-                                        onClick = { selectedTab = 0 },
-                                        text = { Text("Todo (${rootBoxesWithCounts.size + itemsInBox.size})", fontWeight = FontWeight.SemiBold) }
-                                    )
-                                    Tab(
-                                        selected = selectedTab == 1,
-                                        onClick = { selectedTab = 1 },
-                                        text = { Text("Subcajas (${rootBoxesWithCounts.size})", fontWeight = FontWeight.SemiBold) }
-                                    )
-                                    Tab(
-                                        selected = selectedTab == 2,
-                                        onClick = { selectedTab = 2 },
-                                        text = { Text("Objetos (${itemsInBox.size})", fontWeight = FontWeight.SemiBold) }
-                                    )
-                                }
-                            }
-
-                            if (rootBoxesWithCounts.isNotEmpty() || itemsInBox.isNotEmpty()) {
+                                // Primary Tab Row (Todo / Subcajas / Objetos)
                                 item {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                    PrimaryTabRow(
+                                        selectedTabIndex = selectedTab,
+                                        containerColor = MaterialTheme.colorScheme.background,
+                                        contentColor = MaterialTheme.colorScheme.primary
                                     ) {
-                                        Text(
-                                            text = "Ordenar contenido",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = Color(0xFFA89F95)
+                                        Tab(
+                                            selected = selectedTab == 0,
+                                            onClick = { selectedTab = 0 },
+                                            text = { Text("Todo (${rootBoxesWithCounts.size + itemsInBox.size})", fontWeight = FontWeight.SemiBold) }
                                         )
-                                        InventorySortDropdownMenu(
-                                            currentSort = sortOption,
-                                            onSelectSort = { viewModel.setSortOption(it) }
+                                        Tab(
+                                            selected = selectedTab == 1,
+                                            onClick = { selectedTab = 1 },
+                                            text = { Text("Subcajas (${rootBoxesWithCounts.size})", fontWeight = FontWeight.SemiBold) }
+                                        )
+                                        Tab(
+                                            selected = selectedTab == 2,
+                                            onClick = { selectedTab = 2 },
+                                            text = { Text("Objetos (${itemsInBox.size})", fontWeight = FontWeight.SemiBold) }
                                         )
                                     }
                                 }
-                            }
 
-                            val showBoxes = selectedTab == 0 || selectedTab == 1
-                            val showItems = selectedTab == 0 || selectedTab == 2
-
-                            // Subcajas de esta caja
-                            if (showBoxes && rootBoxesWithCounts.isNotEmpty()) {
-                                item {
-                                    Text(
-                                        text = "Subcajas (${rootBoxesWithCounts.size})",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
-                                }
-
-                                val chunkedSubBoxes = rootBoxesWithCounts.chunked(2)
-                                chunkedSubBoxes.forEach { rowBoxes ->
+                                if (rootBoxesWithCounts.isNotEmpty() || itemsInBox.isNotEmpty()) {
                                     item {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            rowBoxes.forEach { bwc ->
-                                                Box(modifier = Modifier.weight(1f)) {
-                                                    BoxGridCard(
-                                                        boxWithCounts = bwc,
-                                                        itemPhotos = boxItemPhotos[bwc.box.id] ?: emptyList(),
-                                                        onClick = { viewModel.openBox(bwc.box.id) },
-                                                        onMove = { viewModel.openMoveBoxDialog(bwc.box) },
-                                                        onEdit = { viewModel.openEditBoxDialog(bwc.box) },
-                                                        onDelete = { viewModel.requestDeleteBox(bwc) }
-                                                    )
-                                                }
-                                            }
-                                            if (rowBoxes.size == 1) {
-                                                Spacer(modifier = Modifier.weight(1f))
-                                            }
+                                            Text(
+                                                text = "Ordenar contenido",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            InventorySortDropdownMenu(
+                                                currentSort = sortOption,
+                                                onSelectSort = { viewModel.setSortOption(it) }
+                                            )
                                         }
                                     }
                                 }
-                            }
 
-                            // Objetos contenidos en esta caja
-                            if (showItems && itemsInBox.isNotEmpty()) {
-                                item {
-                                    Text(
-                                        text = "Objetos en esta caja (${itemsInBox.size})",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
+                                val showBoxes = selectedTab == 0 || selectedTab == 1
+                                val showItems = selectedTab == 0 || selectedTab == 2
+
+                                // Subcajas respetando displayFormat y gridColumns
+                                if (showBoxes && rootBoxesWithCounts.isNotEmpty()) {
+                                    item {
+                                        Text(
+                                            text = "Subcajas (${rootBoxesWithCounts.size})",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onBackground
+                                        )
+                                    }
+
+                                    boxesFormatItems(
+                                        boxes = rootBoxesWithCounts,
+                                        displayFormat = displayFormat,
+                                        gridColumns = gridColumns,
+                                        boxItemPhotos = boxItemPhotos,
+                                        loanedCountsByBox = loanedCountsByBox,
+                                        showZoneInCards = false,
+                                        keyPrefix = "subbox_${activeBox.id}",
+                                        onBoxClick = { viewModel.openBox(it) },
+                                        onMoveBox = { viewModel.openMoveBoxDialog(it) },
+                                        onEditBox = { viewModel.openEditBoxDialog(it) },
+                                        onDeleteBox = { viewModel.requestDeleteBox(it) }
                                     )
                                 }
 
-                                if (isGridView) {
-                                    val chunkedItems = itemsInBox.chunked(2)
-                                    chunkedItems.forEach { rowItems ->
-                                        item {
+                                // Objetos contenidos en esta caja (lista en LISTA_DENSA, rejilla con gridColumns en DOSSIER/CUADRICULA)
+                                if (showItems && itemsInBox.isNotEmpty()) {
+                                    item {
+                                        Text(
+                                            text = "Objetos en esta caja (${itemsInBox.size})",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onBackground
+                                        )
+                                    }
+
+                                    if (displayFormat == BoxDisplayFormat.LISTA_DENSA) {
+                                        items(itemsInBox, key = { it.id }) { item ->
+                                            val category = categories.find { it.id == item.categoryId }
+                                            ItemCard(
+                                                item = item,
+                                                category = category,
+                                                onQuantityChange = { delta -> viewModel.adjustItemQuantity(item, delta) },
+                                                onMove = { viewModel.openMoveItemDialog(item) },
+                                                onEdit = { viewModel.openEditItemDialog(item) },
+                                                onDelete = { viewModel.requestDeleteItem(item) },
+                                                onLoan = { viewModel.openLoanDialog(item) },
+                                                onReturnLoan = { viewModel.returnItem(item) },
+                                                onClick = { selectedItemForDetail = item }
+                                            )
+                                        }
+                                    } else {
+                                        val safeCols = if (gridColumns == 3) 3 else 2
+                                        val chunkedItems = itemsInBox.chunked(safeCols)
+                                        items(
+                                            count = chunkedItems.size,
+                                            key = { idx -> "items_row_${chunkedItems[idx].joinToString("_") { it.id }}" }
+                                        ) { rowIdx ->
+                                            val rowItems = chunkedItems[rowIdx]
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(if (safeCols == 3) 8.dp else 10.dp)
                                             ) {
                                                 rowItems.forEach { item ->
                                                     val category = categories.find { it.id == item.categoryId }
@@ -1641,65 +1448,49 @@ fun MainInventoryScreen(
                                                         )
                                                     }
                                                 }
-                                                if (rowItems.size == 1) {
+                                                repeat(safeCols - rowItems.size) {
                                                     Spacer(modifier = Modifier.weight(1f))
                                                 }
                                             }
                                         }
                                     }
-                                } else {
-                                    items(itemsInBox, key = { it.id }) { item ->
-                                        val category = categories.find { it.id == item.categoryId }
-                                        ItemCard(
-                                            item = item,
-                                            category = category,
-                                            onQuantityChange = { delta -> viewModel.adjustItemQuantity(item, delta) },
-                                            onMove = { viewModel.openMoveItemDialog(item) },
-                                            onEdit = { viewModel.openEditItemDialog(item) },
-                                            onDelete = { viewModel.requestDeleteItem(item) },
-                                            onLoan = { viewModel.openLoanDialog(item) },
-                                            onReturnLoan = { viewModel.returnItem(item) },
-                                            onClick = { selectedItemForDetail = item }
-                                        )
-                                    }
                                 }
-                            }
 
-                            if (rootBoxesWithCounts.isEmpty() && itemsInBox.isEmpty()) {
-                                item {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(32.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Icon(
-                                                imageVector = Icons.Default.Inventory2,
-                                                contentDescription = null,
-                                                tint = Color(0xFFA89F95),
-                                                modifier = Modifier.size(48.dp)
-                                            )
-                                            Spacer(modifier = Modifier.height(10.dp))
-                                            Text(
-                                                text = "Esta caja está vacía",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.White
-                                            )
-                                            Spacer(modifier = Modifier.height(4.dp))
-                                            Text(
-                                                text = "Añade objetos o subcajas usando el botón «+».",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = Color(0xFFA89F95)
-                                            )
+                                if (rootBoxesWithCounts.isEmpty() && itemsInBox.isEmpty()) {
+                                    item {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(32.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Inventory2,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(48.dp)
+                                                )
+                                                Spacer(modifier = Modifier.height(10.dp))
+                                                Text(
+                                                    text = "Esta caja está vacía",
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onBackground
+                                                )
+                                                Spacer(modifier = Modifier.height(4.dp))
+                                                Text(
+                                                    text = "Añade objetos o subcajas usando el botón «+».",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                }
                 }
             }
         }
@@ -1858,8 +1649,8 @@ private fun InventorySortDropdownMenu(
     Box(modifier = modifier) {
         Surface(
             shape = RoundedCornerShape(9999.dp),
-            color = Color(0xFF181512),
-            border = BorderStroke(1.dp, Color(0xFF2C2622)),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
                 .minimumInteractiveComponentSize()
                 .clip(RoundedCornerShape(9999.dp))
@@ -1881,14 +1672,14 @@ private fun InventorySortDropdownMenu(
                     text = currentSort.label,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFECE0DA),
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Icon(
                     imageVector = Icons.Default.ExpandMore,
                     contentDescription = null,
-                    tint = Color(0xFFA89F95),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -1897,7 +1688,7 @@ private fun InventorySortDropdownMenu(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = Color(0xFF1C1713)
+            containerColor = MaterialTheme.colorScheme.surface
         ) {
             InventorySortOption.entries.forEach { option ->
                 val isSelected = option == currentSort
@@ -1912,14 +1703,14 @@ private fun InventorySortDropdownMenu(
                             text = option.label,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else Color(0xFFECE0DA)
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                         )
                     },
                     leadingIcon = {
                         Icon(
                             imageVector = optionIcon,
                             contentDescription = null,
-                            tint = if (isSelected) MaterialTheme.colorScheme.primary else Color(0xFFA89F95),
+                            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
                     },

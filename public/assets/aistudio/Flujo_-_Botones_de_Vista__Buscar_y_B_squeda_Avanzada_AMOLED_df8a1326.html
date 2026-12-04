@@ -1,0 +1,483 @@
+<!DOCTYPE html><html lang="es" class="dark"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flujo: Botón Único de Vista, Buscar y Búsqueda Avanzada AMOLED</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  content: [
+    "./screens/**/*.{html,js}",
+    "./components/**/*.{html,js}",
+    "./*.html",
+  ],
+  theme: {
+    extend: {
+      colors: {
+        primary: '#8b4a00',
+        'primary-hover': '#a05500',
+        'on-primary': '#ffffff',
+        secondary: '#6f5b40',
+        neutral: '#fff8f4',
+        accent: '#693600',
+        surface: '#1e293b',
+        'on-surface': '#f8fafc',
+        'on-surface-variant': '#94a3b8',
+        'surface-dim': '#0f172a',
+        'surface-container': '#334155',
+        background: '#0f172a',
+        'text-primary': '#f8fafc',
+        'text-secondary': '#94a3b8',
+        'text-muted': '#64748b',
+        border: '#334155',
+        outline: '#334155',
+        'border-subtle': '#1e293b',
+        error: '#ef4444',
+        success: '#10b981',
+      },
+      fontFamily: {
+        sans: ['"Roboto Flex"', 'sans-serif'],
+        display: ['"Roboto Flex"', 'sans-serif'],
+        headline: ['"Roboto Flex"', 'sans-serif'],
+        title: ['"Roboto Flex"', 'sans-serif'],
+        body: ['"Roboto Flex"', 'sans-serif'],
+        label: ['"Roboto Flex"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '1.2', fontWeight: '700' }],
+        'display-lg-mobile': ['36px', { lineHeight: '1.25', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '1.25', fontWeight: '700' }],
+        'headline-md': ['28px', { lineHeight: '1.25', fontWeight: '600' }],
+        'headline-sm': ['24px', { lineHeight: '1.3', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '1.3', fontWeight: '600' }],
+        'body-md': ['16px', { lineHeight: '1.5', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '1.5', fontWeight: '400' }],
+        'label-sm': ['12px', { lineHeight: '1.5', fontWeight: '500' }],
+      },
+      borderRadius: {
+        sm: '2px',
+        DEFAULT: '4px',
+        md: '6px',
+        lg: '8px',
+        xl: '12px',
+        full: '9999px',
+      },
+      spacing: {
+        xs: '4px',
+        sm: '8px',
+        md: '16px',
+        lg: '24px',
+        xl: '32px',
+      },
+      transitionDuration: {
+        fast: '150ms',
+        standard: '250ms',
+      },
+      transitionTimingFunction: {
+        fast: 'ease-out',
+        standard: 'ease-in-out',
+      },
+    },
+  },
+  plugins: [],
+};</script>
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    body {
+      background-color: #000000;
+      color: #ECE0DA;
+      font-family: 'Roboto Flex', sans-serif;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+  </style>
+</head>
+<body class="min-h-[1024px] bg-[#000000] text-[#ECE0DA] antialiased selection:bg-[#FFB77C]/30 selection:text-white" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="min-h-[1024px] w-full flex flex-col bg-[#000000]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-40 bg-[#000000]/95 backdrop-blur-md border-b border-[#2C2622] px-8 py-4">
+      <div class="max-w-[1216px] mx-auto flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-[#241B14] border border-[#FFB77C]/30 flex items-center justify-center text-[#FFB77C] shrink-0">
+            <span class="material-symbols-outlined text-[24px]">account_tree</span>
+          </div>
+          <div class="flex flex-col">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <h1 class="font-headline text-[22px] font-bold tracking-tight text-white">Flujo: Botón Único de Vista, Buscar y Búsqueda Avanzada</h1>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono-code font-medium bg-[#241B14] text-[#FFB77C] border border-[#FFB77C]/30">Fusión A+B · AMOLED</span>
+            </div>
+            <p class="text-[13px] text-[#A89F95] mt-0.5">Tríada unificada en cabecera: [Vista Dinámica] [Buscar] [Filtros] · Aplicación inmediata sin botón confirmar</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 text-[12px] font-mono-code flex-wrap">
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141210] border border-[#2C2622]">
+            <span class="w-2 h-2 rounded-full bg-[#FFB77C]"></span>
+            <span class="text-[#ECE0DA]">Botón Único Vista</span>
+          </div>
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141210] border border-[#2C2622]">
+            <span class="w-2 h-2 rounded-full bg-[#34D399]"></span>
+            <span class="text-[#ECE0DA]">Menú Inmediato</span>
+          </div>
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141210] border border-[#2C2622]">
+            <span class="w-2 h-2 rounded-full bg-[#60A5FA]"></span>
+            <span class="text-[#ECE0DA]">Recientes + Categorías</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Flow Canvas -->
+    <main class="max-w-[1216px] w-full mx-auto px-8 py-8 flex flex-col gap-10">
+
+      <!-- SECTION 1: UNIFIED DYNAMIC VIEW BUTTON IN HEADER -->
+      <section class="flex flex-col gap-5">
+        <div class="flex items-center justify-between gap-4 flex-wrap">
+          <div class="flex items-center gap-3">
+            <span class="px-2.5 py-1 rounded-lg bg-[#FFB77C] text-[#2F1500] text-[12px] font-bold font-mono-code">01</span>
+            <div>
+              <h2 class="text-[18px] font-bold text-white">Tríada Unificada en Cabecera: Botón Único de Vista Dinámico</h2>
+              <p class="text-[13px] text-[#A89F95]">Un solo botón circular en ámbar muestra el icono de la vista activa y abre el menú completo de Agrupación y Formato.</p>
+            </div>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-[#181512] border border-[#2C2622] text-[11px] font-mono-code text-[#FFB77C]">
+            [Vista Dinámica] [search] [tune]
+          </span>
+        </div>
+
+        <div class="bg-[#0D0C0A] border border-[#2C2622] rounded-2xl p-6 flex flex-col gap-6">
+          <!-- Interactive Header Reference -->
+          <div class="max-w-[460px] mx-auto w-full bg-[#000000] border border-[#2C2622] rounded-2xl px-4 py-3 flex items-center justify-between gap-3 shadow-lg">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-[#241B14] border border-[#FFB77C]/20 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[#FFB77C] text-[20px]">inventory_2</span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <span class="text-[15px] font-semibold text-white leading-tight">Inventario de Cajas</span>
+                <span class="text-[11px] text-[#A89F95]">6 cajas · 7 objetos (11 uds)</span>
+              </div>
+            </div>
+
+            <!-- Unified Triad -->
+            <div class="flex items-center gap-1.5 shrink-0">
+              <div class="w-9 h-9 flex items-center justify-center rounded-full bg-[#241B14] border border-[#FFB77C]/50 text-[#FFB77C]" title="Botón único de vista (icono dinámico)">
+                <span class="material-symbols-outlined text-[20px]">grid_view</span>
+              </div>
+              <div class="w-9 h-9 flex items-center justify-center rounded-full bg-[#181512] border border-[#60A5FA]/40 text-[#60A5FA]" title="Buscar">
+                <span class="material-symbols-outlined text-[20px]">search</span>
+              </div>
+              <div class="w-9 h-9 flex items-center justify-center rounded-full bg-[#181512] border border-[#34D399]/40 text-[#34D399]" title="Filtros avanzados">
+                <span class="material-symbols-outlined text-[20px]">tune</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3 Dynamic Icon States -->
+          <div class="grid grid-cols-3 gap-5 items-stretch">
+            <div class="flex flex-col justify-between bg-[#141210] border border-[#FFB77C]/40 rounded-xl p-5 gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-[#241B14] border border-[#FFB77C]/50 text-[#FFB77C] flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[20px]">view_day</span>
+                </div>
+                <div>
+                  <h3 class="text-[15px] font-bold text-white">Estado: Dossier Visual</h3>
+                  <span class="text-[11px] font-mono-code text-[#FFB77C]">Icono activo: view_day</span>
+                </div>
+              </div>
+              <p class="text-[13px] text-[#ECE0DA]/90 leading-relaxed">
+                Tarjetas expandidas con miniatura, código <span class="font-mono-code text-[#FFB77C]">#BX</span>, resumen de objetos y botón <strong>Inspeccionar</strong>.
+              </p>
+            </div>
+
+            <div class="flex flex-col justify-between bg-[#141210] border border-[#2C2622] rounded-xl p-5 gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-[#241B14] border border-[#FFB77C]/50 text-[#FFB77C] flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[20px]">grid_view</span>
+                </div>
+                <div>
+                  <h3 class="text-[15px] font-bold text-white">Estado: Cuadrícula Fotos</h3>
+                  <span class="text-[11px] font-mono-code text-[#FFB77C]">Icono activo: grid_view</span>
+                </div>
+              </div>
+              <p class="text-[13px] text-[#ECE0DA]/90 leading-relaxed">
+                Rejilla de 2 columnas con foto de portada, ubicación y conteo rápido. Libera espacio horizontal en cabecera móvil.
+              </p>
+            </div>
+
+            <div class="flex flex-col justify-between bg-[#141210] border border-[#2C2622] rounded-xl p-5 gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-[#241B14] border border-[#FFB77C]/50 text-[#FFB77C] flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-[20px]">format_list_bulleted</span>
+                </div>
+                <div>
+                  <h3 class="text-[15px] font-bold text-white">Estado: Lista Densa</h3>
+                  <span class="text-[11px] font-mono-code text-[#FFB77C]">Icono activo: format_list_bulleted</span>
+                </div>
+              </div>
+              <p class="text-[13px] text-[#ECE0DA]/90 leading-relaxed">
+                Filas compactas de alta densidad para escaneo rápido, manteniendo la agrupación elegida (<span class="text-[#34D399]">Por Zonas</span> o <span class="text-[#FFB77C]">Todas</span>).
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: POPOVER VIEW MENU (IMMEDIATE APPLY) -->
+      <section class="flex flex-col gap-5">
+        <div class="flex items-center justify-between gap-4 flex-wrap">
+          <div class="flex items-center gap-3">
+            <span class="px-2.5 py-1 rounded-lg bg-[#34D399] text-[#052E16] text-[12px] font-bold font-mono-code">02</span>
+            <div>
+              <h2 class="text-[18px] font-bold text-white">Tap en Botón de Vista — Menú Flotante con Aplicación Inmediata</h2>
+              <p class="text-[13px] text-[#A89F95]">Al tocar el botón dinámico de vista se abre el popover; elegir cualquier agrupación o formato aplica al instante y cierra el menú.</p>
+            </div>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-[#0F241B] border border-[#34D399]/30 text-[11px] font-mono-code text-[#34D399]">
+            Sin botón &#34;Aplicar vista&#34; · Cierre automático
+          </span>
+        </div>
+
+        <div class="grid grid-cols-12 gap-5 items-stretch">
+          <!-- Popover Mockup -->
+          <div class="col-span-5 bg-[#141210] border border-[#34D399]/30 rounded-2xl p-5 flex flex-col justify-between gap-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2 text-[#FFB77C] font-semibold text-[13px] uppercase tracking-wider">
+                <span class="material-symbols-outlined text-[18px]">grid_view</span>
+                <span>Configuración de Vista</span>
+              </div>
+              <span class="px-2 py-0.5 rounded bg-[#201B16] text-[11px] font-mono-code text-[#A89F95]">toggleViewMenu()</span>
+            </div>
+
+            <div class="bg-[#0D0C0A] border border-[#2C2622] rounded-xl p-4 flex flex-col gap-3">
+              <div class="flex items-center justify-between text-[11px] text-[#A89F95] uppercase tracking-wider font-semibold">
+                <span>Agrupación</span>
+                <span class="text-[#FFB77C]">Activa: Cajas</span>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#201B16]">
+                <div class="py-1.5 px-2 rounded-lg text-center text-[12px] text-[#ECE0DA] flex items-center justify-center gap-1">
+                  <span class="material-symbols-outlined text-[14px]">location_on</span>
+                  <span>Por Zonas (3)</span>
+                </div>
+                <div class="py-1.5 px-2 rounded-lg text-center text-[12px] font-semibold bg-[#FFB77C] text-[#2F1500] flex items-center justify-center gap-1">
+                  <span class="material-symbols-outlined text-[14px]">inventory_2</span>
+                  <span>Todas las Cajas (6)</span>
+                </div>
+              </div>
+              <div class="h-px bg-[#2A231D]"></div>
+              <div class="flex flex-col gap-1.5">
+                <span class="text-[11px] text-[#A89F95] uppercase tracking-wider font-semibold">Formato Visual</span>
+                <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#181512] text-[12px] text-[#ECE0DA]">
+                  <span>Dossier Visual</span>
+                  <span class="text-[#A89F95] font-mono-code text-[10px]">Tap → Aplica</span>
+                </div>
+                <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#FFB77C]/15 border border-[#FFB77C]/30 text-[12px] text-[#FFB77C] font-semibold">
+                  <span>Cuadrícula Fotos · Activa</span>
+                  <span class="material-symbols-outlined text-[14px]">check</span>
+                </div>
+                <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#181512] text-[12px] text-[#ECE0DA]">
+                  <span>Lista Densa</span>
+                  <span class="text-[#A89F95] font-mono-code text-[10px]">Tap → Aplica</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between pt-1 text-[11px] text-[#A89F95]">
+                <span>Cajas activas: 6</span>
+                <span class="text-[#A89F95]/80">Aplicación inmediata</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Outcomes -->
+          <div class="col-span-7 flex flex-col gap-4">
+            <div class="flex-1 bg-[#141210] border border-[#2C2622] rounded-2xl p-5 flex flex-col justify-center gap-3">
+              <div class="flex items-center justify-between gap-4">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-8 h-8 rounded-lg bg-[#0F241B] text-[#34D399] flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-[18px]">location_on</span>
+                  </span>
+                  <div>
+                    <h3 class="text-[15px] font-bold text-white">Agrupación: Por Zonas (3) ↔ Todas las Cajas (6)</h3>
+                    <span class="text-[12px] text-[#A89F95]">Reestructura el listado por ubicaciones físicas o en flujo continuo y cierra el menú al tocar</span>
+                  </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-md bg-[#201B16] text-[#FFB77C] font-mono-code text-[11px] shrink-0">Cierra menú</span>
+              </div>
+            </div>
+
+            <div class="flex-1 bg-[#141210] border border-[#2C2622] rounded-2xl p-5 flex flex-col justify-center gap-3">
+              <div class="flex items-center justify-between gap-4">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-8 h-8 rounded-lg bg-[#241B14] text-[#FFB77C] flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-[18px]">sync</span>
+                  </span>
+                  <div>
+                    <h3 class="text-[15px] font-bold text-white">Actualización dinámica del icono en cabecera</h3>
+                    <span class="text-[12px] text-[#A89F95]">Al elegir Dossier, Cuadrícula o Lista, el botón del header cambia su icono al formato activo</span>
+                  </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-md bg-[#201B16] text-[#FFB77C] font-mono-code text-[11px] shrink-0">Feedback visual</span>
+              </div>
+            </div>
+
+            <div class="bg-[#0D0C0A] border border-[#2C2622] rounded-xl px-4 py-3 flex items-center justify-between gap-4 text-[12px] text-[#A89F95]">
+              <span><strong class="text-white">Cancelar sin cambios:</strong> Tocar la <span class="font-mono-code text-white">X</span> o el fondo oscurecido cierra el popover intacto.</span>
+              <span class="font-mono-code text-[#ECE0DA] shrink-0">close / scrim</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 3: SEARCH (RECIENTES + CATEGORIAS) & ADVANCED SEARCH -->
+      <section class="flex flex-col gap-5">
+        <div class="flex items-center justify-between gap-4 flex-wrap">
+          <div class="flex items-center gap-3">
+            <span class="px-2.5 py-1 rounded-lg bg-[#60A5FA] text-[#082F49] text-[12px] font-bold font-mono-code">03</span>
+            <div>
+              <h2 class="text-[18px] font-bold text-white">Botón <span class="font-mono-code text-[#60A5FA]">search</span> y <span class="font-mono-code text-[#34D399]">tune</span> — Buscar, Recientes, Categorías y Filtros Avanzados</h2>
+              <p class="text-[13px] text-[#A89F95]">Al abrir el buscador aparecen chips rápidos de Recientes y Categorías; el botón tune despliega los filtros avanzados combinables.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-5 items-stretch">
+          <!-- Stage 1: Open Search with Recientes & Categorias -->
+          <div class="bg-[#141210] border border-[#60A5FA]/40 rounded-2xl p-5 flex flex-col justify-between gap-4">
+            <div class="flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono-code uppercase tracking-wider text-[#60A5FA] font-semibold">Paso 1 · Tap en search</span>
+                <span class="material-symbols-outlined text-[#60A5FA] text-[20px]">search</span>
+              </div>
+              <h3 class="text-[16px] font-bold text-white">Búsqueda + Chips Rápidos</h3>
+              <p class="text-[13px] text-[#ECE0DA]/90 leading-relaxed">
+                Expande la barra de texto y muestra de inmediato dos filas de acceso rápido antes o junto a los resultados:
+              </p>
+              <div class="flex flex-col gap-2 bg-[#0D0C0A] border border-[#2C2622] rounded-xl p-3">
+                <div class="flex items-center justify-between text-[11px] text-[#A89F95]">
+                  <span class="flex items-center gap-1 font-semibold uppercase"><span class="material-symbols-outlined text-[13px] text-[#FFB77C]">history</span> Recientes</span>
+                  <span>Borrar</span>
+                </div>
+                <div class="flex flex-wrap gap-1.5 text-[11px]">
+                  <span class="px-2 py-0.5 rounded-full bg-[#181512] border border-[#2C2622] text-[#ECE0DA]">Taladro 18V</span>
+                  <span class="px-2 py-0.5 rounded-full bg-[#181512] border border-[#2C2622] text-[#ECE0DA]">#BX-01</span>
+                  <span class="px-2 py-0.5 rounded-full bg-[#181512] border border-[#2C2622] text-[#ECE0DA]">Cables HDMI</span>
+                </div>
+                <div class="text-[11px] text-[#A89F95] font-semibold uppercase pt-1">Categorías rápidas</div>
+                <div class="flex flex-wrap gap-1.5 text-[11px]">
+                  <span class="px-2 py-0.5 rounded-full bg-[#FFB77C] text-[#2F1500] font-semibold">Herramientas</span>
+                  <span class="px-2 py-0.5 rounded-full bg-[#181512] border border-[#2C2622] text-[#ECE0DA]">Tecno</span>
+                  <span class="px-2 py-0.5 rounded-full bg-[#181512] border border-[#2C2622] text-[#ECE0DA]">Arte</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stage 2: Advanced Filters (tune) -->
+          <div class="bg-[#141210] border border-[#FFB77C]/40 rounded-2xl p-5 flex flex-col justify-between gap-4">
+            <div class="flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono-code uppercase tracking-wider text-[#FFB77C] font-semibold">Paso 2 · Tap en tune</span>
+                <div class="relative w-7 h-7 rounded-lg bg-[#241B14] border border-[#FFB77C]/50 flex items-center justify-center text-[#FFB77C]">
+                  <span class="material-symbols-outlined text-[16px]">tune</span>
+                  <span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#FFB77C] text-[#2F1500] text-[10px] font-bold flex items-center justify-center">2</span>
+                </div>
+              </div>
+              <h3 class="text-[16px] font-bold text-white">Búsqueda Avanzada</h3>
+              <p class="text-[13px] text-[#ECE0DA]/90 leading-relaxed text-pretty">
+                Accesible desde <span class="font-mono-code text-[#FFB77C]">tune</span> en el header o junto al buscador; muestra el contador de filtros activos:
+              </p>
+              <ul class="flex flex-col gap-1.5 text-[12px] text-[#ECE0DA]">
+                <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FFB77C]"></span><span><strong>Zona:</strong> Estudio Norte, Trastero, Dormitorio</span></li>
+                <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FFB77C]"></span><span><strong>Categorías:</strong> Herramientas, Tecno, Arte, Textil</span></li>
+                <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FFB77C]"></span><span><strong>Etiquetas:</strong> #Hermética, #Frágil, #Cableado, #Urgente</span></li>
+                <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FFB77C]"></span><span><strong>Estado:</strong> Frecuente, En préstamo, &gt;80% lleno</span></li>
+                <li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#FFB77C]"></span><span><strong>Orden:</strong> Relevancia, Más recientes, A-Z, Capacidad</span></li>
+              </ul>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-[#2C2622] text-[11px]">
+              <span class="text-[#ECE0DA]">3 cajas encontradas en 2 zonas</span>
+              <span class="text-[#FFB77C] font-semibold">Limpiar filtros</span>
+            </div>
+          </div>
+
+          <!-- Stage 3: Collapse & Return -->
+          <div class="bg-[#141210] border border-[#2C2622] rounded-2xl p-5 flex flex-col justify-between gap-4">
+            <div class="flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono-code uppercase tracking-wider text-[#34D399] font-semibold">Paso 3 · Retorno</span>
+                <span class="material-symbols-outlined text-[#34D399] text-[20px]">keyboard_return</span>
+              </div>
+              <h3 class="text-[16px] font-bold text-white">Colapsar Búsqueda</h3>
+              <p class="text-[13px] text-[#ECE0DA]/90 leading-relaxed">
+                Al limpiar con <span class="font-mono-code">cancel</span> o cerrar la búsqueda, la cabecera colapsa suavemente y restaura la vista previa (formato + agrupación seleccionados).
+              </p>
+            </div>
+            <div class="bg-[#0D0C0A] border border-[#2C2622] rounded-xl p-3 flex flex-col gap-1.5 text-[12px]">
+              <div class="flex items-center justify-between text-[#ECE0DA]">
+                <span>1er tap en <span class="font-mono-code text-[#FFB77C]">cancel</span> (con texto)</span>
+                <span class="text-[#A89F95]">Limpia query</span>
+              </div>
+              <div class="flex items-center justify-between text-[#ECE0DA]">
+                <span>Cerrar / Atrás (vacío)</span>
+                <span class="text-[#34D399]">Vuelve a Vista Normal</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 4: BEHAVIOR SUMMARY TABLE -->
+      <section class="flex flex-col gap-4">
+        <h2 class="text-[16px] font-bold text-white">Resumen de Reglas de Interacción</h2>
+        <div class="overflow-hidden rounded-2xl border border-[#2C2622] bg-[#141210]">
+          <table class="w-full text-left border-collapse text-[13px]">
+            <thead>
+              <tr class="bg-[#181512] border-b border-[#2C2622] text-[#A89F95] text-[11px] uppercase tracking-wider">
+                <th class="py-3 px-4 font-semibold">Control</th>
+                <th class="py-3 px-4 font-semibold">Ubicación</th>
+                <th class="py-3 px-4 font-semibold">Comportamiento al tocar</th>
+                <th class="py-3 px-4 font-semibold">Impacto en el estado</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#2C2622]/70">
+              <tr>
+                <td class="py-3 px-4 font-semibold text-white">Botón Único de Vista</td>
+                <td class="py-3 px-4 text-[#A89F95]">Cabecera (icono dinámico en ámbar)</td>
+                <td class="py-3 px-4 text-[#ECE0DA]">Abre menú flotante de Agrupación y Formato</td>
+                <td class="py-3 px-4 text-[#FFB77C]">Aplica al elegir opción, actualiza icono y cierra menú</td>
+              </tr>
+              <tr>
+                <td class="py-3 px-4 font-semibold text-white">Botón <span class="font-mono-code text-[#60A5FA]">search</span></td>
+                <td class="py-3 px-4 text-[#A89F95]">Cabecera (junto a Vista)</td>
+                <td class="py-3 px-4 text-[#ECE0DA]">Expande buscador + chips de Recientes y Categorías</td>
+                <td class="py-3 px-4 text-[#60A5FA]">Filtra en vivo; al colapsar restaura la vista previa</td>
+              </tr>
+              <tr>
+                <td class="py-3 px-4 font-semibold text-white">Botón <span class="font-mono-code text-[#34D399]">tune</span> (Filtros)</td>
+                <td class="py-3 px-4 text-[#A89F95]">Cabecera y Búsqueda Expandida</td>
+                <td class="py-3 px-4 text-[#ECE0DA]">Abre/alterna filtros de Zona, Categorías, Etiquetas y Estado</td>
+                <td class="py-3 px-4 text-[#34D399]">Badge numérico con filtros activos; &#34;Limpiar&#34; resetea</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+
+</body></html>

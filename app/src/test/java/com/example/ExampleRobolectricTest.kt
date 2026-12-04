@@ -20,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import java.util.Date
 
 @RunWith(RobolectricTestRunner::class)
@@ -1162,6 +1163,145 @@ class ExampleRobolectricTest {
 
         db.boxDao().deleteBoxById("reactive_child")
         db.boxDao().deleteBoxById("reactive_parent")
+        Unit
+    }
+
+    @Test
+    fun testUnifiedViewAndGroupingPreferencesPersistenceAndLegacyMapping() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val prefs = app.getSharedPreferences("inventory_user_prefs", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        // 1. Verify legacy string mapping via BoxDisplayFormat.fromStored
+        assertEquals(
+            com.example.domain.model.BoxDisplayFormat.CUADRICULA,
+            com.example.domain.model.BoxDisplayFormat.fromStored("Portadas")
+        )
+        assertEquals(
+            com.example.domain.model.BoxDisplayFormat.CUADRICULA,
+            com.example.domain.model.BoxDisplayFormat.fromStored("Mosaico")
+        )
+        assertEquals(
+            com.example.domain.model.BoxDisplayFormat.LISTA_DENSA,
+            com.example.domain.model.BoxDisplayFormat.fromStored("Densa")
+        )
+        assertEquals(
+            com.example.domain.model.BoxDisplayFormat.LISTA_DENSA,
+            com.example.domain.model.BoxDisplayFormat.fromStored("Lista Densa")
+        )
+        assertEquals(
+            com.example.domain.model.BoxDisplayFormat.DOSSIER,
+            com.example.domain.model.BoxDisplayFormat.fromStored("Dossier Visual")
+        )
+
+        // 2. Verify defaults and mutations on first ViewModel instance
+        val vm1 = com.example.presentation.InventoryViewModel(app)
+        assertEquals(com.example.domain.model.BoxGroupingMode.POR_ZONAS, vm1.groupingMode.value)
+        assertEquals(com.example.domain.model.BoxDisplayFormat.CUADRICULA, vm1.displayFormat.value)
+        assertEquals(2, vm1.gridColumns.value)
+        assertTrue(vm1.isGridView.value)
+
+        vm1.setGroupingMode(com.example.domain.model.BoxGroupingMode.TODAS_LAS_CAJAS)
+        vm1.setDisplayFormat(com.example.domain.model.BoxDisplayFormat.DOSSIER)
+        vm1.setGridColumns(3)
+
+        assertEquals(com.example.domain.model.BoxGroupingMode.TODAS_LAS_CAJAS, vm1.groupingMode.value)
+        assertEquals(com.example.domain.model.BoxDisplayFormat.DOSSIER, vm1.displayFormat.value)
+        assertEquals("Dossier", vm1.boxViewMode.value)
+        assertEquals(3, vm1.gridColumns.value)
+
+        // 3. Re-instantiate ViewModel and verify SharedPreferences persistence
+        val vm2 = com.example.presentation.InventoryViewModel(app)
+        assertEquals(com.example.domain.model.BoxGroupingMode.TODAS_LAS_CAJAS, vm2.groupingMode.value)
+        assertEquals(com.example.domain.model.BoxDisplayFormat.DOSSIER, vm2.displayFormat.value)
+        assertEquals(3, vm2.gridColumns.value)
+
+        // 4. Verify gridColumns clamps invalid numbers and toggleViewMode cycles cleanly
+        vm2.setGridColumns(99)
+        assertEquals(2, vm2.gridColumns.value)
+        vm2.toggleViewMode() // DOSSIER -> CUADRICULA
+        assertEquals(com.example.domain.model.BoxDisplayFormat.CUADRICULA, vm2.displayFormat.value)
+        vm2.toggleViewMode() // CUADRICULA -> LISTA_DENSA
+        assertEquals(com.example.domain.model.BoxDisplayFormat.LISTA_DENSA, vm2.displayFormat.value)
+        assertFalse(vm2.isGridView.value)
+
+        // 5. Verify legacy setBoxViewMode bridge syncs displayFormat
+        vm2.setBoxViewMode("Portadas")
+        assertEquals(com.example.domain.model.BoxDisplayFormat.CUADRICULA, vm2.displayFormat.value)
+
+        // 6. Verify groupingMode and sortOption remain decoupled
+        vm2.setSortOption(com.example.domain.model.InventorySortOption.CREATED_DATE)
+        vm2.setGroupingMode(com.example.domain.model.BoxGroupingMode.POR_ZONAS)
+        assertEquals(com.example.domain.model.InventorySortOption.CREATED_DATE, vm2.sortOption.value)
+        vm2.setGroupingMode(com.example.domain.model.BoxGroupingMode.TODAS_LAS_CAJAS)
+        assertEquals(com.example.domain.model.InventorySortOption.CREATED_DATE, vm2.sortOption.value)
+    }
+
+    @Test
+    fun testLoanedCountsByBoxTracksActiveLoansReactively(): Unit = kotlinx.coroutines.runBlocking {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val db = com.example.data.local.AppDatabase.getDatabase(app)
+
+        val box = BoxEntity(
+            id = "loan_count_box",
+            name = "Caja Préstamos Test",
+            zone = "Trastero"
+        )
+        val item1 = ItemEntity(
+            id = "loan_item_1",
+            name = "Multímetro",
+            boxId = box.id,
+            isLoaned = true,
+            loanedTo = "Lucía"
+        )
+        val item2 = ItemEntity(
+            id = "loan_item_2",
+            name = "Soldador",
+            boxId = box.id,
+            isLoaned = false
+        )
+        db.boxDao().insertBox(box)
+        db.itemDao().insertItems(listOf(item1, item2))
+
+        val vm = com.example.presentation.InventoryViewModel(app)
+        val collectorJob = launch(kotlinx.coroutines.Dispatchers.Unconfined) {
+            vm.loanedCountsByBox.collect {}
+        }
+        try {
+            var attempts = 0
+            while ((vm.loanedCountsByBox.value[box.id] ?: 0) != 1 && attempts < 80) {
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+                kotlinx.coroutines.delay(25)
+                attempts++
+            }
+            assertEquals(1, vm.loanedCountsByBox.value[box.id])
+
+            // Loan second item -> count becomes 2
+            db.itemDao().updateItem(item2.copy(isLoaned = true, loanedTo = "Marcos"))
+            attempts = 0
+            while ((vm.loanedCountsByBox.value[box.id] ?: 0) != 2 && attempts < 80) {
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+                kotlinx.coroutines.delay(25)
+                attempts++
+            }
+            assertEquals(2, vm.loanedCountsByBox.value[box.id])
+
+            // Return both items -> count becomes 0 / absent
+            vm.returnItem(item1.copy(isLoaned = true, loanedTo = "Lucía"))
+            vm.returnItem(item2.copy(isLoaned = true, loanedTo = "Marcos"))
+            attempts = 0
+            while ((vm.loanedCountsByBox.value[box.id] ?: 0) != 0 && attempts < 80) {
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+                kotlinx.coroutines.delay(25)
+                attempts++
+            }
+            assertEquals(0, vm.loanedCountsByBox.value[box.id] ?: 0)
+        } finally {
+            collectorJob.cancel()
+            db.itemDao().deleteItemById(item1.id)
+            db.itemDao().deleteItemById(item2.id)
+            db.boxDao().deleteBoxById(box.id)
+        }
         Unit
     }
 }

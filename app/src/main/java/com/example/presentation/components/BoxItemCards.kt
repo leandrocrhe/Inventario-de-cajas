@@ -188,7 +188,8 @@ fun BoxGridCard(
     modifier: Modifier = Modifier,
     categoryName: String? = null,
     categoryColorHex: String? = null,
-    itemPhotos: List<String> = emptyList()
+    itemPhotos: List<String> = emptyList(),
+    compactMode: Boolean = false
 ) {
     val box = boxWithCounts.box
     val tagColor = remember(box.colorHex) { parseColorSafe(box.colorHex) }
@@ -203,24 +204,6 @@ fun BoxGridCard(
 
     var menuExpanded by remember { mutableStateOf(false) }
 
-    // Volume calculation based on item count
-    val volumePercent = remember(boxWithCounts.itemsCount) {
-        when {
-            boxWithCounts.itemsCount == 0 -> 10
-            boxWithCounts.itemsCount < 5 -> 40
-            boxWithCounts.itemsCount < 10 -> 70
-            boxWithCounts.itemsCount < 15 -> 85
-            else -> 95
-        }
-    }
-
-    val volumeColor = when {
-        volumePercent >= 90 -> Color(0xFFEF4444) // Red
-        volumePercent >= 70 -> Color(0xFFF59E0B) // Amber
-        volumePercent >= 40 -> Color(0xFF14B8A6) // Teal
-        else -> Color(0xFF10B981) // Green
-    }
-
     val statusBadge = when {
         boxWithCounts.itemsCount >= 10 -> Pair("Frecuente", Color(0xFF10B981))
         boxWithCounts.itemsCount >= 5 -> Pair("Almacenado", Color(0xFFF59E0B))
@@ -228,15 +211,19 @@ fun BoxGridCard(
         else -> Pair("Vacía", Color(0xFF64748B))
     }
 
+    val cardSurfaceColor = MaterialTheme.colorScheme.surface
+    val cardBorderColor = MaterialTheme.colorScheme.outlineVariant
+    val stageBgColor = MaterialTheme.colorScheme.surfaceVariant
+
     Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF12100E)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        shape = RoundedCornerShape(if (compactMode) 14.dp else 16.dp),
+        colors = CardDefaults.cardColors(containerColor = cardSurfaceColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier
             .fillMaxWidth()
             .pressScaleEffect(scaleDown = 0.96f, onClick = onClick)
-            .clip(RoundedCornerShape(16.dp))
-            .border(1.dp, Color(0xFF2C2622), RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(if (compactMode) 14.dp else 16.dp))
+            .border(1.dp, cardBorderColor, RoundedCornerShape(if (compactMode) 14.dp else 16.dp))
             .testTag("box_grid_${box.id}")
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -244,8 +231,8 @@ fun BoxGridCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(4f / 3f)
-                    .background(Color.Black),
+                    .aspectRatio(if (compactMode) 1.15f else 4f / 3f)
+                    .background(stageBgColor),
                 contentAlignment = Alignment.Center
             ) {
                 if (!box.primaryPhotoUri.isNullOrBlank()) {
@@ -255,47 +242,51 @@ fun BoxGridCard(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
+                    // Gradient Overlay for photo legibility
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(
+                                        Color.Black.copy(alpha = 0.35f),
+                                        Color.Transparent,
+                                        cardSurfaceColor.copy(alpha = 0.85f)
+                                    )
+                                )
+                            )
+                    )
                 } else {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(
                                 androidx.compose.ui.graphics.Brush.radialGradient(
-                                    listOf(tagColor.copy(alpha = 0.22f), Color(0xFF12100E))
+                                    listOf(tagColor.copy(alpha = 0.2f), cardSurfaceColor)
                                 )
                             ),
                         contentAlignment = Alignment.Center
                     ) {
+                        val iconBoxSize = if (compactMode) 42.dp else 56.dp
                         Box(
                             modifier = Modifier
-                                .size(56.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(tagColor.copy(alpha = 0.18f))
-                                .border(1.dp, tagColor.copy(alpha = 0.35f), RoundedCornerShape(16.dp)),
+                                .size(iconBoxSize)
+                                .clip(RoundedCornerShape(if (compactMode) 12.dp else 16.dp))
+                                .background(tagColor.copy(alpha = 0.16f))
+                                .border(1.dp, tagColor.copy(alpha = 0.35f), RoundedCornerShape(if (compactMode) 12.dp else 16.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = IconMapper.getBoxIcon(box.iconName),
                                 contentDescription = null,
                                 tint = tagColor,
-                                modifier = Modifier.size(30.dp)
+                                modifier = Modifier.size(if (compactMode) 22.dp else 30.dp)
                             )
                         }
                     }
                 }
 
-                // Gradient Darkening Overlay
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                listOf(Color.Black.copy(alpha = 0.35f), Color.Transparent, Color(0xFF12100E))
-                            )
-                        )
-                )
-
-                // Top-Left Representative Icon + Semantic Color Pill (fixed with or without photo)
+                // Top-Left Representative Icon + Semantic Color Pill
                 Surface(
                     shape = CircleShape,
                     color = badgeBgColor.copy(alpha = 0.94f),
@@ -306,11 +297,18 @@ fun BoxGridCard(
                     shadowElevation = 2.dp,
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(start = 8.dp, top = 8.dp, end = 44.dp)
+                        .padding(
+                            start = if (compactMode) 6.dp else 8.dp,
+                            top = if (compactMode) 6.dp else 8.dp,
+                            end = if (compactMode) 34.dp else 44.dp
+                        )
                         .testTag("box_icon_badge_${box.id}")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(
+                            horizontal = if (compactMode) 6.dp else 8.dp,
+                            vertical = if (compactMode) 3.dp else 4.dp
+                        ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -318,17 +316,19 @@ fun BoxGridCard(
                             imageVector = boxIconOption.vector,
                             contentDescription = boxIconOption.label,
                             tint = badgeContentColor,
-                            modifier = Modifier.size(12.dp)
+                            modifier = Modifier.size(if (compactMode) 10.dp else 12.dp)
                         )
-                        Text(
-                            text = badgeLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = badgeContentColor,
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        if (!compactMode) {
+                            Text(
+                                text = badgeLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = badgeContentColor,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
 
@@ -336,12 +336,12 @@ fun BoxGridCard(
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(6.dp)
+                        .padding(if (compactMode) 4.dp else 6.dp)
                 ) {
                     IconButton(
                         onClick = { menuExpanded = true },
                         modifier = Modifier
-                            .size(28.dp)
+                            .size(if (compactMode) 24.dp else 28.dp)
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.65f))
                     ) {
@@ -349,7 +349,7 @@ fun BoxGridCard(
                             imageVector = Icons.Default.MoreVert,
                             contentDescription = "Opciones",
                             tint = Color(0xFFECE0DA),
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(if (compactMode) 14.dp else 16.dp)
                         )
                     }
 
@@ -385,7 +385,7 @@ fun BoxGridCard(
                 }
 
                 // Bottom-Left Fragile Badge (only when isFragile == true)
-                if (box.isFragile) {
+                if (box.isFragile && !compactMode) {
                     FragileBoxBadge(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
@@ -399,7 +399,7 @@ fun BoxGridCard(
                     itemPhotos.filter { it.isNotBlank() }
                 }
 
-                if (validItemPhotos.isNotEmpty()) {
+                if (validItemPhotos.isNotEmpty() && !compactMode) {
                     val displayedPhotos = remember(validItemPhotos) {
                         validItemPhotos.take(3)
                     }
@@ -461,19 +461,18 @@ fun BoxGridCard(
                 }
             }
 
-            // Card Body (Information & Metrics matching Stitch design lines 69-89)
+            // Card Body (Theme-aware Information & Metrics)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(horizontal = if (compactMode) 8.dp else 10.dp, vertical = if (compactMode) 8.dp else 10.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compactMode) 3.dp else 4.dp)
             ) {
-                // Title
                 Text(
                     text = box.name,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = if (compactMode) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -481,26 +480,26 @@ fun BoxGridCard(
                 if (!box.zone.isNullOrBlank()) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(bottom = 2.dp)
+                        modifier = Modifier.padding(bottom = if (compactMode) 0.dp else 2.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Place,
                             contentDescription = null,
                             tint = tagColor,
-                            modifier = Modifier.size(12.dp)
+                            modifier = Modifier.size(if (compactMode) 11.dp else 12.dp)
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = box.zone,
                             style = MaterialTheme.typography.labelSmall,
                             color = tagColor,
+                            fontSize = if (compactMode) 10.sp else 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                // Articles count and Status Pill
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -510,71 +509,40 @@ fun BoxGridCard(
                         Icon(
                             imageVector = Icons.Default.Inventory2,
                             contentDescription = null,
-                            tint = Color(0xFFA89F95),
-                            modifier = Modifier.size(13.dp)
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(if (compactMode) 11.dp else 13.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "${boxWithCounts.itemsCount} artículos",
+                            text = if (compactMode) "${boxWithCounts.itemsCount}" else "${boxWithCounts.itemsCount} objetos",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFFA89F95),
-                            fontSize = 11.sp
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = if (compactMode) 10.sp else 11.sp
                         )
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = statusBadge.second.copy(alpha = 0.18f)
-                    ) {
-                        Text(
-                            text = statusBadge.first,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = statusBadge.second,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 10.sp,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                        )
-                    }
-                }
-
-                // Volume Progress Bar
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Volumen",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = 10.sp,
-                            color = Color(0xFFA89F95)
-                        )
-                        Text(
-                            text = "$volumePercent% lleno",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = 10.sp,
-                            color = Color(0xFFECE0DA)
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(5.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF241B14))
-                    ) {
-                        Box(
+                    if (!compactMode) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = statusBadge.second.copy(alpha = 0.16f)
+                        ) {
+                            Text(
+                                text = statusBadge.first,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = statusBadge.second,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 10.sp,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        }
+                    } else if (box.isFragile) {
+                        Icon(
+                            imageVector = Icons.Default.WarningAmber,
+                            contentDescription = "Contenido frágil",
+                            tint = Color(0xFFFF8A65),
                             modifier = Modifier
-                                .fillMaxWidth(volumePercent / 100f)
-                                .height(5.dp)
-                                .clip(CircleShape)
-                                .background(volumeColor)
+                                .size(13.dp)
+                                .testTag("fragile_badge_${box.id}")
                         )
                     }
                 }
