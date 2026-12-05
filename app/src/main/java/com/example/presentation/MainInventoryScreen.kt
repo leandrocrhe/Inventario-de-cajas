@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -329,7 +330,11 @@ fun MainInventoryScreen(
 
     val isFiltering = searchQuery.isNotBlank() || isSearchActive || selectedCategoryFilter != null
 
+    // Tanto topBar como bottomBar y SearchScreen gestionan sus propios WindowInsets
+    // (statusBarsPadding / navigationBarsPadding). Desactivamos los insets por defecto
+    // del Scaffold para evitar doble relleno superior cuando topBar se oculta en búsqueda.
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             if (!isSearchAndFilterOpen) {
             // =====================================================================
