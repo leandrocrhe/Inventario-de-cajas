@@ -112,6 +112,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.local.dao.BoxWithCounts
+import com.example.data.local.dao.BoxWithDetails
 import com.example.data.local.entity.BoxEntity
 import com.example.data.local.entity.ItemEntity
 import com.example.domain.model.BoxDisplayFormat
@@ -166,7 +167,7 @@ fun MainInventoryScreen(
     val currentBoxId by viewModel.currentBoxId.collectAsState()
     val currentBox by viewModel.currentBox.collectAsState()
     val breadcrumbs by viewModel.breadcrumbs.collectAsState()
-    val rootBoxesWithCounts by viewModel.currentBoxesWithCounts.collectAsState()
+    val rootBoxesWithDetails by viewModel.currentBoxesWithDetails.collectAsState()
     val itemsInBox by viewModel.currentItems.collectAsState()
     val allBoxes by viewModel.allBoxes.collectAsState()
     val allInventoryItems by viewModel.allInventoryItems.collectAsState()
@@ -244,12 +245,12 @@ fun MainInventoryScreen(
     // Selected item for rich Object Detail Sheet (Stitch AI Modal 2)
     var selectedItemForDetail by remember { mutableStateOf<ItemEntity?>(null) }
 
-    val visibleRootBoxes = remember(rootBoxesWithCounts, activeZoneFilter) {
+    val visibleRootBoxes = remember(rootBoxesWithDetails, activeZoneFilter) {
         val filter = activeZoneFilter?.trim()
         if (filter.isNullOrBlank()) {
-            rootBoxesWithCounts
+            rootBoxesWithDetails
         } else {
-            rootBoxesWithCounts.filter { it.box.zone?.trim().equals(filter, ignoreCase = true) }
+            rootBoxesWithDetails.filter { it.box.zone?.trim().equals(filter, ignoreCase = true) }
         }
     }
 
@@ -258,25 +259,25 @@ fun MainInventoryScreen(
         if (currentBoxId != null) {
             emptyList()
         } else {
-            val groupedByLower = linkedMapOf<String, Pair<String, MutableList<BoxWithCounts>>>()
-            val unassigned = mutableListOf<BoxWithCounts>()
+            val groupedByLower = linkedMapOf<String, Pair<String, MutableList<BoxWithDetails>>>()
+            val unassigned = mutableListOf<BoxWithDetails>()
 
-            visibleRootBoxes.forEach { bwc ->
-                val rawZone = bwc.box.zone?.trim()
+            visibleRootBoxes.forEach { bwd ->
+                val rawZone = bwd.box.zone?.trim()
                 if (!rawZone.isNullOrBlank() && !rawZone.equals("null", ignoreCase = true)) {
                     val key = rawZone.lowercase()
                     val existing = groupedByLower[key]
                     if (existing == null) {
-                        groupedByLower[key] = rawZone to mutableListOf(bwc)
+                        groupedByLower[key] = rawZone to mutableListOf(bwd)
                     } else {
-                        existing.second.add(bwc)
+                        existing.second.add(bwd)
                     }
                 } else {
-                    unassigned.add(bwc)
+                    unassigned.add(bwd)
                 }
             }
 
-            val result = mutableListOf<Pair<String, List<BoxWithCounts>>>()
+            val result = mutableListOf<Pair<String, List<BoxWithDetails>>>()
             val filterLower = activeZoneFilter?.trim()?.lowercase()
 
             allZoneEntities.forEach { entity ->
@@ -482,7 +483,7 @@ fun MainInventoryScreen(
                                         AppBottomTab.CAJAS -> if (currentBoxId == null) {
                                             "$totalBoxesCount cajas · $totalItemsCount objetos (${totalItemUnitsCount ?: 0} uds)"
                                         } else {
-                                            "${rootBoxesWithCounts.size} subcajas · ${itemsInBox.size} objetos"
+                                            "${rootBoxesWithDetails.size} subcajas · ${itemsInBox.size} objetos"
                                         }
                                     },
                                     style = MaterialTheme.typography.labelSmall,
@@ -1160,9 +1161,9 @@ fun MainInventoryScreen(
                                     boxes = visibleRootBoxes,
                                     displayFormat = displayFormat,
                                     gridColumns = gridColumns,
-                                    boxItemPhotos = boxItemPhotos,
                                     loanedCountsByBox = loanedCountsByBox,
                                     showZoneInCards = true,
+                                    groupingMode = BoxGroupingMode.TODAS_LAS_CAJAS,
                                     keyPrefix = "all_boxes",
                                     zoneEntities = zoneEntityMap,
                                     onBoxClick = { viewModel.openBox(it) },
@@ -1314,9 +1315,9 @@ fun MainInventoryScreen(
                                                     boxes = displayBoxes,
                                                     displayFormat = displayFormat,
                                                     gridColumns = gridColumns,
-                                                    boxItemPhotos = boxItemPhotos,
                                                     loanedCountsByBox = loanedCountsByBox,
                                                     showZoneInCards = false,
+                                                    groupingMode = BoxGroupingMode.POR_ZONAS,
                                                     onBoxClick = { viewModel.openBox(it) },
                                                     onMoveBox = { viewModel.openMoveBoxDialog(it) },
                                                     onEditBox = { viewModel.openEditBoxDialog(it) },
@@ -1504,12 +1505,12 @@ fun MainInventoryScreen(
                                         Tab(
                                             selected = selectedTab == 0,
                                             onClick = { selectedTab = 0 },
-                                            text = { Text("Todo (${rootBoxesWithCounts.size + itemsInBox.size})", fontWeight = FontWeight.SemiBold) }
+                                            text = { Text("Todo (${rootBoxesWithDetails.size + itemsInBox.size})", fontWeight = FontWeight.SemiBold) }
                                         )
                                         Tab(
                                             selected = selectedTab == 1,
                                             onClick = { selectedTab = 1 },
-                                            text = { Text("Subcajas (${rootBoxesWithCounts.size})", fontWeight = FontWeight.SemiBold) }
+                                            text = { Text("Subcajas (${rootBoxesWithDetails.size})", fontWeight = FontWeight.SemiBold) }
                                         )
                                         Tab(
                                             selected = selectedTab == 2,
@@ -1519,7 +1520,7 @@ fun MainInventoryScreen(
                                     }
                                 }
 
-                                if (rootBoxesWithCounts.isNotEmpty() || itemsInBox.isNotEmpty()) {
+                                if (rootBoxesWithDetails.isNotEmpty() || itemsInBox.isNotEmpty()) {
                                     item {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -1543,10 +1544,10 @@ fun MainInventoryScreen(
                                 val showItems = selectedTab == 0 || selectedTab == 2
 
                                 // Subcajas respetando displayFormat y gridColumns
-                                if (showBoxes && rootBoxesWithCounts.isNotEmpty()) {
+                                if (showBoxes && rootBoxesWithDetails.isNotEmpty()) {
                                     item {
                                         Text(
-                                            text = "Subcajas (${rootBoxesWithCounts.size})",
+                                            text = "Subcajas (${rootBoxesWithDetails.size})",
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onBackground
@@ -1554,12 +1555,12 @@ fun MainInventoryScreen(
                                     }
 
                                     boxesFormatItems(
-                                        boxes = rootBoxesWithCounts,
+                                        boxes = rootBoxesWithDetails,
                                         displayFormat = displayFormat,
                                         gridColumns = gridColumns,
-                                        boxItemPhotos = boxItemPhotos,
                                         loanedCountsByBox = loanedCountsByBox,
                                         showZoneInCards = false,
+                                        groupingMode = groupingMode,
                                         keyPrefix = "subbox_${activeBox.id}",
                                         zoneEntities = zoneEntityMap,
                                         onBoxClick = { viewModel.openBox(it) },
@@ -1631,7 +1632,7 @@ fun MainInventoryScreen(
                                     }
                                 }
 
-                                if (rootBoxesWithCounts.isEmpty() && itemsInBox.isEmpty()) {
+                                if (rootBoxesWithDetails.isEmpty() && itemsInBox.isEmpty()) {
                                     item {
                                         Box(
                                             modifier = Modifier

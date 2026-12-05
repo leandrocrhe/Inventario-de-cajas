@@ -7,6 +7,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import com.example.data.local.AppDatabase
 import com.example.data.local.dao.BoxWithCounts
+import com.example.data.local.dao.BoxWithDetails
 import com.example.data.local.entity.BoxEntity
 import com.example.data.local.entity.CategoryEntity
 import com.example.data.local.entity.ItemEntity
@@ -23,6 +24,8 @@ import com.example.domain.util.TagUtils
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
@@ -67,6 +70,47 @@ class InventoryRepository(private val database: AppDatabase) {
         InventorySortOption.CREATED_DATE -> boxDao.getChildBoxesWithCountsByCreatedAsc(parentId)
         InventorySortOption.NAME_ASC -> boxDao.getChildBoxesWithCountsByNameAsc(parentId)
         InventorySortOption.MOST_RECENT -> boxDao.getChildBoxesWithCountsByRecentDesc(parentId)
+    }
+
+    fun getAllValidItemPhotosByBox(): Flow<Map<String, List<String>>> =
+        boxDao.getAllValidItemPhotos().map { rows ->
+            rows.mapNotNull { row ->
+                val cleanUri = row.photoUri.trim()
+                if (cleanUri.isEmpty()) null else row.boxId to cleanUri
+            }.groupBy({ it.first }, { it.second })
+        }
+
+    fun getRootBoxesWithDetails(
+        sortOption: InventorySortOption = InventorySortOption.NAME_ASC
+    ): Flow<List<BoxWithDetails>> = combine(
+        getRootBoxesWithCounts(sortOption),
+        getAllValidItemPhotosByBox()
+    ) { boxes, photosByBox ->
+        boxes.map { bwc ->
+            BoxWithDetails(
+                box = bwc.box,
+                childBoxesCount = bwc.childBoxesCount,
+                itemsCount = bwc.itemsCount,
+                itemPhotoUris = photosByBox[bwc.box.id].orEmpty()
+            )
+        }
+    }
+
+    fun getChildBoxesWithDetails(
+        parentId: String,
+        sortOption: InventorySortOption = InventorySortOption.NAME_ASC
+    ): Flow<List<BoxWithDetails>> = combine(
+        getChildBoxesWithCounts(parentId, sortOption),
+        getAllValidItemPhotosByBox()
+    ) { boxes, photosByBox ->
+        boxes.map { bwc ->
+            BoxWithDetails(
+                box = bwc.box,
+                childBoxesCount = bwc.childBoxesCount,
+                itemsCount = bwc.itemsCount,
+                itemPhotoUris = photosByBox[bwc.box.id].orEmpty()
+            )
+        }
     }
 
     fun getBoxHierarchy(boxId: String): Flow<BoxHierarchy?> = boxDao.getBoxHierarchy(boxId)

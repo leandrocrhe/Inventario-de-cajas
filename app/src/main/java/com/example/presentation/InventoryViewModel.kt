@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.AppDatabase
 import com.example.data.local.dao.BoxWithCounts
+import com.example.data.local.dao.BoxWithDetails
 import com.example.data.local.entity.BoxEntity
 import com.example.data.local.entity.CategoryEntity
 import com.example.data.local.entity.ItemEntity
@@ -240,17 +241,21 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
 
-    // Dynamic queries based on currentBoxId and sortOption
+    // Dynamic queries based on currentBoxId and sortOption (enriched with real item photo URIs)
     @OptIn(ExperimentalCoroutinesApi::class)
-    val currentBoxesWithCounts: StateFlow<List<BoxWithCounts>> = combine(_currentBoxId, _sortOption) { boxId, sort ->
+    val currentBoxesWithDetails: StateFlow<List<BoxWithDetails>> = combine(_currentBoxId, _sortOption) { boxId, sort ->
         Pair(boxId, sort)
     }.flatMapLatest { (boxId, sort) ->
         if (boxId == null) {
-            repository.getRootBoxesWithCounts(sort)
+            repository.getRootBoxesWithDetails(sort)
         } else {
-            repository.getChildBoxesWithCounts(boxId, sort)
+            repository.getChildBoxesWithDetails(boxId, sort)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val currentBoxesWithCounts: StateFlow<List<BoxWithCounts>> = currentBoxesWithDetails
+        .map { details -> details.map { it.toBoxWithCounts() } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val currentItems: StateFlow<List<ItemEntity>> = combine(_currentBoxId, _sortOption) { boxId, sort ->
@@ -313,11 +318,7 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
         .map { items -> items.groupingBy { it.boxId }.eachCount() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    val boxItemPhotos: StateFlow<Map<String, List<String>>> = repository.getAllItemsWithPhotos()
-        .map { items ->
-            items.filter { !it.primaryPhotoUri.isNullOrBlank() }
-                .groupBy({ it.boxId }, { it.primaryPhotoUri!! })
-        }
+    val boxItemPhotos: StateFlow<Map<String, List<String>>> = repository.getAllValidItemPhotosByBox()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     val totalBoxesCount: StateFlow<Int> = repository.getTotalBoxesCount()
@@ -608,6 +609,14 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
             box = boxWithCounts.box,
             subBoxesCount = boxWithCounts.childBoxesCount,
             itemsCount = boxWithCounts.itemsCount
+        )
+    }
+
+    fun requestDeleteBox(boxWithDetails: BoxWithDetails) {
+        _deleteTarget.value = DeleteTarget.Box(
+            box = boxWithDetails.box,
+            subBoxesCount = boxWithDetails.childBoxesCount,
+            itemsCount = boxWithDetails.itemsCount
         )
     }
 

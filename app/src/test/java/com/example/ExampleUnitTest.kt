@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.data.local.dao.BoxDao
+import com.example.data.local.dao.BoxItemPhoto
 import com.example.data.local.dao.BoxWithCounts
 import com.example.data.local.entity.BoxEntity
 import com.example.data.local.relation.BoxHierarchy
@@ -19,6 +20,7 @@ import org.junit.Test
 class ExampleUnitTest {
 
     private class FakeBoxDao(private val boxes: MutableList<BoxEntity>) : BoxDao {
+        override fun getAllValidItemPhotos(): Flow<List<BoxItemPhoto>> = flowOf(emptyList())
         override fun getRootBoxesWithCounts(): Flow<List<BoxWithCounts>> = flowOf(emptyList())
         override fun getRootBoxesWithCountsByNameAsc(): Flow<List<BoxWithCounts>> = flowOf(emptyList())
         override fun getRootBoxesWithCountsByCreatedAsc(): Flow<List<BoxWithCounts>> = flowOf(emptyList())

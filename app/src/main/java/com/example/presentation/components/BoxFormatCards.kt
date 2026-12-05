@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -59,7 +60,14 @@ import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import coil.compose.AsyncImage
 import com.example.data.local.dao.BoxWithCounts
+import com.example.data.local.dao.BoxWithDetails
 import com.example.data.local.entity.ZoneEntity
+import com.example.domain.model.BoxGroupingMode
+
+fun formatBoxCode(boxId: String): String {
+    val numeric = ((boxId.hashCode() and 0x7FFFFFFF) % 99) + 1
+    return "#BX-${numeric.toString().padStart(2, '0')}"
+}
 
 @Composable
 internal fun BoxContextualMenuButton(
@@ -139,14 +147,17 @@ internal fun BoxContextualMenuButton(
 
 /**
  * Formato Visual: DOSSIER VISUAL
- * Tarjeta expandida centrada en contexto real (icono y color semántico, miniaturas reales de objetos,
- * conteos de objetos y subcajas, indicador frágil y estado real de préstamos), sin barras de capacidad ficticias.
+ * Tarjeta expandida diferenciada por agrupación:
+ * - TODAS_LAS_CAJAS: miniatura 64.dp (8.dp radio) con prioridad 1) foto caja, 2) 1ª foto de objeto,
+ *   3) fallback cálido + icono 28.dp, siempre con chip #BX-... en la esquina inferior derecha.
+ * - POR_ZONAS: badge de categoría 48.dp (16.dp radio, icono 28.dp) y, debajo del divisor,
+ *   tira de hasta 3 círculos de 36.dp solapados -8.dp solo si existen fotos de objetos válidas.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BoxDossierCard(
     boxWithCounts: BoxWithCounts,
     itemPhotos: List<String> = emptyList(),
+    groupingMode: BoxGroupingMode = BoxGroupingMode.POR_ZONAS,
     loanedCount: Int = 0,
     showZoneChip: Boolean = false,
     zoneEntities: Map<String, ZoneEntity> = emptyMap(),
@@ -156,13 +167,53 @@ fun BoxDossierCard(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val box = boxWithCounts.box
+    BoxDossierCard(
+        boxWithDetails = BoxWithDetails(
+            box = boxWithCounts.box,
+            childBoxesCount = boxWithCounts.childBoxesCount,
+            itemsCount = boxWithCounts.itemsCount,
+            itemPhotoUris = itemPhotos.map { it.trim() }.filter { it.isNotEmpty() }
+        ),
+        groupingMode = groupingMode,
+        loanedCount = loanedCount,
+        showZoneChip = showZoneChip,
+        zoneEntities = zoneEntities,
+        onClick = onClick,
+        onMove = onMove,
+        onEdit = onEdit,
+        onDelete = onDelete,
+        modifier = modifier
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun BoxDossierCard(
+    boxWithDetails: BoxWithDetails,
+    groupingMode: BoxGroupingMode = BoxGroupingMode.POR_ZONAS,
+    loanedCount: Int = 0,
+    showZoneChip: Boolean = false,
+    zoneEntities: Map<String, ZoneEntity> = emptyMap(),
+    onClick: () -> Unit,
+    onMove: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val box = boxWithDetails.box
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val tagColor = remember(box.colorHex) { parseColorSafe(box.colorHex) }
     val boxIconOption = remember(box.iconName) { IconMapper.getBoxIconOption(box.iconName) }
-    val validItemPhotos = remember(itemPhotos) { itemPhotos.filter { it.isNotBlank() } }
+    val validBoxPhoto = remember(box.primaryPhotoUri) {
+        box.primaryPhotoUri?.trim()?.takeIf { it.isNotEmpty() }
+    }
+    val validItemPhotos = remember(boxWithDetails.itemPhotoUris) {
+        boxWithDetails.itemPhotoUris.map { it.trim() }.filter { it.isNotEmpty() }
+    }
     val zoneEntity = remember(box.zone, zoneEntities) {
         box.zone?.trim()?.lowercase()?.let { zoneEntities[it] }
     }
+    val boxCode = remember(box.id) { formatBoxCode(box.id) }
 
     Card(
         shape = RoundedCornerShape(20.dp),
@@ -187,21 +238,116 @@ fun BoxDossierCard(
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(tagColor.copy(alpha = 0.15f))
-                        .border(1.dp, tagColor.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-                        .testTag("box_icon_badge_${box.id}"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = boxIconOption.vector,
-                        contentDescription = boxIconOption.label,
-                        tint = tagColor,
-                        modifier = Modifier.size(26.dp)
-                    )
+                if (groupingMode == BoxGroupingMode.TODAS_LAS_CAJAS) {
+                    var boxPhotoLoadFailed by remember(validBoxPhoto) { mutableStateOf(false) }
+                    val firstItemPhoto = validItemPhotos.firstOrNull()
+                    var itemPhotoLoadFailed by remember(firstItemPhoto) { mutableStateOf(false) }
+
+                    val fallbackContainerColor = if (isDarkTheme) {
+                        Color(0xFF241B14)
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
+                    }
+                    val fallbackIconTint = if (isDarkTheme) {
+                        Color(0xFFFFB77C)
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(fallbackContainerColor)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
+                            .testTag("box_dossier_thumbnail_${box.id}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        when {
+                            validBoxPhoto != null && !boxPhotoLoadFailed -> {
+                                AsyncImage(
+                                    model = validBoxPhoto.toUri(),
+                                    contentDescription = box.name,
+                                    contentScale = ContentScale.Crop,
+                                    alignment = Alignment.Center,
+                                    onError = { boxPhotoLoadFailed = true },
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .testTag("box_dossier_thumb_box_${box.id}")
+                                )
+                            }
+                            firstItemPhoto != null && !itemPhotoLoadFailed -> {
+                                AsyncImage(
+                                    model = firstItemPhoto.toUri(),
+                                    contentDescription = "Miniatura de objeto en ${box.name}",
+                                    contentScale = ContentScale.Crop,
+                                    alignment = Alignment.Center,
+                                    onError = { itemPhotoLoadFailed = true },
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .testTag("box_dossier_thumb_item_${box.id}")
+                                )
+                            }
+                            else -> {
+                                Icon(
+                                    imageVector = boxIconOption.vector,
+                                    contentDescription = boxIconOption.label,
+                                    tint = fallbackIconTint,
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .testTag("box_dossier_fallback_icon_${box.id}")
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(5.dp),
+                            color = if (isDarkTheme) {
+                                Color(0xD9141210)
+                            } else {
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                            },
+                            border = BorderStroke(
+                                0.75.dp,
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
+                            ),
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(3.dp)
+                                .testTag("box_code_badge_${box.id}")
+                        ) {
+                            Text(
+                                text = boxCode,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isDarkTheme) {
+                                    Color(0xFFF3EFEA)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                fontSize = 9.sp,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(tagColor.copy(alpha = 0.15f))
+                            .border(1.dp, tagColor.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                            .testTag("box_icon_badge_${box.id}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = boxIconOption.vector,
+                            contentDescription = boxIconOption.label,
+                            tint = tagColor,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
                 }
 
                 Column(
@@ -226,6 +372,25 @@ fun BoxDossierCard(
                                 maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
+                        }
+
+                        if (groupingMode == BoxGroupingMode.POR_ZONAS) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.testTag("box_code_badge_${box.id}")
+                            ) {
+                                Text(
+                                    text = boxCode,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
                         }
 
                         if (showZoneChip && !box.zone.isNullOrBlank()) {
@@ -319,37 +484,53 @@ fun BoxDossierCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (validItemPhotos.isNotEmpty()) {
+                    if (groupingMode == BoxGroupingMode.POR_ZONAS && validItemPhotos.isNotEmpty()) {
                         val previewPhotos = validItemPhotos.take(3)
                         val remaining = (validItemPhotos.size - 3).coerceAtLeast(0)
+                        val ringColor = MaterialTheme.colorScheme.surface
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy((-10).dp),
+                            horizontalArrangement = Arrangement.spacedBy((-8).dp),
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.testTag("box_miniatures_${box.id}")
                         ) {
                             previewPhotos.forEachIndexed { idx, uri ->
+                                var itemThumbError by remember(uri) { mutableStateOf(false) }
                                 Box(
                                     modifier = Modifier
-                                        .size(34.dp)
+                                        .size(36.dp)
                                         .clip(CircleShape)
                                         .background(MaterialTheme.colorScheme.surfaceVariant)
-                                        .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape)
+                                        .border(2.dp, ringColor, CircleShape)
+                                        .testTag("box_miniature_item_${box.id}_$idx"),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    AsyncImage(
-                                        model = uri.toUri(),
-                                        contentDescription = "Objeto ${idx + 1} en ${box.name}",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
+                                    if (!itemThumbError) {
+                                        AsyncImage(
+                                            model = uri.toUri(),
+                                            contentDescription = "Objeto ${idx + 1} en ${box.name}",
+                                            contentScale = ContentScale.Crop,
+                                            alignment = Alignment.Center,
+                                            onError = { itemThumbError = true },
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = boxIconOption.vector,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                 }
                             }
                             if (remaining > 0) {
                                 Box(
                                     modifier = Modifier
-                                        .size(34.dp)
+                                        .size(36.dp)
                                         .clip(CircleShape)
                                         .background(MaterialTheme.colorScheme.primaryContainer)
-                                        .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape),
+                                        .border(2.dp, ringColor, CircleShape)
+                                        .testTag("box_miniatures_more_${box.id}"),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -357,54 +538,24 @@ fun BoxDossierCard(
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        fontSize = 10.sp
+                                        fontSize = 11.sp,
+                                        maxLines = 1
                                     )
                                 }
                             }
-                        }
-                    } else if (!box.primaryPhotoUri.isNullOrBlank()) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .border(1.5.dp, tagColor.copy(alpha = 0.55f), CircleShape)
-                        ) {
-                            AsyncImage(
-                                model = box.primaryPhotoUri.toUri(),
-                                contentDescription = box.name,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Inventory2,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
-                            )
                         }
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
-                            text = "${boxWithCounts.itemsCount} ${if (boxWithCounts.itemsCount == 1) "objeto" else "objetos"}",
+                            text = "${boxWithDetails.itemsCount} ${if (boxWithDetails.itemsCount == 1) "objeto" else "objetos"}",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1
                         )
                         Text(
-                            text = "${boxWithCounts.childBoxesCount} ${if (boxWithCounts.childBoxesCount == 1) "subcaja" else "subcajas"}",
+                            text = "${boxWithDetails.childBoxesCount} ${if (boxWithDetails.childBoxesCount == 1) "subcaja" else "subcajas"}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp,
@@ -442,7 +593,7 @@ fun BoxDossierCard(
                             }
                         }
                     }
-                    boxWithCounts.itemsCount == 0 && boxWithCounts.childBoxesCount == 0 -> {
+                    boxWithDetails.itemsCount == 0 && boxWithDetails.childBoxesCount == 0 -> {
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceVariant,
@@ -476,7 +627,7 @@ fun BoxDossierCard(
                                         .background(activeGreen)
                                 )
                                 Text(
-                                    text = if (boxWithCounts.itemsCount >= 10) "Frecuente" else "Organizada",
+                                    text = if (boxWithDetails.itemsCount >= 10) "Frecuente" else "Organizada",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = activeGreen,

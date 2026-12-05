@@ -1,5 +1,6 @@
 package com.example.data.local.dao
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Embedded
@@ -20,8 +21,34 @@ data class BoxWithCounts(
     val itemsCount: Int
 )
 
+data class BoxItemPhoto(
+    @ColumnInfo(name = "box_id") val boxId: String,
+    @ColumnInfo(name = "primary_photo_uri") val photoUri: String
+)
+
+data class BoxWithDetails(
+    val box: BoxEntity,
+    val childBoxesCount: Int,
+    val itemsCount: Int,
+    val itemPhotoUris: List<String> = emptyList()
+) {
+    fun toBoxWithCounts(): BoxWithCounts = BoxWithCounts(
+        box = box,
+        childBoxesCount = childBoxesCount,
+        itemsCount = itemsCount
+    )
+}
+
 @Dao
 interface BoxDao {
+
+    @Query("""
+        SELECT box_id, primary_photo_uri
+        FROM items
+        WHERE primary_photo_uri IS NOT NULL AND TRIM(primary_photo_uri) != ''
+        ORDER BY created_at DESC, name COLLATE NOCASE ASC
+    """)
+    fun getAllValidItemPhotos(): Flow<List<BoxItemPhoto>>
 
     @Query("""
         SELECT b.*, 

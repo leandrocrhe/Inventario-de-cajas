@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.example.data.local.dao.BoxWithCounts
+import com.example.data.local.dao.BoxWithDetails
 import com.example.data.local.entity.BoxEntity
 import com.example.data.local.entity.ZoneEntity
 import com.example.domain.model.BoxDisplayFormat
@@ -428,16 +429,16 @@ private fun GroupingSegmentButton(
  */
 @Composable
 fun BoxesFormatSection(
-    boxes: List<BoxWithCounts>,
+    boxes: List<BoxWithDetails>,
     displayFormat: BoxDisplayFormat,
     gridColumns: Int,
-    boxItemPhotos: Map<String, List<String>>,
     loanedCountsByBox: Map<String, Int>,
     showZoneInCards: Boolean,
     onBoxClick: (String) -> Unit,
     onMoveBox: (BoxEntity) -> Unit,
     onEditBox: (BoxEntity) -> Unit,
-    onDeleteBox: (BoxWithCounts) -> Unit,
+    onDeleteBox: (BoxWithDetails) -> Unit,
+    groupingMode: BoxGroupingMode = BoxGroupingMode.POR_ZONAS,
     zoneNameForAddAction: String? = null,
     onAddBoxToZone: (() -> Unit)? = null,
     zoneEntities: Map<String, ZoneEntity> = emptyMap(),
@@ -451,17 +452,17 @@ fun BoxesFormatSection(
     ) {
         when (displayFormat) {
             BoxDisplayFormat.DOSSIER -> {
-                boxes.forEach { bwc ->
+                boxes.forEach { bwd ->
                     BoxDossierCard(
-                        boxWithCounts = bwc,
-                        itemPhotos = boxItemPhotos[bwc.box.id] ?: emptyList(),
-                        loanedCount = loanedCountsByBox[bwc.box.id] ?: 0,
+                        boxWithDetails = bwd,
+                        groupingMode = groupingMode,
+                        loanedCount = loanedCountsByBox[bwd.box.id] ?: 0,
                         showZoneChip = showZoneInCards,
                         zoneEntities = zoneEntities,
-                        onClick = { onBoxClick(bwc.box.id) },
-                        onMove = { onMoveBox(bwc.box) },
-                        onEdit = { onEditBox(bwc.box) },
-                        onDelete = { onDeleteBox(bwc) }
+                        onClick = { onBoxClick(bwd.box.id) },
+                        onMove = { onMoveBox(bwd.box) },
+                        onEdit = { onEditBox(bwd.box) },
+                        onDelete = { onDeleteBox(bwd) }
                     )
                 }
                 if (onAddBoxToZone != null && zoneNameForAddAction != null) {
@@ -473,16 +474,16 @@ fun BoxesFormatSection(
             }
 
             BoxDisplayFormat.LISTA_DENSA -> {
-                boxes.forEach { bwc ->
+                boxes.forEach { bwd ->
                     BoxDenseCard(
-                        boxWithCounts = bwc,
-                        loanedCount = loanedCountsByBox[bwc.box.id] ?: 0,
+                        boxWithCounts = bwd.toBoxWithCounts(),
+                        loanedCount = loanedCountsByBox[bwd.box.id] ?: 0,
                         showZoneText = showZoneInCards,
                         zoneEntities = zoneEntities,
-                        onClick = { onBoxClick(bwc.box.id) },
-                        onMove = { onMoveBox(bwc.box) },
-                        onEdit = { onEditBox(bwc.box) },
-                        onDelete = { onDeleteBox(bwc) }
+                        onClick = { onBoxClick(bwd.box.id) },
+                        onMove = { onMoveBox(bwd.box) },
+                        onEdit = { onEditBox(bwd.box) },
+                        onDelete = { onDeleteBox(bwd) }
                     )
                 }
                 if (onAddBoxToZone != null && zoneNameForAddAction != null) {
@@ -502,17 +503,17 @@ fun BoxesFormatSection(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(if (safeCols == 3) 8.dp else 10.dp)
                     ) {
-                        rowBoxes.forEach { bwc ->
+                        rowBoxes.forEach { bwd ->
                             Box(modifier = Modifier.weight(1f)) {
                                 BoxGridCard(
-                                    boxWithCounts = bwc,
-                                    itemPhotos = boxItemPhotos[bwc.box.id] ?: emptyList(),
+                                    boxWithCounts = bwd.toBoxWithCounts(),
+                                    itemPhotos = bwd.itemPhotoUris,
                                     compactMode = safeCols >= 3,
                                     zoneEntities = zoneEntities,
-                                    onClick = { onBoxClick(bwc.box.id) },
-                                    onMove = { onMoveBox(bwc.box) },
-                                    onEdit = { onEditBox(bwc.box) },
-                                    onDelete = { onDeleteBox(bwc) }
+                                    onClick = { onBoxClick(bwd.box.id) },
+                                    onMove = { onMoveBox(bwd.box) },
+                                    onEdit = { onEditBox(bwd.box) },
+                                    onDelete = { onDeleteBox(bwd) }
                                 )
                             }
                         }
@@ -650,18 +651,18 @@ private fun ZoneWideAddBoxBar(
  * Extensión para renderizar colecciones de cajas directamente en un LazyColumn con reciclado nativo.
  */
 fun androidx.compose.foundation.lazy.LazyListScope.boxesFormatItems(
-    boxes: List<BoxWithCounts>,
+    boxes: List<BoxWithDetails>,
     displayFormat: BoxDisplayFormat,
     gridColumns: Int,
-    boxItemPhotos: Map<String, List<String>>,
     loanedCountsByBox: Map<String, Int>,
     showZoneInCards: Boolean,
+    groupingMode: BoxGroupingMode = BoxGroupingMode.POR_ZONAS,
     keyPrefix: String = "box",
     zoneEntities: Map<String, ZoneEntity> = emptyMap(),
     onBoxClick: (String) -> Unit,
     onMoveBox: (BoxEntity) -> Unit,
     onEditBox: (BoxEntity) -> Unit,
-    onDeleteBox: (BoxWithCounts) -> Unit
+    onDeleteBox: (BoxWithDetails) -> Unit
 ) {
     val safeCols = if (gridColumns == 3) 3 else 2
     when (displayFormat) {
@@ -670,17 +671,17 @@ fun androidx.compose.foundation.lazy.LazyListScope.boxesFormatItems(
                 count = boxes.size,
                 key = { idx -> "${keyPrefix}_dossier_${boxes[idx].box.id}" }
             ) { idx ->
-                val bwc = boxes[idx]
+                val bwd = boxes[idx]
                 BoxDossierCard(
-                    boxWithCounts = bwc,
-                    itemPhotos = boxItemPhotos[bwc.box.id] ?: emptyList(),
-                    loanedCount = loanedCountsByBox[bwc.box.id] ?: 0,
+                    boxWithDetails = bwd,
+                    groupingMode = groupingMode,
+                    loanedCount = loanedCountsByBox[bwd.box.id] ?: 0,
                     showZoneChip = showZoneInCards,
                     zoneEntities = zoneEntities,
-                    onClick = { onBoxClick(bwc.box.id) },
-                    onMove = { onMoveBox(bwc.box) },
-                    onEdit = { onEditBox(bwc.box) },
-                    onDelete = { onDeleteBox(bwc) }
+                    onClick = { onBoxClick(bwd.box.id) },
+                    onMove = { onMoveBox(bwd.box) },
+                    onEdit = { onEditBox(bwd.box) },
+                    onDelete = { onDeleteBox(bwd) }
                 )
             }
         }
@@ -690,16 +691,16 @@ fun androidx.compose.foundation.lazy.LazyListScope.boxesFormatItems(
                 count = boxes.size,
                 key = { idx -> "${keyPrefix}_dense_${boxes[idx].box.id}" }
             ) { idx ->
-                val bwc = boxes[idx]
+                val bwd = boxes[idx]
                 BoxDenseCard(
-                    boxWithCounts = bwc,
-                    loanedCount = loanedCountsByBox[bwc.box.id] ?: 0,
+                    boxWithCounts = bwd.toBoxWithCounts(),
+                    loanedCount = loanedCountsByBox[bwd.box.id] ?: 0,
                     showZoneText = showZoneInCards,
                     zoneEntities = zoneEntities,
-                    onClick = { onBoxClick(bwc.box.id) },
-                    onMove = { onMoveBox(bwc.box) },
-                    onEdit = { onEditBox(bwc.box) },
-                    onDelete = { onDeleteBox(bwc) }
+                    onClick = { onBoxClick(bwd.box.id) },
+                    onMove = { onMoveBox(bwd.box) },
+                    onEdit = { onEditBox(bwd.box) },
+                    onDelete = { onDeleteBox(bwd) }
                 )
             }
         }
@@ -715,17 +716,17 @@ fun androidx.compose.foundation.lazy.LazyListScope.boxesFormatItems(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(if (safeCols == 3) 8.dp else 10.dp)
                 ) {
-                    rowBoxes.forEach { bwc ->
+                    rowBoxes.forEach { bwd ->
                         Box(modifier = Modifier.weight(1f)) {
                             BoxGridCard(
-                                boxWithCounts = bwc,
-                                itemPhotos = boxItemPhotos[bwc.box.id] ?: emptyList(),
+                                boxWithCounts = bwd.toBoxWithCounts(),
+                                itemPhotos = bwd.itemPhotoUris,
                                 compactMode = safeCols >= 3,
                                 zoneEntities = zoneEntities,
-                                onClick = { onBoxClick(bwc.box.id) },
-                                onMove = { onMoveBox(bwc.box) },
-                                onEdit = { onEditBox(bwc.box) },
-                                onDelete = { onDeleteBox(bwc) }
+                                onClick = { onBoxClick(bwd.box.id) },
+                                onMove = { onMoveBox(bwd.box) },
+                                onEdit = { onEditBox(bwd.box) },
+                                onDelete = { onDeleteBox(bwd) }
                             )
                         }
                     }
