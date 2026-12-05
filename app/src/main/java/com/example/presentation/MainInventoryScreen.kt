@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -134,13 +135,17 @@ import com.example.presentation.components.LoansSheet
 import com.example.presentation.components.MoveBoxDialog
 import com.example.presentation.components.MoveItemDialog
 import com.example.presentation.components.ObjectDetailSheet
+import com.example.presentation.components.SearchMotion
 import com.example.presentation.components.SearchScreen
 import com.example.presentation.components.SettingsScreen
 import com.example.presentation.components.StatsDashboardDialog
 import com.example.presentation.components.TagManagementBottomSheet
-import com.example.presentation.components.ViewSettingsPopover
+import com.example.presentation.components.UnifiedInventoryTopBar
 import com.example.presentation.components.ZonesView
 import com.example.presentation.components.boxesFormatItems
+import com.example.presentation.components.computeActiveSearchTags
+import com.example.presentation.components.computeMatchingSearchBoxes
+import com.example.presentation.components.countActiveSearchFilters
 import com.example.presentation.components.displayFormatIcon
 import com.example.presentation.components.parseColorSafe
 
@@ -362,218 +367,114 @@ fun MainInventoryScreen(
 
     val isFiltering = searchQuery.isNotBlank() || isSearchActive || selectedCategoryFilter != null
 
-    // Tanto topBar como bottomBar y SearchScreen gestionan sus propios WindowInsets
-    // (statusBarsPadding / navigationBarsPadding). Desactivamos los insets por defecto
-    // del Scaffold para evitar doble relleno superior cuando topBar se oculta en búsqueda.
+    val effectiveSearchTags = remember(searchFilterTags, allInventoryItems, isSearchAndFilterOpen) {
+        if (!isSearchAndFilterOpen) emptySet()
+        else computeActiveSearchTags(searchFilterTags, allInventoryItems)
+    }
+    val searchActiveFilterBadgeCount = remember(
+        searchFilterZone,
+        searchFilterCategories,
+        effectiveSearchTags,
+        searchFilterStatus,
+        isSearchAndFilterOpen
+    ) {
+        if (!isSearchAndFilterOpen) 0
+        else countActiveSearchFilters(searchFilterZone, searchFilterCategories, effectiveSearchTags, searchFilterStatus)
+    }
+    val searchMatchingBoxes = remember(
+        allBoxes,
+        searchQuery,
+        searchFilterZone,
+        searchFilterCategories,
+        effectiveSearchTags,
+        searchFilterStatus,
+        searchSortOption,
+        allInventoryItems,
+        isSearchAndFilterOpen
+    ) {
+        if (!isSearchAndFilterOpen) emptyList()
+        else computeMatchingSearchBoxes(
+            allBoxes = allBoxes,
+            searchQuery = searchQuery,
+            selectedZone = searchFilterZone,
+            selectedCategories = searchFilterCategories,
+            effectiveSelectedTags = effectiveSearchTags,
+            selectedStatus = searchFilterStatus,
+            selectedSort = searchSortOption,
+            itemsInInventory = allInventoryItems
+        )
+    }
+    val searchDistinctZonesCount = remember(searchMatchingBoxes) {
+        searchMatchingBoxes.mapNotNull { it.zone?.takeIf { z -> z.isNotBlank() && !z.equals("null", ignoreCase = true) } }
+            .distinct().size
+    }
+
+    // Tanto la cabecera unificada como bottomBar gestionan sus propios WindowInsets
+    // (statusBarsPadding / navigationBarsPadding) una única vez, evitando doble relleno superior.
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            if (!isSearchAndFilterOpen) {
-            // =====================================================================
-            // STITCH AI EXACT HEADER (inventario_cuadr_cula_por_zonas_foto_portada_1)
-            // =====================================================================
-            Surface(
-                color = MaterialTheme.colorScheme.background.copy(alpha = 0.95f),
-                tonalElevation = 3.dp,
-                shadowElevation = 4.dp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("header_container")
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                ) {
-                    // Header Bar (h-16 in prototype)
-                    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(64.dp)
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Left Identity / Navigation
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            if (currentBoxId != null || currentBottomTab != AppBottomTab.CAJAS) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(
-                                            if (isDarkTheme) Color(0xFF181512)
-                                            else MaterialTheme.colorScheme.surfaceVariant
-                                        )
-                                        .border(
-                                            1.dp,
-                                            MaterialTheme.colorScheme.outlineVariant,
-                                            RoundedCornerShape(12.dp)
-                                        )
-                                        .clickable(role = Role.Button) {
-                                            if (currentBottomTab != AppBottomTab.CAJAS) {
-                                                currentBottomTab = AppBottomTab.CAJAS
-                                            } else {
-                                                viewModel.navigateBack()
-                                            }
-                                        }
-                                        .testTag("nav_back_button"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Atrás",
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(
-                                            if (isDarkTheme) Color(0xFF241B14)
-                                            else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                                        )
-                                        .border(
-                                            1.dp,
-                                            if (isDarkTheme) Color(0xFFFFB77C).copy(alpha = 0.35f)
-                                            else MaterialTheme.colorScheme.primary.copy(alpha = 0.30f),
-                                            RoundedCornerShape(12.dp)
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Inventory2,
-                                        contentDescription = "Logo",
-                                        tint = if (isDarkTheme) Color(0xFFFFB77C) else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                            }
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = when (currentBottomTab) {
-                                        AppBottomTab.ZONAS -> "Administrar Zonas"
-                                        AppBottomTab.PRESTAMOS -> "Gestión de Préstamos"
-                                        AppBottomTab.AJUSTES -> "Ajustes"
-                                        AppBottomTab.CAJAS -> currentBox?.name ?: "Inventario de Cajas"
-                                    },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = when (currentBottomTab) {
-                                        AppBottomTab.ZONAS -> "${allZoneEntities.size} zonas · $totalBoxesCount cajas"
-                                        AppBottomTab.PRESTAMOS -> "$totalLoanedCount en préstamo"
-                                        AppBottomTab.AJUSTES -> "Preferencias y respaldos"
-                                        AppBottomTab.CAJAS -> if (currentBoxId == null) {
-                                            "$totalBoxesCount cajas · $totalItemsCount objetos (${totalItemUnitsCount ?: 0} uds)"
-                                        } else {
-                                            "${rootBoxesWithDetails.size} subcajas · ${itemsInBox.size} objetos"
-                                        }
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        // Right Action Triad (36 + 6 + 36 + 6 + 36 = 120.dp): Dynamic View + Search + Tune
-                        if (currentBottomTab == AppBottomTab.CAJAS) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Box {
-                                    HeaderCircularActionButton(
-                                        icon = displayFormatIcon(displayFormat),
-                                        contentDescription = "Configuración de vista (${displayFormat.title})",
-                                        containerColor = if (isDarkTheme) Color(0xFF241B14)
-                                        else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                                        borderColor = if (isDarkTheme) Color(0xFFFFB77C).copy(alpha = 0.50f)
-                                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                                        iconTint = if (isDarkTheme) Color(0xFFFFB77C)
-                                        else MaterialTheme.colorScheme.primary,
-                                        onClick = { isViewPopoverOpen = !isViewPopoverOpen },
-                                        modifier = Modifier.testTag("toggle_view_mode_button")
-                                    )
-
-                                    ViewSettingsPopover(
-                                        expanded = isViewPopoverOpen,
-                                        groupingMode = groupingMode,
-                                        displayFormat = displayFormat,
-                                        gridColumns = gridColumns,
-                                        activeZonesCount = activeZonesCount,
-                                        totalBoxesCount = visibleRootBoxes.size,
-                                        showGroupingSection = currentBoxId == null,
-                                        onSelectGrouping = { viewModel.setGroupingMode(it) },
-                                        onSelectFormat = { viewModel.setDisplayFormat(it) },
-                                        onDismiss = { isViewPopoverOpen = false }
-                                    )
-                                }
-
-                                // Search Button -> opens quick/light SearchScreen (collapsed filters)
-                                HeaderCircularActionButton(
-                                    icon = Icons.Default.Search,
-                                    contentDescription = "Buscar",
-                                    containerColor = if (isDarkTheme) Color(0xFF181512)
-                                    else MaterialTheme.colorScheme.surfaceVariant,
-                                    borderColor = if (isDarkTheme) Color(0xFF60A5FA).copy(alpha = 0.40f)
-                                    else Color(0xFF2563EB).copy(alpha = 0.35f),
-                                    iconTint = if (isDarkTheme) Color(0xFF60A5FA) else Color(0xFF2563EB),
-                                    onClick = {
-                                        isViewPopoverOpen = false
-                                        viewModel.openQuickSearch()
-                                    },
-                                    modifier = Modifier.testTag("btn_open_search")
-                                )
-
-                                // Filter Button (Tune) -> opens SearchScreen with Advanced Filters expanded
-                                HeaderCircularActionButton(
-                                    icon = Icons.Default.Tune,
-                                    contentDescription = "Búsqueda avanzada",
-                                    containerColor = if (isDarkTheme) Color(0xFF181512)
-                                    else MaterialTheme.colorScheme.surfaceVariant,
-                                    borderColor = if (isDarkTheme) Color(0xFF34D399).copy(alpha = 0.40f)
-                                    else Color(0xFF059669).copy(alpha = 0.35f),
-                                    iconTint = if (isDarkTheme) Color(0xFF34D399) else Color(0xFF059669),
-                                    onClick = {
-                                        isViewPopoverOpen = false
-                                        viewModel.openAdvancedSearch()
-                                    },
-                                    modifier = Modifier.testTag("btn_open_tune")
-                                )
-                            }
-                        }
+            UnifiedInventoryTopBar(
+                isCajasTab = currentBottomTab == AppBottomTab.CAJAS,
+                isSearchOpen = isSearchAndFilterOpen,
+                isAdvancedFiltersExpanded = isAdvancedFiltersExpanded,
+                searchQuery = searchQuery,
+                activeFilterBadgeCount = searchActiveFilterBadgeCount,
+                matchingBoxesCount = searchMatchingBoxes.size,
+                distinctZonesCount = searchDistinctZonesCount,
+                title = when (currentBottomTab) {
+                    AppBottomTab.ZONAS -> "Administrar Zonas"
+                    AppBottomTab.PRESTAMOS -> "Gestión de Préstamos"
+                    AppBottomTab.AJUSTES -> "Ajustes"
+                    AppBottomTab.CAJAS -> currentBox?.name ?: "Inventario de Cajas"
+                },
+                subtitle = when (currentBottomTab) {
+                    AppBottomTab.ZONAS -> "${allZoneEntities.size} zonas · $totalBoxesCount cajas"
+                    AppBottomTab.PRESTAMOS -> "$totalLoanedCount en préstamo"
+                    AppBottomTab.AJUSTES -> "Preferencias y respaldos"
+                    AppBottomTab.CAJAS -> if (currentBoxId == null) {
+                        "$totalBoxesCount cajas · $totalItemsCount objetos (${totalItemUnitsCount ?: 0} uds)"
+                    } else {
+                        "${rootBoxesWithDetails.size} subcajas · ${itemsInBox.size} objetos"
                     }
-
-                    // Breadcrumb Bar if inside a subbox
-                    if (currentBoxId != null || breadcrumbs.isNotEmpty()) {
-                        BreadcrumbBar(
-                            breadcrumbs = breadcrumbs,
-                            onRootClick = { viewModel.navigateToRoot() },
-                            onCrumbClick = { box -> viewModel.openBox(box.id) }
-                        )
+                },
+                showBackArrowAtRest = currentBoxId != null || currentBottomTab != AppBottomTab.CAJAS,
+                onBackAtRest = {
+                    if (currentBottomTab != AppBottomTab.CAJAS) {
+                        currentBottomTab = AppBottomTab.CAJAS
+                    } else {
+                        viewModel.navigateBack()
                     }
-                }
-            }
-            }
+                },
+                displayFormat = displayFormat,
+                groupingMode = groupingMode,
+                gridColumns = gridColumns,
+                activeZonesCount = activeZonesCount,
+                totalVisibleBoxesCount = visibleRootBoxes.size,
+                showGroupingSection = currentBoxId == null,
+                isViewPopoverOpen = isViewPopoverOpen,
+                onToggleViewPopover = { isViewPopoverOpen = !isViewPopoverOpen },
+                onDismissViewPopover = { isViewPopoverOpen = false },
+                onSelectGrouping = { viewModel.setGroupingMode(it) },
+                onSelectFormat = { viewModel.setDisplayFormat(it) },
+                onOpenQuickSearch = {
+                    isViewPopoverOpen = false
+                    viewModel.openQuickSearch()
+                },
+                onOpenAdvancedSearch = {
+                    isViewPopoverOpen = false
+                    viewModel.openAdvancedSearch()
+                },
+                onCloseSearch = { viewModel.closeSearchOverlay() },
+                onQueryChange = { viewModel.setSearchQuery(it) },
+                onRecordSearchQuery = { viewModel.recordSearchQuery(it) },
+                onToggleAdvancedFilters = { viewModel.toggleAdvancedFilters() },
+                onClearFilters = { viewModel.clearSearchFilters() },
+                breadcrumbs = breadcrumbs,
+                showBreadcrumbs = currentBottomTab == AppBottomTab.CAJAS && (currentBoxId != null || breadcrumbs.isNotEmpty()),
+                onRootBreadcrumbClick = { viewModel.navigateToRoot() },
+                onBreadcrumbClick = { box -> viewModel.openBox(box.id) }
+            )
         },
         bottomBar = {
             // =====================================================================
@@ -889,53 +790,8 @@ fun MainInventoryScreen(
                 // TAB 0: CAJAS (MAIN CUADRÍCULA POR ZONAS CON FOTO PORTADA)
                 // =============================================================
                 AppBottomTab.CAJAS -> {
-                    if (isSearchAndFilterOpen) {
-                        SearchScreen(
-                            searchQuery = searchQuery,
-                            onQueryChange = { viewModel.setSearchQuery(it) },
-                            isAdvancedFiltersExpanded = isAdvancedFiltersExpanded,
-                            onToggleAdvancedFilters = { viewModel.toggleAdvancedFilters() },
-                            recentSearches = recentSearches,
-                            onRecordSearchQuery = { viewModel.recordSearchQuery(it) },
-                            onDeleteRecentSearch = { viewModel.deleteRecentSearch(it) },
-                            onClearSearchHistory = { viewModel.clearSearchHistory() },
-                            selectedZone = searchFilterZone,
-                            onZoneChange = { viewModel.setSearchFilterZone(it) },
-                            selectedCategories = searchFilterCategories,
-                            onToggleCategory = { viewModel.toggleSearchFilterCategory(it) },
-                            selectedTags = searchFilterTags,
-                            onToggleTag = { viewModel.toggleSearchFilterTag(it) },
-                            selectedStatus = searchFilterStatus,
-                            onStatusChange = { viewModel.setSearchFilterStatus(it) },
-                            selectedSort = searchSortOption,
-                            onSortChange = { viewModel.setSearchSortOption(it) },
-                            onClearFilters = { viewModel.clearSearchFilters() },
-                            allBoxes = allBoxes,
-                            allZones = allZones,
-                            zoneEntities = allZoneEntities,
-                            categories = categories,
-                            boxItemPhotos = boxItemPhotos,
-                            itemsInInventory = allInventoryItems,
-                            onBoxClick = { boxId ->
-                                viewModel.closeSearchOverlay()
-                                viewModel.openBox(boxId)
-                            },
-                            onItemClick = { item ->
-                                selectedItemForDetail = item
-                            },
-                            onNewBoxWithFilters = { zone ->
-                                viewModel.openCreateBoxDialog(initialZone = zone)
-                            },
-                            onCloseSearch = {
-                                viewModel.closeSearchOverlay()
-                            },
-                            onMoveBox = { box -> viewModel.openMoveBoxDialog(box) },
-                            onEditBox = { box -> viewModel.openEditBoxDialog(box) },
-                            onDeleteBox = { box -> viewModel.requestDeleteBox(BoxWithCounts(box, 0, 0)) },
-                            onManageCategories = { viewModel.openCategoryManagement() },
-                            onManageTags = { viewModel.openTagManagement() }
-                        )
-                    } else if (currentBoxId == null) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        if (currentBoxId == null) {
                         // =============================================================
                         // VISTA PRINCIPAL RAÍZ: POR ZONAS / TODAS LAS CAJAS
                         // =============================================================
@@ -1667,6 +1523,72 @@ fun MainInventoryScreen(
                             }
                         }
                     }
+
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = isSearchAndFilterOpen,
+                            enter = fadeIn(
+                                animationSpec = tween(
+                                    durationMillis = SearchMotion.ENTER_DURATION_MS,
+                                    easing = SearchMotion.EmphasizedEnterEasing
+                                )
+                            ),
+                            exit = fadeOut(
+                                animationSpec = tween(
+                                    durationMillis = SearchMotion.EXIT_DURATION_MS,
+                                    easing = SearchMotion.EmphasizedExitEasing
+                                )
+                            ),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            SearchScreen(
+                                showHeader = false,
+                                isSearchOpen = isSearchAndFilterOpen,
+                                searchQuery = searchQuery,
+                                onQueryChange = { viewModel.setSearchQuery(it) },
+                                isAdvancedFiltersExpanded = isAdvancedFiltersExpanded,
+                                onToggleAdvancedFilters = { viewModel.toggleAdvancedFilters() },
+                                recentSearches = recentSearches,
+                                onRecordSearchQuery = { viewModel.recordSearchQuery(it) },
+                                onDeleteRecentSearch = { viewModel.deleteRecentSearch(it) },
+                                onClearSearchHistory = { viewModel.clearSearchHistory() },
+                                selectedZone = searchFilterZone,
+                                onZoneChange = { viewModel.setSearchFilterZone(it) },
+                                selectedCategories = searchFilterCategories,
+                                onToggleCategory = { viewModel.toggleSearchFilterCategory(it) },
+                                selectedTags = searchFilterTags,
+                                onToggleTag = { viewModel.toggleSearchFilterTag(it) },
+                                selectedStatus = searchFilterStatus,
+                                onStatusChange = { viewModel.setSearchFilterStatus(it) },
+                                selectedSort = searchSortOption,
+                                onSortChange = { viewModel.setSearchSortOption(it) },
+                                onClearFilters = { viewModel.clearSearchFilters() },
+                                allBoxes = allBoxes,
+                                allZones = allZones,
+                                zoneEntities = allZoneEntities,
+                                categories = categories,
+                                boxItemPhotos = boxItemPhotos,
+                                itemsInInventory = allInventoryItems,
+                                onBoxClick = { boxId ->
+                                    viewModel.closeSearchOverlay()
+                                    viewModel.openBox(boxId)
+                                },
+                                onItemClick = { item ->
+                                    selectedItemForDetail = item
+                                },
+                                onNewBoxWithFilters = { zone ->
+                                    viewModel.openCreateBoxDialog(initialZone = zone)
+                                },
+                                onCloseSearch = {
+                                    viewModel.closeSearchOverlay()
+                                },
+                                onMoveBox = { box -> viewModel.openMoveBoxDialog(box) },
+                                onEditBox = { box -> viewModel.openEditBoxDialog(box) },
+                                onDeleteBox = { box -> viewModel.requestDeleteBox(BoxWithCounts(box, 0, 0)) },
+                                onManageCategories = { viewModel.openCategoryManagement() },
+                                onManageTags = { viewModel.openTagManagement() }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1912,33 +1834,3 @@ private fun InventorySortDropdownMenu(
     }
 }
 
-@Composable
-private fun HeaderCircularActionButton(
-    icon: ImageVector,
-    contentDescription: String,
-    containerColor: Color,
-    borderColor: Color,
-    iconTint: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .background(containerColor)
-            .border(1.dp, borderColor, CircleShape)
-            .clickable(
-                role = Role.Button,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = iconTint,
-            modifier = Modifier.size(20.dp)
-        )
-    }
-}
