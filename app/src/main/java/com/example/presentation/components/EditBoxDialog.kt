@@ -75,6 +75,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.entity.BoxEntity
+import com.example.data.local.entity.ZoneEntity
 import com.example.ui.theme.AmoledBlack
 import kotlinx.coroutines.flow.first
 
@@ -148,6 +149,7 @@ fun EditBoxDialog(
     boxToEdit: BoxEntity?,
     currentParentBox: BoxEntity?,
     existingZones: List<String> = emptyList(),
+    existingZoneEntities: List<ZoneEntity> = emptyList(),
     initialZone: String? = null,
     onSave: (name: String, description: String?, colorHex: String, photoUri: String?, zone: String?, iconName: String, isFragile: Boolean) -> Unit,
     onDismiss: () -> Unit
@@ -315,8 +317,18 @@ fun EditBoxDialog(
                         }
                     }
 
-                    val validExistingZones = remember(existingZones) {
-                        existingZones.filter { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+                    val zoneEntityMap = remember(existingZoneEntities) {
+                        existingZoneEntities.associateBy { it.name.trim().lowercase() }
+                    }
+                    val validExistingZones = remember(existingZones, existingZoneEntities) {
+                        val source = if (existingZoneEntities.isNotEmpty()) {
+                            existingZoneEntities.map { it.name } + existingZones
+                        } else {
+                            existingZones
+                        }
+                        source
+                            .filter { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+                            .distinctBy { it.trim().lowercase() }
                     }
 
                     // Chips de zonas existentes
@@ -330,13 +342,17 @@ fun EditBoxDialog(
                         ) {
                             validExistingZones.forEach { z ->
                                 val isSelected = zone.equals(z, ignoreCase = true)
+                                val zEntity = zoneEntityMap[z.trim().lowercase()]
+                                val zColor = zEntity?.colorHex?.let { parseColorSafe(it) }
+                                    ?: MaterialTheme.colorScheme.primary
                                 FilterChip(
                                     selected = isSelected,
                                     onClick = { zone = if (isSelected) "" else z },
                                     leadingIcon = {
                                         Icon(
-                                            imageVector = Icons.Default.Place,
+                                            imageVector = IconMapper.getZoneIcon(zEntity?.iconKey),
                                             contentDescription = null,
+                                            tint = zColor,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     },
@@ -347,6 +363,8 @@ fun EditBoxDialog(
                         }
                     }
 
+                    val matchedZoneEntity = zoneEntityMap[zone.trim().lowercase()]
+
                     // Campo para seleccionar o escribir una nueva zona
                     OutlinedTextField(
                         value = zone,
@@ -354,7 +372,12 @@ fun EditBoxDialog(
                         label = { Text("Asignar o crear nueva zona") },
                         placeholder = { Text("ej. Garaje, Trastero, Taller, Desván…") },
                         leadingIcon = {
-                            Icon(Icons.Default.Place, contentDescription = null)
+                            Icon(
+                                imageVector = IconMapper.getZoneIcon(matchedZoneEntity?.iconKey),
+                                contentDescription = null,
+                                tint = matchedZoneEntity?.colorHex?.let { parseColorSafe(it) }
+                                    ?: MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         },
                         trailingIcon = {
                             if (zone.isNotBlank()) {

@@ -11,6 +11,7 @@ import com.example.data.local.entity.BoxEntity
 import com.example.data.local.entity.CategoryEntity
 import com.example.data.local.entity.ItemEntity
 import com.example.data.local.entity.SearchHistoryEntity
+import com.example.data.local.entity.ZoneEntity
 import com.example.data.repository.CategoryStat
 import com.example.data.repository.InventoryRepository
 import com.example.domain.model.BoxDisplayFormat
@@ -141,6 +142,10 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
     // Navigation state: null = Root ("Mis Cajas")
     private val _currentBoxId = MutableStateFlow<String?>(null)
     val currentBoxId: StateFlow<String?> = _currentBoxId.asStateFlow()
+
+    // Dedicated zone filter for "Cajas" tab (navigated from ZonesView)
+    private val _activeZoneFilter = MutableStateFlow<String?>(null)
+    val activeZoneFilter: StateFlow<String?> = _activeZoneFilter.asStateFlow()
 
     // Search & Advanced Filter state
     private val _isSearchOverlayOpen = MutableStateFlow(false)
@@ -345,7 +350,11 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
     val recentSearches: StateFlow<List<SearchHistoryEntity>> = repository.getRecentSearches()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val allZones: StateFlow<List<String>> = repository.getAllZones()
+    val allZoneEntities: StateFlow<List<ZoneEntity>> = repository.getAllZoneEntities()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val allZones: StateFlow<List<String>> = allZoneEntities
+        .map { zones -> zones.map { it.name } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
@@ -393,6 +402,17 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
     fun navigateToRoot() {
         _currentBoxId.value = null
         _isSearchActive.value = false
+    }
+
+    fun selectZoneFilterForBoxes(zoneName: String?) {
+        _activeZoneFilter.value = zoneName?.trim()?.takeIf { it.isNotBlank() }
+        _currentBoxId.value = null
+        _isSearchActive.value = false
+        _isSearchOverlayOpen.value = false
+    }
+
+    fun clearZoneFilterForBoxes() {
+        _activeZoneFilter.value = null
     }
 
     fun openQuickSearch() {
@@ -646,12 +666,67 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun createZone(name: String, colorHex: String = "#F59E0B") {
+    fun assignBoxToZone(box: BoxEntity, targetZoneName: String?) {
+        val cleanZone = targetZoneName?.trim()?.takeIf {
+            it.isNotBlank() && !it.equals("null", ignoreCase = true) && !it.equals("sin zona asignada", ignoreCase = true)
+        }
+        viewModelScope.launch {
+            repository.updateBox(box.copy(zone = cleanZone))
+            _snackbarMessage.value = if (cleanZone != null) {
+                "«${box.name}» asignada a $cleanZone"
+            } else {
+                "Zona quitada de «${box.name}»"
+            }
+            refreshStats()
+        }
+    }
+
+    fun createZone(
+        name: String,
+        description: String = "",
+        iconKey: String = "shelves",
+        colorHex: String = "#F59E0B"
+    ) {
         val cleanName = name.trim()
         if (cleanName.isBlank() || cleanName.equals("null", ignoreCase = true)) return
         viewModelScope.launch {
-            repository.createZone(cleanName, colorHex)
-            _snackbarMessage.value = "Zona creada: $cleanName"
+            val result = repository.createZone(cleanName, description, iconKey, colorHex)
+            result.fold(
+                onSuccess = { zone ->
+                    _snackbarMessage.value = "Zona creada: ${zone.name}"
+                },
+                onFailure = { err ->
+                    _snackbarMessage.value = err.localizedMessage ?: "No se pudo crear la zona"
+                }
+            )
+        }
+    }
+
+    fun updateZone(
+        originalName: String,
+        newName: String,
+        description: String,
+        iconKey: String,
+        colorHex: String
+    ) {
+        viewModelScope.launch {
+            val result = repository.updateZone(originalName, newName, description, iconKey, colorHex)
+            result.fold(
+                onSuccess = { updated ->
+                    val currentFilter = _activeZoneFilter.value
+                    if (currentFilter != null && currentFilter.equals(originalName, ignoreCase = true)) {
+                        _activeZoneFilter.value = updated.name
+                    }
+                    val currentSearchZone = _searchFilterZone.value
+                    if (currentSearchZone != null && currentSearchZone.equals(originalName, ignoreCase = true)) {
+                        _searchFilterZone.value = updated.name
+                    }
+                    _snackbarMessage.value = "Zona actualizada: ${updated.name}"
+                },
+                onFailure = { err ->
+                    _snackbarMessage.value = err.localizedMessage ?: "No se pudo actualizar la zona"
+                }
+            )
         }
     }
 
@@ -660,15 +735,49 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
         val cleanNew = newName.trim()
         if (cleanNew.isBlank() || cleanNew.equals("null", ignoreCase = true)) return
         viewModelScope.launch {
-            repository.renameZone(cleanOld, cleanNew)
-            _snackbarMessage.value = "Zona renombrada a: $cleanNew"
+            val result = repository.renameZone(cleanOld, cleanNew)
+            result.fold(
+                onSuccess = { updated ->
+                    val currentFilter = _activeZoneFilter.value
+                    if (currentFilter != null && currentFilter.equals(cleanOld, ignoreCase = true)) {
+                        _activeZoneFilter.value = updated.name
+                    }
+                    _snackbarMessage.value = "Zona renombrada a: ${updated.name}"
+                },
+                onFailure = { err ->
+                    _snackbarMessage.value = err.localizedMessage ?: "No se pudo renombrar la zona"
+                }
+            )
         }
     }
 
     fun deleteZone(name: String) {
         viewModelScope.launch {
-            repository.deleteZone(name)
-            _snackbarMessage.value = "Zona eliminada: $name"
+            val result = repository.deleteZone(name)
+            result.fold(
+                onSuccess = {
+                    val currentFilter = _activeZoneFilter.value
+                    if (currentFilter != null && currentFilter.equals(name, ignoreCase = true)) {
+                        _activeZoneFilter.value = null
+                    }
+                    val currentSearchZone = _searchFilterZone.value
+                    if (currentSearchZone != null && currentSearchZone.equals(name, ignoreCase = true)) {
+                        _searchFilterZone.value = null
+                    }
+                    _snackbarMessage.value = "Zona eliminada: $name"
+                },
+                onFailure = { err ->
+                    _snackbarMessage.value = err.localizedMessage ?: "No se pudo eliminar la zona"
+                }
+            )
+        }
+    }
+
+    fun reorderZones(orderedNames: List<String>) {
+        viewModelScope.launch {
+            repository.reorderZones(orderedNames).onSuccess {
+                _snackbarMessage.value = "Orden de zonas guardado"
+            }
         }
     }
 
@@ -993,6 +1102,7 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
                     _snackbarMessage.value = result.message
                     // Reset navigation to root to avoid stale selections
                     _currentBoxId.value = null
+                    _activeZoneFilter.value = null
                     _searchQuery.value = ""
                     _selectedCategoryFilter.value = null
                     refreshStats()
@@ -1020,6 +1130,7 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
                     _backupProgressState.value = BackupProgressState.Success(result.message)
                     _snackbarMessage.value = result.message
                     _currentBoxId.value = null
+                    _activeZoneFilter.value = null
                     _searchQuery.value = ""
                     _selectedCategoryFilter.value = null
                     refreshStats()

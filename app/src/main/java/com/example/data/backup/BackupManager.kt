@@ -74,10 +74,14 @@ class BackupManager(private val database: AppDatabase) {
 
             // Zones
             val zoneArray = JSONArray()
-            zones.forEach { zone ->
+            zones.forEachIndexed { idx, zone ->
                 zoneArray.put(JSONObject().apply {
                     put("name", zone.name)
+                    put("description", zone.description)
+                    put("iconKey", zone.iconKey)
                     put("colorHex", zone.colorHex)
+                    put("sortOrder", if (zone.sortOrder >= 0) zone.sortOrder else idx)
+                    put("createdAt", zone.createdAt)
                 })
             }
             put("zones", zoneArray)
@@ -548,7 +552,16 @@ class BackupManager(private val database: AppDatabase) {
                             val zKey = z.lowercase()
                             if (!zoneLookup.contains(zKey)) {
                                 zoneLookup.add(zKey)
-                                newZonesToInsert.add(ZoneEntity(name = z, colorHex = "#F59E0B"))
+                                val nextOrder = (existingZones.maxOfOrNull { it.sortOrder } ?: -1) + 1 + newZonesToInsert.size
+                                newZonesToInsert.add(
+                                    ZoneEntity(
+                                        name = z,
+                                        description = "",
+                                        iconKey = "shelves",
+                                        colorHex = "#F59E0B",
+                                        sortOrder = nextOrder
+                                    )
+                                )
                             }
                         }
                     }
@@ -799,12 +812,42 @@ class BackupManager(private val database: AppDatabase) {
                         it.isNotBlank() && !it.equals("null", ignoreCase = true) && !it.equals("undefined", ignoreCase = true)
                     }
                     if (!zoneName.isNullOrBlank() && parsedZones.none { it.name.equals(zoneName, ignoreCase = true) }) {
+                        val description = when {
+                            !obj.isNull("description") -> obj.optString("description").trim()
+                            !obj.isNull("descripcion") -> obj.optString("descripcion").trim()
+                            else -> ""
+                        }.takeIf { !it.equals("null", ignoreCase = true) } ?: ""
+
+                        val iconKey = when {
+                            !obj.isNull("iconKey") -> obj.optString("iconKey").trim()
+                            !obj.isNull("icon_key") -> obj.optString("icon_key").trim()
+                            !obj.isNull("icono") -> obj.optString("icono").trim()
+                            else -> null
+                        }?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) } ?: "shelves"
+
                         val color = when {
                             !obj.isNull("colorHex") -> obj.optString("colorHex").trim()
                             !obj.isNull("color") -> obj.optString("color").trim()
                             else -> null
                         }?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) } ?: "#F59E0B"
-                        parsedZones.add(ZoneEntity(name = zoneName, colorHex = color))
+
+                        val sortOrder = when {
+                            obj.has("sortOrder") && !obj.isNull("sortOrder") -> obj.optInt("sortOrder", i)
+                            obj.has("sort_order") && !obj.isNull("sort_order") -> obj.optInt("sort_order", i)
+                            else -> i
+                        }
+                        val createdAt = obj.optLong("createdAt", obj.optLong("created_at", System.currentTimeMillis()))
+
+                        parsedZones.add(
+                            ZoneEntity(
+                                name = zoneName,
+                                description = description,
+                                iconKey = iconKey,
+                                colorHex = color,
+                                sortOrder = sortOrder,
+                                createdAt = createdAt
+                            )
+                        )
                     }
                 }
             }
@@ -866,13 +909,25 @@ class BackupManager(private val database: AppDatabase) {
                         !it.equals("sin zona asignada", ignoreCase = true)
                     }
 
-                    if (zoneVal != null && parsedZones.none { it.name.equals(zoneVal, ignoreCase = true) }) {
-                        val boxColor = when {
-                            !obj.isNull("colorHex") -> obj.optString("colorHex").trim()
-                            !obj.isNull("color") -> obj.optString("color").trim()
-                            else -> null
-                        }?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) } ?: "#F59E0B"
-                        parsedZones.add(ZoneEntity(name = zoneVal, colorHex = boxColor))
+                    val matchedZoneEntity = zoneVal?.let { zv ->
+                        parsedZones.find { it.name.equals(zv, ignoreCase = true) }
+                    }
+                    val canonicalZoneVal = when {
+                        zoneVal == null -> null
+                        matchedZoneEntity != null -> matchedZoneEntity.name
+                        else -> {
+                            val nextOrder = (parsedZones.maxOfOrNull { it.sortOrder } ?: -1) + 1
+                            parsedZones.add(
+                                ZoneEntity(
+                                    name = zoneVal,
+                                    description = "",
+                                    iconKey = "shelves",
+                                    colorHex = "#F59E0B",
+                                    sortOrder = nextOrder
+                                )
+                            )
+                            zoneVal
+                        }
                     }
 
                     val rawDesc = when {
@@ -908,7 +963,7 @@ class BackupManager(private val database: AppDatabase) {
                             iconName = rawIconName,
                             isFragile = isFragile,
                             primaryPhotoUri = restoredPhotoUri,
-                            zone = zoneVal,
+                            zone = canonicalZoneVal,
                             sortOrder = obj.optInt("sortOrder", i),
                             createdAt = obj.optLong("createdAt", System.currentTimeMillis())
                         )

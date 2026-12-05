@@ -75,6 +75,7 @@ import coil.compose.AsyncImage
 import com.example.data.local.dao.BoxWithCounts
 import com.example.data.local.entity.CategoryEntity
 import com.example.data.local.entity.ItemEntity
+import com.example.data.local.entity.ZoneEntity
 import com.example.domain.util.TagUtils
 
 fun parseColorSafe(hex: String, fallback: Color = Color(0xFFF59E0B)): Color {
@@ -189,10 +190,14 @@ fun BoxGridCard(
     categoryName: String? = null,
     categoryColorHex: String? = null,
     itemPhotos: List<String> = emptyList(),
-    compactMode: Boolean = false
+    compactMode: Boolean = false,
+    zoneEntities: Map<String, ZoneEntity> = emptyMap()
 ) {
     val box = boxWithCounts.box
     val tagColor = remember(box.colorHex) { parseColorSafe(box.colorHex) }
+    val zoneEntity = remember(box.zone, zoneEntities) {
+        box.zone?.trim()?.lowercase()?.let { zoneEntities[it] }
+    }
     val boxIconOption = remember(box.iconName) { IconMapper.getBoxIconOption(box.iconName) }
     val badgeBgColor = remember(categoryColorHex, tagColor) {
         categoryColorHex?.let { parseColorSafe(it) } ?: tagColor
@@ -478,21 +483,22 @@ fun BoxGridCard(
                 )
 
                 if (!box.zone.isNullOrBlank()) {
+                    val zoneColor = zoneEntity?.colorHex?.let { parseColorSafe(it) } ?: tagColor
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(bottom = if (compactMode) 0.dp else 2.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Place,
+                            imageVector = IconMapper.getZoneIcon(zoneEntity?.iconKey),
                             contentDescription = null,
-                            tint = tagColor,
+                            tint = zoneColor,
                             modifier = Modifier.size(if (compactMode) 11.dp else 12.dp)
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                         Text(
                             text = box.zone,
                             style = MaterialTheme.typography.labelSmall,
-                            color = tagColor,
+                            color = zoneColor,
                             fontSize = if (compactMode) 10.sp else 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -563,10 +569,14 @@ fun BoxCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
-    itemPhotos: List<String> = emptyList()
+    itemPhotos: List<String> = emptyList(),
+    zoneEntities: Map<String, ZoneEntity> = emptyMap()
 ) {
     val box = boxWithCounts.box
     val tagColor = remember(box.colorHex) { parseColorSafe(box.colorHex) }
+    val zoneEntity = remember(box.zone, zoneEntities) {
+        box.zone?.trim()?.lowercase()?.let { zoneEntities[it] }
+    }
     var menuExpanded by remember { mutableStateOf(false) }
 
     Card(
@@ -689,26 +699,28 @@ fun BoxCard(
                         }
 
                         if (!box.zone.isNullOrBlank()) {
+                            val zoneColor = zoneEntity?.colorHex?.let { parseColorSafe(it) }
+                                ?: MaterialTheme.colorScheme.primary
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                                color = zoneColor.copy(alpha = 0.14f),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, zoneColor.copy(alpha = 0.35f))
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Place,
+                                        imageVector = IconMapper.getZoneIcon(zoneEntity?.iconKey),
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = zoneColor,
                                         modifier = Modifier.size(11.dp)
                                     )
                                     Spacer(modifier = Modifier.width(3.dp))
                                     Text(
                                         text = box.zone,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        color = if (zoneEntity != null) zoneColor else MaterialTheme.colorScheme.onPrimaryContainer,
                                         fontWeight = FontWeight.Medium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis

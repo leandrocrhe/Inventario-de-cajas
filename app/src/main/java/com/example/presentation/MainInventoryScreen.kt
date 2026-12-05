@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddBox
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -170,10 +171,16 @@ fun MainInventoryScreen(
     val allBoxes by viewModel.allBoxes.collectAsState()
     val allInventoryItems by viewModel.allInventoryItems.collectAsState()
     val categories by viewModel.allCategories.collectAsState()
+    val allZoneEntities by viewModel.allZoneEntities.collectAsState()
     val allZones by viewModel.allZones.collectAsState()
+    val activeZoneFilter by viewModel.activeZoneFilter.collectAsState()
     val boxItemPhotos by viewModel.boxItemPhotos.collectAsState()
     val loanedCountsByBox by viewModel.loanedCountsByBox.collectAsState()
     val prefilledZone by viewModel.prefilledZone.collectAsState()
+
+    val zoneEntityMap = remember(allZoneEntities) {
+        allZoneEntities.associateBy { it.name.trim().lowercase() }
+    }
 
     val isSearchActive by viewModel.isSearchActive.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
@@ -237,49 +244,59 @@ fun MainInventoryScreen(
     // Selected item for rich Object Detail Sheet (Stitch AI Modal 2)
     var selectedItemForDetail by remember { mutableStateOf<ItemEntity?>(null) }
 
-    // Zone grouping computed once for both Popover counts and Root view
-    val zoneGroups = remember(currentBoxId, rootBoxesWithCounts, allZones, sortOption) {
+    val visibleRootBoxes = remember(rootBoxesWithCounts, activeZoneFilter) {
+        val filter = activeZoneFilter?.trim()
+        if (filter.isNullOrBlank()) {
+            rootBoxesWithCounts
+        } else {
+            rootBoxesWithCounts.filter { it.box.zone?.trim().equals(filter, ignoreCase = true) }
+        }
+    }
+
+    // Zone grouping computed in strict manual ZoneEntity.sortOrder (independent of InventorySortOption)
+    val zoneGroups = remember(currentBoxId, visibleRootBoxes, allZoneEntities, activeZoneFilter) {
         if (currentBoxId != null) {
             emptyList()
         } else {
-            val assignedZones = rootBoxesWithCounts.mapNotNull {
-                it.box.zone?.trim()?.takeIf { z -> z.isNotEmpty() && !z.equals("null", ignoreCase = true) }
-            }.distinct()
-            val allKnownZones = (allZones.filter { it.isNotBlank() && !it.equals("null", ignoreCase = true) } + assignedZones).distinct()
-
-            val map = linkedMapOf<String, MutableList<BoxWithCounts>>()
-            allKnownZones.forEach { z -> map[z] = mutableListOf() }
+            val groupedByLower = linkedMapOf<String, Pair<String, MutableList<BoxWithCounts>>>()
             val unassigned = mutableListOf<BoxWithCounts>()
 
-            rootBoxesWithCounts.forEach { bwc ->
-                val z = bwc.box.zone?.trim()
-                if (!z.isNullOrBlank() && !z.equals("null", ignoreCase = true)) {
-                    map.getOrPut(z) { mutableListOf() }.add(bwc)
+            visibleRootBoxes.forEach { bwc ->
+                val rawZone = bwc.box.zone?.trim()
+                if (!rawZone.isNullOrBlank() && !rawZone.equals("null", ignoreCase = true)) {
+                    val key = rawZone.lowercase()
+                    val existing = groupedByLower[key]
+                    if (existing == null) {
+                        groupedByLower[key] = rawZone to mutableListOf(bwc)
+                    } else {
+                        existing.second.add(bwc)
+                    }
                 } else {
                     unassigned.add(bwc)
                 }
             }
 
-            val namedZones = map.entries
-                .filter { (zName, boxes) -> boxes.isNotEmpty() || allZones.contains(zName) }
-                .map { it.key to it.value.toList() }
+            val result = mutableListOf<Pair<String, List<BoxWithCounts>>>()
+            val filterLower = activeZoneFilter?.trim()?.lowercase()
 
-            val sortedNamedZones = when (sortOption) {
-                InventorySortOption.NAME_ASC -> namedZones.sortedBy { it.first.lowercase() }
-                InventorySortOption.CREATED_DATE -> namedZones.sortedWith(
-                    compareBy<Pair<String, List<BoxWithCounts>>> { (_, boxes) ->
-                        boxes.minOfOrNull { it.box.createdAt } ?: Long.MAX_VALUE
-                    }.thenBy { it.first.lowercase() }
-                )
-                InventorySortOption.MOST_RECENT -> namedZones.sortedWith(
-                    compareByDescending<Pair<String, List<BoxWithCounts>>> { (_, boxes) ->
-                        boxes.maxOfOrNull { it.box.createdAt } ?: Long.MIN_VALUE
-                    }.thenBy { it.first.lowercase() }
-                )
+            allZoneEntities.forEach { entity ->
+                val lowerKey = entity.name.trim().lowercase()
+                if (filterLower == null || filterLower == lowerKey) {
+                    val matchedBoxes = groupedByLower.remove(lowerKey)?.second?.toList().orEmpty()
+                    result.add(entity.name to matchedBoxes)
+                }
             }
 
-            val result = sortedNamedZones.toMutableList()
-            if (unassigned.isNotEmpty()) {
+            // Append any orphan zone names not present in zones table (alphabetical fallback)
+            groupedByLower.values
+                .sortedBy { it.first.lowercase() }
+                .forEach { (displayName, boxesList) ->
+                    if (filterLower == null || filterLower == displayName.lowercase()) {
+                        result.add(displayName to boxesList.toList())
+                    }
+                }
+
+            if (filterLower == null && unassigned.isNotEmpty()) {
                 result.add("Cajas sin zona asignada" to unassigned)
             }
             result.toList()
@@ -298,8 +315,8 @@ fun MainInventoryScreen(
         }
     }
 
-    // Intercept back button for nested navigation, tabs, popover, search, and detail modal
-    BackHandler(enabled = isViewPopoverOpen || isTagManagementOpen || isCategoryManagementOpen || selectedItemForDetail != null || isSearchAndFilterOpen || isSearchActive || searchQuery.isNotBlank() || currentBottomTab != AppBottomTab.CAJAS || currentBoxId != null) {
+    // Intercept back button for nested navigation, tabs, popover, search, zone filter, and detail modal
+    BackHandler(enabled = isViewPopoverOpen || isTagManagementOpen || isCategoryManagementOpen || selectedItemForDetail != null || isSearchAndFilterOpen || isSearchActive || searchQuery.isNotBlank() || currentBottomTab != AppBottomTab.CAJAS || currentBoxId != null || activeZoneFilter != null) {
         when {
             isViewPopoverOpen -> {
                 isViewPopoverOpen = false
@@ -322,6 +339,12 @@ fun MainInventoryScreen(
             }
             currentBottomTab != AppBottomTab.CAJAS -> {
                 currentBottomTab = AppBottomTab.CAJAS
+            }
+            currentBoxId != null -> {
+                viewModel.navigateBack()
+            }
+            activeZoneFilter != null -> {
+                viewModel.clearZoneFilterForBoxes()
             }
             else -> {
                 viewModel.navigateBack()
@@ -453,7 +476,7 @@ fun MainInventoryScreen(
                                 )
                                 Text(
                                     text = when (currentBottomTab) {
-                                        AppBottomTab.ZONAS -> "${allZones.size} zonas · $totalBoxesCount cajas"
+                                        AppBottomTab.ZONAS -> "${allZoneEntities.size} zonas · $totalBoxesCount cajas"
                                         AppBottomTab.PRESTAMOS -> "$totalLoanedCount en préstamo"
                                         AppBottomTab.AJUSTES -> "Preferencias y respaldos"
                                         AppBottomTab.CAJAS -> if (currentBoxId == null) {
@@ -496,7 +519,7 @@ fun MainInventoryScreen(
                                         displayFormat = displayFormat,
                                         gridColumns = gridColumns,
                                         activeZonesCount = activeZonesCount,
-                                        totalBoxesCount = rootBoxesWithCounts.size,
+                                        totalBoxesCount = visibleRootBoxes.size,
                                         showGroupingSection = currentBoxId == null,
                                         onSelectGrouping = { viewModel.setGroupingMode(it) },
                                         onSelectFormat = { viewModel.setDisplayFormat(it) },
@@ -719,7 +742,7 @@ fun MainInventoryScreen(
                 Box {
                     if (currentBoxId == null && !isFiltering) {
                         Button(
-                            onClick = { viewModel.openCreateBoxDialog() },
+                            onClick = { viewModel.openCreateBoxDialog(initialZone = activeZoneFilter) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = Color(0xFF2F1500)
@@ -789,26 +812,31 @@ fun MainInventoryScreen(
                 // =============================================================
                 AppBottomTab.ZONAS -> {
                     ZonesView(
-                        zones = allZones,
+                        zones = allZoneEntities,
                         allBoxes = allBoxes,
-                        totalItemsCount = totalItemsCount,
+                        allItems = allInventoryItems,
                         onZoneClick = { zoneName ->
-                            viewModel.setSearchQuery(zoneName)
-                            viewModel.setSearchActive(true)
+                            viewModel.selectZoneFilterForBoxes(zoneName)
                             currentBottomTab = AppBottomTab.CAJAS
                         },
                         onBoxClick = { boxId ->
                             viewModel.openBox(boxId)
                             currentBottomTab = AppBottomTab.CAJAS
                         },
-                        onCreateZone = { name, colorHex ->
-                            viewModel.createZone(name, colorHex)
+                        onAssignBoxZone = { box, targetZoneName ->
+                            viewModel.assignBoxToZone(box, targetZoneName)
                         },
-                        onRenameZone = { oldName, newName ->
-                            viewModel.renameZone(oldName, newName)
+                        onCreateZone = { name, description, iconKey, colorHex ->
+                            viewModel.createZone(name, description, iconKey, colorHex)
+                        },
+                        onUpdateZone = { originalName, newName, description, iconKey, colorHex ->
+                            viewModel.updateZone(originalName, newName, description, iconKey, colorHex)
                         },
                         onDeleteZone = { name ->
                             viewModel.deleteZone(name)
+                        },
+                        onReorderZones = { orderedZoneNames ->
+                            viewModel.reorderZones(orderedZoneNames)
                         }
                     )
                 }
@@ -848,6 +876,7 @@ fun MainInventoryScreen(
                         onImportJsonFromFile = { uri -> viewModel.importJsonFromUri(uri, context) },
                         categoryStats = categoryStats,
                         allBoxes = allBoxes,
+                        zoneEntities = allZoneEntities,
                         tagsCount = allTagStats.size,
                         categoriesCount = categories.size,
                         onManageTags = { viewModel.openTagManagement() },
@@ -882,6 +911,7 @@ fun MainInventoryScreen(
                             onClearFilters = { viewModel.clearSearchFilters() },
                             allBoxes = allBoxes,
                             allZones = allZones,
+                            zoneEntities = allZoneEntities,
                             categories = categories,
                             boxItemPhotos = boxItemPhotos,
                             itemsInInventory = allInventoryItems,
@@ -960,7 +990,7 @@ fun MainInventoryScreen(
                                                 if (groupingMode == BoxGroupingMode.POR_ZONAS) {
                                                     append("Por Zonas ($activeZonesCount)")
                                                 } else {
-                                                    append("Todas las Cajas (${rootBoxesWithCounts.size})")
+                                                    append("Todas las Cajas (${visibleRootBoxes.size})")
                                                 }
                                             }
                                         }
@@ -1009,8 +1039,79 @@ fun MainInventoryScreen(
                                 }
                             }
 
+                            // Banner de filtro activo por zona (cuando se navega desde Administrar Zonas)
+                            if (activeZoneFilter != null) {
+                                item(key = "active_zone_filter_banner") {
+                                    val filteredEntity = zoneEntityMap[activeZoneFilter.orEmpty().trim().lowercase()]
+                                    val zoneColor = filteredEntity?.colorHex?.let { parseColorSafe(it) }
+                                        ?: MaterialTheme.colorScheme.primary
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = zoneColor.copy(alpha = 0.12f),
+                                        border = BorderStroke(1.dp, zoneColor.copy(alpha = 0.4f)),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("active_zone_filter_banner")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(32.dp)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(zoneColor.copy(alpha = 0.2f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = IconMapper.getZoneIcon(filteredEntity?.iconKey),
+                                                    contentDescription = null,
+                                                    tint = zoneColor,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "Zona: ${filteredEntity?.name ?: activeZoneFilter}",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                if (!filteredEntity?.description.isNullOrBlank()) {
+                                                    Text(
+                                                        text = filteredEntity!!.description,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                            IconButton(
+                                                onClick = { viewModel.clearZoneFilterForBoxes() },
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .testTag("clear_zone_filter_button")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Close,
+                                                    contentDescription = "Quitar filtro de zona",
+                                                    tint = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
                             // Estado vacío si no hay cajas
-                            if (rootBoxesWithCounts.isEmpty()) {
+                            if (visibleRootBoxes.isEmpty() && (activeZoneFilter == null || zoneGroups.isEmpty())) {
                                 item(key = "empty_boxes_state") {
                                     Surface(
                                         shape = RoundedCornerShape(20.dp),
@@ -1030,14 +1131,22 @@ fun MainInventoryScreen(
                                             )
                                             Spacer(modifier = Modifier.height(14.dp))
                                             Text(
-                                                text = "No tienes cajas todavía",
+                                                text = if (activeZoneFilter != null) {
+                                                    "No hay cajas en «$activeZoneFilter»"
+                                                } else {
+                                                    "No tienes cajas todavía"
+                                                },
                                                 style = MaterialTheme.typography.titleMedium,
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.onSurface
                                             )
                                             Spacer(modifier = Modifier.height(6.dp))
                                             Text(
-                                                text = "Pulsa «Nueva Caja» para empezar a organizar tu inventario por zonas.",
+                                                text = if (activeZoneFilter != null) {
+                                                    "Pulsa «Nueva Caja» para añadir una aquí o quita el filtro de zona."
+                                                } else {
+                                                    "Pulsa «Nueva Caja» para empezar a organizar tu inventario por zonas."
+                                                },
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -1048,13 +1157,14 @@ fun MainInventoryScreen(
                             } else if (groupingMode == BoxGroupingMode.TODAS_LAS_CAJAS) {
                                 // Listado continuo respetando sortOption y displayFormat/gridColumns
                                 boxesFormatItems(
-                                    boxes = rootBoxesWithCounts,
+                                    boxes = visibleRootBoxes,
                                     displayFormat = displayFormat,
                                     gridColumns = gridColumns,
                                     boxItemPhotos = boxItemPhotos,
                                     loanedCountsByBox = loanedCountsByBox,
                                     showZoneInCards = true,
                                     keyPrefix = "all_boxes",
+                                    zoneEntities = zoneEntityMap,
                                     onBoxClick = { viewModel.openBox(it) },
                                     onMoveBox = { viewModel.openMoveBoxDialog(it) },
                                     onEditBox = { viewModel.openEditBoxDialog(it) },
@@ -1062,13 +1172,15 @@ fun MainInventoryScreen(
                                 )
                             } else {
                                 // =============================================================
-                                // POR ZONAS: Acordeones por zona usando el formato visual activo
+                                // POR ZONAS: Acordeones por zona en orden manual usando formato visual activo
                                 // =============================================================
                                 zoneGroups.forEach { (zoneName, displayBoxes) ->
                                     item(key = "zone_$zoneName") {
                                         val isCollapsed = collapsedZones[zoneName] ?: false
+                                        val zoneEntity = zoneEntityMap[zoneName.trim().lowercase()]
                                         val zoneColorIndex = kotlin.math.abs(zoneName.hashCode()) % zonePalette.size
-                                        val zoneTagColor = zonePalette[zoneColorIndex]
+                                        val zoneTagColor = zoneEntity?.colorHex?.let { parseColorSafe(it) }
+                                            ?: zonePalette[zoneColorIndex]
 
                                         Column(
                                             modifier = Modifier.fillMaxWidth(),
@@ -1097,16 +1209,38 @@ fun MainInventoryScreen(
                                                         val isUnassignedGroup = zoneName == "Cajas sin zona asignada"
                                                         Box(
                                                             modifier = Modifier
-                                                                .size(34.dp)
-                                                                .clip(CircleShape)
-                                                                .background(MaterialTheme.colorScheme.surface)
-                                                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                                                                .size(36.dp)
+                                                                .clip(RoundedCornerShape(11.dp))
+                                                                .background(
+                                                                    if (isUnassignedGroup) {
+                                                                        MaterialTheme.colorScheme.surface
+                                                                    } else {
+                                                                        zoneTagColor.copy(alpha = 0.14f)
+                                                                    }
+                                                                )
+                                                                .border(
+                                                                    1.dp,
+                                                                    if (isUnassignedGroup) {
+                                                                        MaterialTheme.colorScheme.outlineVariant
+                                                                    } else {
+                                                                        zoneTagColor.copy(alpha = 0.45f)
+                                                                    },
+                                                                    RoundedCornerShape(11.dp)
+                                                                ),
                                                             contentAlignment = Alignment.Center
                                                         ) {
                                                             Icon(
-                                                                imageVector = if (isUnassignedGroup) Icons.Default.Inventory2 else Icons.Default.LocationOn,
+                                                                imageVector = if (isUnassignedGroup) {
+                                                                    Icons.Default.Inventory2
+                                                                } else {
+                                                                    IconMapper.getZoneIcon(zoneEntity?.iconKey)
+                                                                },
                                                                 contentDescription = null,
-                                                                tint = if (isUnassignedGroup) MaterialTheme.colorScheme.onSurfaceVariant else zoneTagColor,
+                                                                tint = if (isUnassignedGroup) {
+                                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                                } else {
+                                                                    zoneTagColor
+                                                                },
                                                                 modifier = Modifier.size(18.dp)
                                                             )
                                                         }
@@ -1139,14 +1273,14 @@ fun MainInventoryScreen(
                                                                     )
                                                                 }
                                                             }
+                                                            val zoneSubtitle = when {
+                                                                isUnassignedGroup -> "Cajas sin ubicación específica"
+                                                                !zoneEntity?.description.isNullOrBlank() -> zoneEntity!!.description
+                                                                displayBoxes.isEmpty() -> "Sin cajas asignadas todavía"
+                                                                else -> "${displayBoxes.size} ${if (displayBoxes.size == 1) "caja en esta zona" else "cajas en esta zona"}"
+                                                            }
                                                             Text(
-                                                                text = if (isUnassignedGroup) {
-                                                                    "Cajas sin ubicación específica"
-                                                                } else if (displayBoxes.isEmpty()) {
-                                                                    "Sin cajas asignadas todavía"
-                                                                } else {
-                                                                    "${displayBoxes.size} ${if (displayBoxes.size == 1) "caja en esta estancia" else "cajas en esta estancia"}"
-                                                                },
+                                                                text = zoneSubtitle,
                                                                 style = MaterialTheme.typography.labelSmall,
                                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                                 maxLines = 1,
@@ -1191,7 +1325,8 @@ fun MainInventoryScreen(
                                                     onAddBoxToZone = {
                                                         createBoxInitialZone = targetZone
                                                         viewModel.openCreateBoxDialog(initialZone = targetZone)
-                                                    }
+                                                    },
+                                                    zoneEntities = zoneEntityMap
                                                 )
                                             }
                                         }
@@ -1426,6 +1561,7 @@ fun MainInventoryScreen(
                                         loanedCountsByBox = loanedCountsByBox,
                                         showZoneInCards = false,
                                         keyPrefix = "subbox_${activeBox.id}",
+                                        zoneEntities = zoneEntityMap,
                                         onBoxClick = { viewModel.openBox(it) },
                                         onMoveBox = { viewModel.openMoveBoxDialog(it) },
                                         onEditBox = { viewModel.openEditBoxDialog(it) },
@@ -1560,6 +1696,7 @@ fun MainInventoryScreen(
             boxToEdit = boxToEdit,
             currentParentBox = currentBox,
             existingZones = allZones,
+            existingZoneEntities = allZoneEntities,
             initialZone = prefilledZone ?: createBoxInitialZone,
             onSave = { name, desc, color, photo, zone, iconName, isFragile ->
                 viewModel.saveBox(name, desc, color, photo, zone, iconName, isFragile)

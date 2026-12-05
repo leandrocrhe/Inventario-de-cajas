@@ -292,27 +292,158 @@ class InventoryRepository(private val database: AppDatabase) {
         stats.sortedByDescending { it.unitsCount }
     }
 
-    fun getAllZones(): Flow<List<String>> = boxDao.getAllZones()
+    fun getAllZones(): Flow<List<String>> = zoneDao.getAllZoneNames()
     fun getAllZoneEntities(): Flow<List<ZoneEntity>> = zoneDao.getAllZones()
 
-    suspend fun createZone(name: String, colorHex: String = "#F59E0B") = withContext(Dispatchers.IO) {
-        val trimmed = name.trim()
-        if (trimmed.isNotBlank()) {
-            zoneDao.insertZone(ZoneEntity(name = trimmed, colorHex = colorHex))
+    suspend fun createZone(
+        name: String,
+        description: String = "",
+        iconKey: String = "shelves",
+        colorHex: String = "#F59E0B"
+    ): Result<ZoneEntity> = withContext(Dispatchers.IO) {
+        val cleanName = name.trim()
+        if (cleanName.isBlank() || cleanName.equals("null", ignoreCase = true) || cleanName.equals("sin zona asignada", ignoreCase = true)) {
+            return@withContext Result.failure(IllegalArgumentException("El nombre de la zona no puede estar vacío"))
+        }
+        database.withTransaction {
+            val existing = zoneDao.getZoneByNameIgnoreCase(cleanName)
+            if (existing != null) {
+                return@withTransaction Result.failure(IllegalArgumentException("Ya existe una zona llamada «${existing.name}»"))
+            }
+            val nextSortOrder = (zoneDao.getMaxSortOrder() ?: -1) + 1
+            val created = ZoneEntity(
+                name = cleanName,
+                description = description.trim(),
+                iconKey = iconKey.trim().ifBlank { "shelves" },
+                colorHex = colorHex.trim().ifBlank { "#F59E0B" },
+                sortOrder = nextSortOrder
+            )
+            zoneDao.insertZone(created)
+            Result.success(created)
         }
     }
 
-    suspend fun renameZone(oldName: String, newName: String) = withContext(Dispatchers.IO) {
-        val trimmed = newName.trim()
-        if (trimmed.isNotBlank() && trimmed != oldName) {
-            zoneDao.renameZone(oldName, trimmed)
-            boxDao.renameZoneInBoxes(oldName, trimmed)
+    suspend fun updateZone(
+        originalName: String,
+        newName: String,
+        description: String,
+        iconKey: String,
+        colorHex: String
+    ): Result<ZoneEntity> = withContext(Dispatchers.IO) {
+        val cleanOriginal = originalName.trim()
+        val cleanNew = newName.trim()
+        if (cleanOriginal.isBlank()) {
+            return@withContext Result.failure(IllegalArgumentException("Zona original no válida"))
+        }
+        if (cleanNew.isBlank() || cleanNew.equals("null", ignoreCase = true) || cleanNew.equals("sin zona asignada", ignoreCase = true)) {
+            return@withContext Result.failure(IllegalArgumentException("El nombre de la zona no puede estar vacío"))
+        }
+        database.withTransaction {
+            val current = zoneDao.getZoneByNameIgnoreCase(cleanOriginal)
+                ?: return@withTransaction Result.failure(IllegalArgumentException("No se encontró la zona seleccionada"))
+            val collision = zoneDao.getZoneByNameIgnoreCase(cleanNew)
+            if (collision != null && !collision.name.equals(current.name, ignoreCase = true)) {
+                return@withTransaction Result.failure(IllegalArgumentException("Ya existe otra zona llamada «${collision.name}»"))
+            }
+            val cleanDescription = description.trim()
+            val cleanIcon = iconKey.trim().ifBlank { "shelves" }
+            val cleanColor = colorHex.trim().ifBlank { current.colorHex }
+            zoneDao.updateZoneIdentity(
+                oldName = current.name,
+                newName = cleanNew,
+                description = cleanDescription,
+                iconKey = cleanIcon,
+                colorHex = cleanColor
+            )
+            if (current.name != cleanNew) {
+                boxDao.renameZoneInBoxesIgnoreCase(current.name, cleanNew)
+            }
+            Result.success(
+                current.copy(
+                    name = cleanNew,
+                    description = cleanDescription,
+                    iconKey = cleanIcon,
+                    colorHex = cleanColor
+                )
+            )
         }
     }
 
-    suspend fun deleteZone(name: String) = withContext(Dispatchers.IO) {
-        zoneDao.deleteZone(name)
-        boxDao.clearZoneInBoxes(name)
+    suspend fun renameZone(oldName: String, newName: String): Result<ZoneEntity> = withContext(Dispatchers.IO) {
+        val current = zoneDao.getZoneByNameIgnoreCase(oldName)
+        updateZone(
+            originalName = current?.name ?: oldName,
+            newName = newName,
+            description = current?.description.orEmpty(),
+            iconKey = current?.iconKey ?: "shelves",
+            colorHex = current?.colorHex ?: "#F59E0B"
+        )
+    }
+
+    suspend fun deleteZone(name: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val cleanName = name.trim()
+        if (cleanName.isBlank()) {
+            return@withContext Result.failure(IllegalArgumentException("Nombre de zona no válido"))
+        }
+        database.withTransaction {
+            val existing = zoneDao.getZoneByNameIgnoreCase(cleanName)
+            if (existing != null) {
+                zoneDao.deleteZone(existing.name)
+            } else {
+                zoneDao.deleteZoneIgnoreCase(cleanName)
+            }
+            boxDao.clearZoneInBoxesIgnoreCase(cleanName)
+            Result.success(Unit)
+        }
+    }
+
+    suspend fun reorderZones(orderedZoneNames: List<String>): Result<Unit> = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val allZones = zoneDao.getAllZonesSync()
+            val byNameLower = allZones.associateBy { it.name.trim().lowercase() }
+            val seen = mutableSetOf<String>()
+            var orderIndex = 0
+            orderedZoneNames.forEach { rawName ->
+                val key = rawName.trim().lowercase()
+                val entity = byNameLower[key]
+                if (entity != null && seen.add(key)) {
+                    zoneDao.updateSortOrder(entity.name, orderIndex++)
+                }
+            }
+            allZones.forEach { remaining ->
+                val key = remaining.name.trim().lowercase()
+                if (seen.add(key)) {
+                    zoneDao.updateSortOrder(remaining.name, orderIndex++)
+                }
+            }
+            Result.success(Unit)
+        }
+    }
+
+    private suspend fun resolveOrCreateZoneName(rawZone: String?): String? {
+        val trimmed = rawZone?.trim()?.takeIf {
+            it.isNotBlank() &&
+                !it.equals("null", ignoreCase = true) &&
+                !it.equals("none", ignoreCase = true) &&
+                !it.equals("sin zona", ignoreCase = true) &&
+                !it.equals("sin zona asignada", ignoreCase = true)
+        } ?: return null
+
+        val existing = zoneDao.getZoneByNameIgnoreCase(trimmed)
+        if (existing != null) {
+            return existing.name
+        }
+        val nextSortOrder = (zoneDao.getMaxSortOrder() ?: -1) + 1
+        zoneDao.insertZone(
+            ZoneEntity(
+                name = trimmed,
+                description = "",
+                iconKey = "shelves",
+                colorHex = "#F59E0B",
+                sortOrder = nextSortOrder
+            )
+        )
+        return trimmed
     }
 
     // CRUD Box
@@ -327,30 +458,29 @@ class InventoryRepository(private val database: AppDatabase) {
         isFragile: Boolean = false
     ): String = withContext(Dispatchers.IO) {
         val id = UUID.randomUUID().toString()
-        val trimmedZone = zone?.takeIf { it.isNotBlank() }?.trim()
         val cleanIcon = iconName.trim().ifBlank { "inventory_2" }
-        val box = BoxEntity(
-            id = id,
-            name = name.trim(),
-            description = description?.takeIf { it.isNotBlank() }?.trim(),
-            parentBoxId = parentBoxId,
-            primaryPhotoUri = primaryPhotoUri,
-            colorHex = colorHex,
-            iconName = cleanIcon,
-            isFragile = isFragile,
-            zone = trimmedZone
-        )
-        boxDao.insertBox(box)
-        trimmedZone?.let { z ->
-            zoneDao.insertZone(ZoneEntity(name = z, colorHex = colorHex))
+        database.withTransaction {
+            val canonicalZone = resolveOrCreateZoneName(zone)
+            val box = BoxEntity(
+                id = id,
+                name = name.trim(),
+                description = description?.takeIf { it.isNotBlank() }?.trim(),
+                parentBoxId = parentBoxId,
+                primaryPhotoUri = primaryPhotoUri,
+                colorHex = colorHex,
+                iconName = cleanIcon,
+                isFragile = isFragile,
+                zone = canonicalZone
+            )
+            boxDao.insertBox(box)
         }
         id
     }
 
     suspend fun updateBox(box: BoxEntity) = withContext(Dispatchers.IO) {
-        boxDao.updateBox(box)
-        box.zone?.takeIf { it.isNotBlank() }?.trim()?.let { z ->
-            zoneDao.insertZone(ZoneEntity(name = z, colorHex = box.colorHex))
+        database.withTransaction {
+            val canonicalZone = resolveOrCreateZoneName(box.zone)
+            boxDao.updateBox(box.copy(zone = canonicalZone))
         }
     }
 
@@ -538,10 +668,34 @@ class InventoryRepository(private val database: AppDatabase) {
         categoryDao.insertCategories(listOf(catDefault, catElec, catHerr, catRopa, catDocs, catHogar, catCables))
 
         val defaultZones = listOf(
-            ZoneEntity("Trastero", "#F59E0B"),
-            ZoneEntity("Taller", "#EF4444"),
-            ZoneEntity("Estudio", "#8B5CF6"),
-            ZoneEntity("Dormitorio", "#EC4899")
+            ZoneEntity(
+                name = "Trastero",
+                description = "Estantería metálica · Sótano",
+                iconKey = "shelves",
+                colorHex = "#F59E0B",
+                sortOrder = 0
+            ),
+            ZoneEntity(
+                name = "Taller",
+                description = "Mesa de trabajo y garaje",
+                iconKey = "garage",
+                colorHex = "#EF4444",
+                sortOrder = 1
+            ),
+            ZoneEntity(
+                name = "Estudio",
+                description = "Despacho principal",
+                iconKey = "desk",
+                colorHex = "#8B5CF6",
+                sortOrder = 2
+            ),
+            ZoneEntity(
+                name = "Dormitorio",
+                description = "Armario superior / Altillo",
+                iconKey = "door_front",
+                colorHex = "#3B82F6",
+                sortOrder = 3
+            )
         )
         zoneDao.insertZones(defaultZones)
 

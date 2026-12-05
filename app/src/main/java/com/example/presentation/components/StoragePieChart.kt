@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.entity.BoxEntity
+import com.example.data.local.entity.ZoneEntity
 import com.example.data.repository.CategoryStat
 import java.util.Locale
 import kotlin.math.atan2
@@ -109,6 +110,7 @@ val CHART_PALETTE = listOf(
 fun StoragePieChartCard(
     categoryStats: List<CategoryStat> = emptyList(),
     allBoxes: List<BoxEntity> = emptyList(),
+    zoneEntities: List<ZoneEntity> = emptyList(),
     totalItemsCount: Int = 0,
     totalBoxesCount: Int = 0,
     modifier: Modifier = Modifier
@@ -117,11 +119,11 @@ fun StoragePieChartCard(
     var selectedSliceIndex by remember { mutableStateOf<Int?>(null) }
 
     // Prepare slices based on active breakdown mode
-    val slices = remember(selectedMode, categoryStats, allBoxes, totalItemsCount, totalBoxesCount) {
+    val slices = remember(selectedMode, categoryStats, allBoxes, zoneEntities, totalItemsCount, totalBoxesCount) {
         when (selectedMode) {
             StorageChartMode.BY_CATEGORY -> buildCategorySlices(categoryStats)
             StorageChartMode.BY_BOX_TYPE -> buildBoxTypeSlices(allBoxes)
-            StorageChartMode.BY_ZONE -> buildZoneSlices(allBoxes)
+            StorageChartMode.BY_ZONE -> buildZoneSlices(allBoxes, zoneEntities)
         }
     }
 
@@ -602,17 +604,44 @@ private fun buildBoxTypeSlices(boxes: List<BoxEntity>): List<PieChartSlice> {
 /**
  * Builds pie slices grouping boxes by Zones / Estancias.
  */
-private fun buildZoneSlices(boxes: List<BoxEntity>): List<PieChartSlice> {
+private fun buildZoneSlices(
+    boxes: List<BoxEntity>,
+    zoneEntities: List<ZoneEntity> = emptyList()
+): List<PieChartSlice> {
     if (boxes.isEmpty()) return emptyList()
 
     val total = boxes.size.coerceAtLeast(1)
-    val grouped = boxes.groupBy {
-        it.zone?.trim()?.takeIf { z -> z.isNotBlank() && !z.equals("null", ignoreCase = true) } ?: "Cajas sin zona asignada"
+    val entityByLowerName = zoneEntities.associateBy { it.name.trim().lowercase() }
+    val orderByLowerName = zoneEntities.mapIndexed { idx, z -> z.name.trim().lowercase() to idx }.toMap()
+
+    val grouped = boxes.groupBy { box ->
+        val raw = box.zone?.trim()?.takeIf { z -> z.isNotBlank() && !z.equals("null", ignoreCase = true) }
+        if (raw == null) {
+            "Cajas sin zona asignada"
+        } else {
+            entityByLowerName[raw.lowercase()]?.name ?: raw
+        }
     }
 
-    return grouped.entries.sortedByDescending { it.value.size }.mapIndexed { index, entry ->
+    val orderedEntries = grouped.entries.sortedWith(
+        compareBy<Map.Entry<String, List<BoxEntity>>> { entry ->
+            when {
+                entry.key == "Cajas sin zona asignada" -> Int.MAX_VALUE
+                orderByLowerName.containsKey(entry.key.lowercase()) -> orderByLowerName[entry.key.lowercase()]!!
+                else -> Int.MAX_VALUE - 1
+            }
+        }.thenByDescending { it.value.size }
+            .thenBy { it.key.lowercase() }
+    )
+
+    return orderedEntries.mapIndexed { index, entry ->
         val pct = (entry.value.size.toFloat() / total.toFloat()) * 100f
-        val color = CHART_PALETTE[index % CHART_PALETTE.size]
+        val entity = entityByLowerName[entry.key.lowercase()]
+        val color = when {
+            entry.key == "Cajas sin zona asignada" -> Color(0xFF64748B)
+            entity != null -> parseColorSafe(entity.colorHex, fallback = CHART_PALETTE[index % CHART_PALETTE.size])
+            else -> CHART_PALETTE[index % CHART_PALETTE.size]
+        }
         PieChartSlice(
             id = "zone_${entry.key}",
             label = entry.key,

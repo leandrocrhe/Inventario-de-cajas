@@ -88,6 +88,7 @@ import com.example.data.local.entity.BoxEntity
 import com.example.data.local.entity.CategoryEntity
 import com.example.data.local.entity.ItemEntity
 import com.example.data.local.entity.SearchHistoryEntity
+import com.example.data.local.entity.ZoneEntity
 import com.example.domain.util.TagUtils
 
 enum class BoxSortOption(val label: String, val icon: ImageVector) {
@@ -124,6 +125,7 @@ fun SearchScreen(
     onClearFilters: () -> Unit = {},
     allBoxes: List<BoxEntity>,
     allZones: List<String>,
+    zoneEntities: List<ZoneEntity> = emptyList(),
     categories: List<CategoryEntity>,
     boxItemPhotos: Map<String, List<String>>,
     itemsInInventory: List<ItemEntity>,
@@ -141,6 +143,16 @@ fun SearchScreen(
     var isSortMenuOpen by remember { mutableStateOf(false) }
     val searchFocusRequester = remember { FocusRequester() }
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val zoneEntityMap = remember(zoneEntities) {
+        zoneEntities.associateBy { it.name.trim().lowercase() }
+    }
+    val orderedZoneNames = remember(zoneEntities, allZones) {
+        if (zoneEntities.isNotEmpty()) {
+            (zoneEntities.map { it.name } + allZones).distinctBy { it.trim().lowercase() }
+        } else {
+            allZones
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (!isAdvancedFiltersExpanded) {
@@ -773,15 +785,18 @@ fun SearchScreen(
                                 }
 
                                 // Individual Zones
-                                allZones.forEach { zoneName ->
-                                    val isSelected = selectedZone == zoneName
+                                orderedZoneNames.forEach { zoneName ->
+                                    val isSelected = selectedZone?.equals(zoneName, ignoreCase = true) == true
                                     val count = allBoxes.count { it.zone?.equals(zoneName, ignoreCase = true) == true }
+                                    val zEntity = zoneEntityMap[zoneName.trim().lowercase()]
+                                    val zColor = zEntity?.colorHex?.let { parseColorSafe(it) }
                                     Surface(
                                         shape = RoundedCornerShape(9999.dp),
                                         color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                                         border = BorderStroke(
                                             1.dp,
-                                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                            if (isSelected) MaterialTheme.colorScheme.primary
+                                            else zColor?.copy(alpha = 0.45f) ?: MaterialTheme.colorScheme.outlineVariant
                                         ),
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(9999.dp))
@@ -796,9 +811,13 @@ fun SearchScreen(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Default.LocationOn,
+                                                imageVector = IconMapper.getZoneIcon(zEntity?.iconKey),
                                                 contentDescription = null,
-                                                tint = if (isSelected) Color(0xFF2F1500) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                tint = if (isSelected) {
+                                                    Color(0xFF2F1500)
+                                                } else {
+                                                    zColor ?: MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
                                                 modifier = Modifier.size(15.dp)
                                             )
                                             Text(
@@ -1225,6 +1244,7 @@ fun SearchScreen(
                     BoxGridCard(
                         boxWithCounts = BoxWithCounts(box, childCount, itemCount),
                         itemPhotos = boxItemPhotos[box.id] ?: emptyList(),
+                        zoneEntities = zoneEntityMap,
                         onClick = {
                             if (searchQuery.isNotBlank()) onRecordSearchQuery(searchQuery)
                             onBoxClick(box.id)

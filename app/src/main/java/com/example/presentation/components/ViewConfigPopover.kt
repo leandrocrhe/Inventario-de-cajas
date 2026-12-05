@@ -50,6 +50,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.example.data.local.dao.BoxWithCounts
 import com.example.data.local.entity.BoxEntity
+import com.example.data.local.entity.ZoneEntity
 import com.example.domain.model.BoxDisplayFormat
 import com.example.domain.model.BoxGroupingMode
 
@@ -439,6 +440,7 @@ fun BoxesFormatSection(
     onDeleteBox: (BoxWithCounts) -> Unit,
     zoneNameForAddAction: String? = null,
     onAddBoxToZone: (() -> Unit)? = null,
+    zoneEntities: Map<String, ZoneEntity> = emptyMap(),
     modifier: Modifier = Modifier
 ) {
     val safeCols = if (gridColumns == 3) 3 else 2
@@ -455,6 +457,7 @@ fun BoxesFormatSection(
                         itemPhotos = boxItemPhotos[bwc.box.id] ?: emptyList(),
                         loanedCount = loanedCountsByBox[bwc.box.id] ?: 0,
                         showZoneChip = showZoneInCards,
+                        zoneEntities = zoneEntities,
                         onClick = { onBoxClick(bwc.box.id) },
                         onMove = { onMoveBox(bwc.box) },
                         onEdit = { onEditBox(bwc.box) },
@@ -475,6 +478,7 @@ fun BoxesFormatSection(
                         boxWithCounts = bwc,
                         loanedCount = loanedCountsByBox[bwc.box.id] ?: 0,
                         showZoneText = showZoneInCards,
+                        zoneEntities = zoneEntities,
                         onClick = { onBoxClick(bwc.box.id) },
                         onMove = { onMoveBox(bwc.box) },
                         onEdit = { onEditBox(bwc.box) },
@@ -504,6 +508,7 @@ fun BoxesFormatSection(
                                     boxWithCounts = bwc,
                                     itemPhotos = boxItemPhotos[bwc.box.id] ?: emptyList(),
                                     compactMode = safeCols >= 3,
+                                    zoneEntities = zoneEntities,
                                     onClick = { onBoxClick(bwc.box.id) },
                                     onMove = { onMoveBox(bwc.box) },
                                     onEdit = { onEditBox(bwc.box) },
@@ -652,6 +657,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.boxesFormatItems(
     loanedCountsByBox: Map<String, Int>,
     showZoneInCards: Boolean,
     keyPrefix: String = "box",
+    zoneEntities: Map<String, ZoneEntity> = emptyMap(),
     onBoxClick: (String) -> Unit,
     onMoveBox: (BoxEntity) -> Unit,
     onEditBox: (BoxEntity) -> Unit,
@@ -670,6 +676,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.boxesFormatItems(
                     itemPhotos = boxItemPhotos[bwc.box.id] ?: emptyList(),
                     loanedCount = loanedCountsByBox[bwc.box.id] ?: 0,
                     showZoneChip = showZoneInCards,
+                    zoneEntities = zoneEntities,
                     onClick = { onBoxClick(bwc.box.id) },
                     onMove = { onMoveBox(bwc.box) },
                     onEdit = { onEditBox(bwc.box) },
@@ -688,6 +695,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.boxesFormatItems(
                     boxWithCounts = bwc,
                     loanedCount = loanedCountsByBox[bwc.box.id] ?: 0,
                     showZoneText = showZoneInCards,
+                    zoneEntities = zoneEntities,
                     onClick = { onBoxClick(bwc.box.id) },
                     onMove = { onMoveBox(bwc.box) },
                     onEdit = { onEditBox(bwc.box) },
@@ -713,6 +721,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.boxesFormatItems(
                                 boxWithCounts = bwc,
                                 itemPhotos = boxItemPhotos[bwc.box.id] ?: emptyList(),
                                 compactMode = safeCols >= 3,
+                                zoneEntities = zoneEntities,
                                 onClick = { onBoxClick(bwc.box.id) },
                                 onMove = { onMoveBox(bwc.box) },
                                 onEdit = { onEditBox(bwc.box) },

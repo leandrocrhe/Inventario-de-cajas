@@ -850,7 +850,11 @@ class ExampleRobolectricTest {
             com.example.data.local.AppDatabase::class.java,
             "migration_test_5_6.db"
         )
-            .addMigrations(com.example.data.local.AppDatabase.MIGRATION_5_6, com.example.data.local.AppDatabase.MIGRATION_6_7)
+            .addMigrations(
+                com.example.data.local.AppDatabase.MIGRATION_5_6,
+                com.example.data.local.AppDatabase.MIGRATION_6_7,
+                com.example.data.local.AppDatabase.MIGRATION_7_8
+            )
             .allowMainThreadQueries()
             .build()
         val migratedBox = migratedDb.boxDao().getBoxById("old_box_1")
@@ -1003,7 +1007,10 @@ class ExampleRobolectricTest {
             com.example.data.local.AppDatabase::class.java,
             "migration_test_6_7.db"
         )
-            .addMigrations(com.example.data.local.AppDatabase.MIGRATION_6_7)
+            .addMigrations(
+                com.example.data.local.AppDatabase.MIGRATION_6_7,
+                com.example.data.local.AppDatabase.MIGRATION_7_8
+            )
             .allowMainThreadQueries()
             .build()
         val migratedBox = migratedDb.boxDao().getBoxById("v6_box_1")
@@ -1374,5 +1381,341 @@ class ExampleRobolectricTest {
         assertTrue(vm.searchFilterTags.value.isEmpty())
         assertNull(vm.searchFilterStatus.value)
         assertEquals(com.example.presentation.components.BoxSortOption.RELEVANCE, vm.searchSortOption.value)
+    }
+
+    @Test
+    fun testMigration7To8BackfillsZoneMetadataAndSortOrder(): Unit = kotlinx.coroutines.runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbFile = context.getDatabasePath("migration_test_7_8.db")
+        if (dbFile.exists()) dbFile.delete()
+
+        val rawSqlite = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+        rawSqlite.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS boxes (
+                id TEXT NOT NULL PRIMARY KEY,
+                name TEXT NOT NULL,
+                description TEXT,
+                parent_box_id TEXT,
+                primary_photo_uri TEXT,
+                color_hex TEXT NOT NULL,
+                icon_name TEXT NOT NULL DEFAULT 'inventory_2',
+                is_fragile INTEGER NOT NULL DEFAULT 0,
+                zone TEXT,
+                sort_order INTEGER NOT NULL,
+                created_at INTEGER NOT NULL,
+                FOREIGN KEY(parent_box_id) REFERENCES boxes(id) ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        rawSqlite.execSQL("CREATE INDEX IF NOT EXISTS index_boxes_parent_box_id ON boxes(parent_box_id)")
+        rawSqlite.execSQL("CREATE INDEX IF NOT EXISTS index_boxes_name ON boxes(name)")
+        rawSqlite.execSQL("CREATE INDEX IF NOT EXISTS index_boxes_zone ON boxes(zone)")
+        rawSqlite.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS categories (
+                id TEXT NOT NULL PRIMARY KEY,
+                name TEXT NOT NULL,
+                icon_name TEXT NOT NULL,
+                color_hex TEXT NOT NULL
+            )
+            """.trimIndent()
+        )
+        rawSqlite.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_categories_name ON categories(name)")
+        rawSqlite.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS items (
+                id TEXT NOT NULL PRIMARY KEY,
+                name TEXT NOT NULL,
+                description TEXT,
+                box_id TEXT NOT NULL,
+                category_id TEXT,
+                primary_photo_uri TEXT,
+                quantity INTEGER NOT NULL,
+                tags TEXT NOT NULL,
+                is_loaned INTEGER NOT NULL,
+                loaned_to TEXT,
+                loaned_at INTEGER,
+                notes TEXT,
+                created_at INTEGER NOT NULL,
+                FOREIGN KEY(box_id) REFERENCES boxes(id) ON DELETE CASCADE,
+                FOREIGN KEY(category_id) REFERENCES categories(id) ON DELETE SET NULL
+            )
+            """.trimIndent()
+        )
+        rawSqlite.execSQL("CREATE INDEX IF NOT EXISTS index_items_box_id ON items(box_id)")
+        rawSqlite.execSQL("CREATE INDEX IF NOT EXISTS index_items_category_id ON items(category_id)")
+        rawSqlite.execSQL("CREATE INDEX IF NOT EXISTS index_items_name ON items(name)")
+        rawSqlite.execSQL("CREATE INDEX IF NOT EXISTS index_items_is_loaned ON items(is_loaned)")
+        rawSqlite.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS search_history (
+                `query` TEXT NOT NULL PRIMARY KEY,
+                timestamp INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        rawSqlite.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS zones (
+                name TEXT NOT NULL PRIMARY KEY,
+                color_hex TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        rawSqlite.execSQL("INSERT INTO zones (name, color_hex, created_at) VALUES ('Zeta', '#3B82F6', 100)")
+        rawSqlite.execSQL("INSERT INTO zones (name, color_hex, created_at) VALUES ('Alfa', '#10B981', 200)")
+        rawSqlite.execSQL(
+            "INSERT INTO boxes (id, name, description, parent_box_id, primary_photo_uri, color_hex, icon_name, is_fragile, zone, sort_order, created_at) " +
+                "VALUES ('b1', 'Caja 1', NULL, NULL, NULL, '#EF4444', 'inventory_2', 0, 'Garaje', 0, 300)"
+        )
+        rawSqlite.execSQL(
+            "INSERT INTO boxes (id, name, description, parent_box_id, primary_photo_uri, color_hex, icon_name, is_fragile, zone, sort_order, created_at) " +
+                "VALUES ('b2', 'Caja 2', NULL, NULL, NULL, '#8B5CF6', 'inventory_2', 0, 'zeta', 1, 400)"
+        )
+        rawSqlite.version = 7
+        rawSqlite.close()
+
+        val migratedDb = androidx.room.Room.databaseBuilder(
+            context,
+            com.example.data.local.AppDatabase::class.java,
+            "migration_test_7_8.db"
+        )
+            .addMigrations(
+                com.example.data.local.AppDatabase.MIGRATION_5_6,
+                com.example.data.local.AppDatabase.MIGRATION_6_7,
+                com.example.data.local.AppDatabase.MIGRATION_7_8
+            )
+            .allowMainThreadQueries()
+            .build()
+
+        val zones = migratedDb.zoneDao().getAllZonesSync()
+        assertEquals(listOf("Zeta", "Alfa", "Garaje"), zones.map { it.name })
+        assertEquals(listOf(0, 1, 2), zones.map { it.sortOrder })
+
+        val zeta = zones[0]
+        assertEquals("", zeta.description)
+        assertEquals("shelves", zeta.iconKey)
+        assertEquals("#3B82F6", zeta.colorHex)
+
+        val garaje = zones[2]
+        assertEquals("", garaje.description)
+        assertEquals("shelves", garaje.iconKey)
+        assertEquals("#F59E0B", garaje.colorHex)
+
+        migratedDb.close()
+        dbFile.delete()
+        Unit
+    }
+
+    @Test
+    fun testZoneCrudCaseInsensitiveAndBoxColorDoesNotOverwriteZone(): Unit = kotlinx.coroutines.runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, com.example.data.local.AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val repo = com.example.data.repository.InventoryRepository(db)
+
+        val created1 = repo.createZone("Trastero Principal", "Sótano -1 · Estantería A", "shelves", "#3B82F6")
+        assertTrue(created1.isSuccess)
+        assertEquals(0, created1.getOrThrow().sortOrder)
+
+        val created2 = repo.createZone("Garaje", "Lateral norte", "garage", "#10B981")
+        assertTrue(created2.isSuccess)
+        assertEquals(1, created2.getOrThrow().sortOrder)
+
+        // Case-insensitive duplicate rejected
+        val duplicate = repo.createZone("trastero principal", "Duplicada", "home", "#EF4444")
+        assertTrue(duplicate.isFailure)
+
+        // Creating & updating boxes in Trastero Principal with #EF4444 MUST NOT overwrite zone's #3B82F6 / icon / description
+        val boxId = repo.createBox(
+            name = "Herramientas",
+            description = null,
+            parentBoxId = null,
+            primaryPhotoUri = null,
+            colorHex = "#EF4444",
+            zone = "trastero principal"
+        )
+        val createdBox = db.boxDao().getBoxById(boxId)!!
+        assertEquals("Trastero Principal", createdBox.zone)
+
+        repo.updateBox(createdBox.copy(colorHex = "#8B5CF6", zone = "TRASTERO PRINCIPAL"))
+        val zoneAfterBoxUpdate = db.zoneDao().getZoneByNameIgnoreCase("Trastero Principal")!!
+        assertEquals("#3B82F6", zoneAfterBoxUpdate.colorHex)
+        assertEquals("shelves", zoneAfterBoxUpdate.iconKey)
+        assertEquals("Sótano -1 · Estantería A", zoneAfterBoxUpdate.description)
+
+        // Updating zone identity propagates rename atomically to boxes & preserves color/icon/description
+        val collisionUpdate = repo.updateZone("Trastero Principal", "garaje", "Desc", "home", "#8B5CF6")
+        assertTrue(collisionUpdate.isFailure)
+
+        val updatedResult = repo.updateZone(
+            originalName = "Trastero Principal",
+            newName = "Bodega Norte",
+            description = "Rack B2",
+            iconKey = "warehouse",
+            colorHex = "#8B5CF6"
+        )
+        assertTrue(updatedResult.isSuccess)
+        val bodega = updatedResult.getOrThrow()
+        assertEquals("Bodega Norte", bodega.name)
+        assertEquals("Rack B2", bodega.description)
+        assertEquals("warehouse", bodega.iconKey)
+        assertEquals("#8B5CF6", bodega.colorHex)
+        assertEquals("Bodega Norte", db.boxDao().getBoxById(boxId)!!.zone)
+
+        // Deleting zone clears box.zone cleanly
+        val deletedResult = repo.deleteZone("Bodega Norte")
+        assertTrue(deletedResult.isSuccess)
+        assertNull(db.zoneDao().getZoneByNameIgnoreCase("Bodega Norte"))
+        assertNull(db.boxDao().getBoxById(boxId)!!.zone)
+
+        db.close()
+        Unit
+    }
+
+    @Test
+    fun testZoneReorderPersistenceAndViewModelZoneFilterState(): Unit = kotlinx.coroutines.runBlocking {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val db = com.example.data.local.AppDatabase.getDatabase(app)
+        val repo = com.example.data.repository.InventoryRepository(db)
+
+        db.zoneDao().deleteAllZones()
+        repo.createZone("Zona Alfa", "Desc A", "desk", "#3B82F6")
+        repo.createZone("Zona Beta", "Desc B", "garage", "#10B981")
+        repo.createZone("Zona Gamma", "Desc C", "roofing", "#8B5CF6")
+
+        // Reorder manually: Gamma (0), Alfa (1), Beta (2)
+        val reorderResult = repo.reorderZones(listOf("Zona Gamma", "Zona Alfa", "Zona Beta"))
+        assertTrue(reorderResult.isSuccess)
+
+        val orderedDbZones = db.zoneDao().getAllZonesSync()
+        assertEquals(listOf("Zona Gamma", "Zona Alfa", "Zona Beta"), orderedDbZones.map { it.name })
+        assertEquals(listOf(0, 1, 2), orderedDbZones.map { it.sortOrder })
+
+        val vm = com.example.presentation.InventoryViewModel(app)
+        val collectorJob = launch(kotlinx.coroutines.Dispatchers.Unconfined) {
+            vm.allZones.collect {}
+        }
+        try {
+            var attempts = 0
+            while (vm.allZoneEntities.value.map { it.name } != listOf("Zona Gamma", "Zona Alfa", "Zona Beta") && attempts < 80) {
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+                kotlinx.coroutines.delay(25)
+                attempts++
+            }
+            assertEquals(listOf("Zona Gamma", "Zona Alfa", "Zona Beta"), vm.allZoneEntities.value.map { it.name })
+            assertEquals(listOf("Zona Gamma", "Zona Alfa", "Zona Beta"), vm.allZones.value)
+
+            // Navigating to filtered boxes from ZonesView uses activeZoneFilter, not searchQuery
+            vm.selectZoneFilterForBoxes("Zona Beta")
+            assertEquals("Zona Beta", vm.activeZoneFilter.value)
+            assertEquals("", vm.searchQuery.value)
+            assertFalse(vm.isSearchActive.value)
+
+            vm.clearZoneFilterForBoxes()
+            assertNull(vm.activeZoneFilter.value)
+        } finally {
+            collectorJob.cancel()
+            db.zoneDao().deleteAllZones()
+        }
+        Unit
+    }
+
+    @Test
+    fun testBackupManagerZoneIdentityExportImportAndLegacyDefaults(): Unit = kotlinx.coroutines.runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, com.example.data.local.AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val repo = com.example.data.repository.InventoryRepository(db)
+        val backupManager = com.example.data.backup.BackupManager(db)
+
+        repo.createZone("Taller Sur", "Banco de trabajo", "warehouse", "#14B8A6")
+        repo.createZone("Altillo", "Sobre dormitorio", "archive", "#8B5CF6")
+        repo.reorderZones(listOf("Altillo", "Taller Sur"))
+        repo.createBox("Taladros", "Maletín", null, null, "#EF4444", zone = "Taller Sur")
+
+        val exportedJson = backupManager.exportJson(context)
+        assertTrue(exportedJson.contains("Banco de trabajo"))
+        assertTrue(exportedJson.contains("\"iconKey\": \"warehouse\""))
+        assertTrue(exportedJson.contains("\"sortOrder\": 0"))
+
+        // Clear DB and re-import roundtrip
+        db.boxDao().deleteAllBoxes()
+        db.zoneDao().deleteAllZones()
+
+        val importRoundtrip = backupManager.importJson(exportedJson, context)
+        assertTrue(importRoundtrip.success)
+        val restoredZones = db.zoneDao().getAllZonesSync()
+        assertEquals(listOf("Altillo", "Taller Sur"), restoredZones.map { it.name })
+        assertEquals(listOf(0, 1), restoredZones.map { it.sortOrder })
+        assertEquals("archive", restoredZones[0].iconKey)
+        assertEquals("Banco de trabajo", restoredZones[1].description)
+        assertEquals("#14B8A6", restoredZones[1].colorHex)
+
+        // Legacy JSON backup without description/iconKey/sortOrder + unrecorded box zone
+        val legacyJson = """
+            {
+              "app": "Inventario de Cajas",
+              "version": 2,
+              "categories": [],
+              "zones": [
+                {
+                  "name": "Despensa",
+                  "colorHex": "#10B981",
+                  "createdAt": 1000
+                }
+              ],
+              "boxes": [
+                {
+                  "id": "legacy_b1",
+                  "name": "Conservas",
+                  "description": "",
+                  "parentBoxId": null,
+                  "colorHex": "#EF4444",
+                  "iconName": "inventory_2",
+                  "isFragile": false,
+                  "zone": "Despensa",
+                  "sortOrder": 0,
+                  "createdAt": 1100
+                },
+                {
+                  "id": "legacy_b2",
+                  "name": "Bici",
+                  "description": "",
+                  "parentBoxId": null,
+                  "colorHex": "#3B82F6",
+                  "iconName": "build",
+                  "isFragile": false,
+                  "zone": "Garaje Nuevo",
+                  "sortOrder": 1,
+                  "createdAt": 1200
+                }
+              ],
+              "items": []
+            }
+        """.trimIndent()
+
+        val legacyImport = backupManager.importJson(legacyJson, context)
+        assertTrue(legacyImport.success)
+        val legacyZones = db.zoneDao().getAllZonesSync()
+        assertEquals(listOf("Despensa", "Garaje Nuevo"), legacyZones.map { it.name })
+        assertEquals(listOf(0, 1), legacyZones.map { it.sortOrder })
+
+        val despensa = legacyZones[0]
+        assertEquals("", despensa.description)
+        assertEquals("shelves", despensa.iconKey)
+        assertEquals("#10B981", despensa.colorHex) // Preserved, not overwritten by box #EF4444
+
+        val garajeNuevo = legacyZones[1]
+        assertEquals("", garajeNuevo.description)
+        assertEquals("shelves", garajeNuevo.iconKey)
+        assertEquals("#F59E0B", garajeNuevo.colorHex) // Safe default, not box's #3B82F6
+
+        db.close()
+        Unit
     }
 }

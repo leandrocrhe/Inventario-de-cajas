@@ -5,19 +5,26 @@ import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AllInbox
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Balcony
+import androidx.compose.material.icons.filled.Bed
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Cable
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Chair
 import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Construction
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Desk
 import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.DoorFront
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderSpecial
+import androidx.compose.material.icons.filled.Garage
 import androidx.compose.material.icons.filled.Hardware
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Hiking
@@ -25,18 +32,25 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Kitchen
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.MeetingRoom
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Microwave
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Power
 import androidx.compose.material.icons.filled.PrecisionManufacturing
+import androidx.compose.material.icons.filled.Roofing
 import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Speaker
+import androidx.compose.material.icons.filled.Stairs
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.TableRows
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Warehouse
+import androidx.compose.material.icons.filled.Yard
 import androidx.compose.ui.graphics.vector.ImageVector
 
 data class CategoryIconOption(
@@ -51,6 +65,27 @@ data class BoxIconOption(
     val label: String,
     val shortLabel: String,
     val vector: ImageVector
+)
+
+data class ZoneIconOption(
+    val key: String,
+    val label: String,
+    val vector: ImageVector
+)
+
+data class ZoneColorOption(
+    val hex: String,
+    val label: String
+)
+
+val ZONE_COLOR_OPTIONS: List<ZoneColorOption> = listOf(
+    ZoneColorOption("#F59E0B", "Ámbar"),
+    ZoneColorOption("#3B82F6", "Azul"),
+    ZoneColorOption("#10B981", "Verde"),
+    ZoneColorOption("#8B5CF6", "Púrpura"),
+    ZoneColorOption("#EF4444", "Rojo"),
+    ZoneColorOption("#14B8A6", "Turquesa"),
+    ZoneColorOption("#64748B", "Pizarra")
 )
 
 /**
@@ -200,5 +235,47 @@ object IconMapper {
 
     fun getBoxIcon(iconName: String?): ImageVector {
         return getBoxIconOption(iconName).vector
+    }
+
+    val primaryZoneIcons: List<ZoneIconOption> = listOf(
+        ZoneIconOption("shelves", "Estantería", Icons.Default.TableRows),
+        ZoneIconOption("door_front", "Armario", Icons.Default.DoorFront),
+        ZoneIconOption("garage", "Garaje", Icons.Default.Garage),
+        ZoneIconOption("roofing", "Buhardilla", Icons.Default.Roofing),
+        ZoneIconOption("desk", "Despacho", Icons.Default.Desk),
+        ZoneIconOption("archive", "Altillo", Icons.Default.Archive),
+        ZoneIconOption("warehouse", "Almacén", Icons.Default.Warehouse),
+        ZoneIconOption("home", "Casa", Icons.Default.Home)
+    )
+
+    val additionalZoneIcons: List<ZoneIconOption> = listOf(
+        ZoneIconOption("bed", "Dormitorio", Icons.Default.Bed),
+        ZoneIconOption("kitchen", "Cocina", Icons.Default.Kitchen),
+        ZoneIconOption("yard", "Jardín", Icons.Default.Yard),
+        ZoneIconOption("chair", "Salón", Icons.Default.Chair),
+        ZoneIconOption("balcony", "Terraza", Icons.Default.Balcony),
+        ZoneIconOption("stairs", "Sótano", Icons.Default.Stairs),
+        ZoneIconOption("meeting_room", "Sala", Icons.Default.MeetingRoom),
+        ZoneIconOption("storefront", "Local", Icons.Default.Storefront)
+    )
+
+    val allZoneIcons: List<ZoneIconOption> = primaryZoneIcons + additionalZoneIcons
+
+    fun getZoneIconOption(iconKey: String?): ZoneIconOption {
+        val key = iconKey?.trim()?.lowercase().orEmpty()
+        if (key.isEmpty() || key == "location_on" || key == "place") {
+            return primaryZoneIcons.first()
+        }
+        return allZoneIcons.find { it.key.equals(key, ignoreCase = true) }
+            ?: when (key) {
+                "build", "hardware", "construction" -> primaryZoneIcons[2] // Garaje / Taller
+                "checkroom" -> primaryZoneIcons[1] // Armario
+                "inventory_2" -> primaryZoneIcons[0] // Estantería
+                else -> primaryZoneIcons.first()
+            }
+    }
+
+    fun getZoneIcon(iconKey: String?): ImageVector {
+        return getZoneIconOption(iconKey).vector
     }
 }

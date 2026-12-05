@@ -87,6 +87,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import com.example.data.local.entity.BoxEntity
+import com.example.data.local.entity.ZoneEntity
 import com.example.data.repository.CategoryStat
 
 /**
@@ -114,6 +115,7 @@ fun SettingsScreen(
     onImportJsonFromFile: ((Uri) -> Unit)? = null,
     categoryStats: List<CategoryStat> = emptyList(),
     allBoxes: List<BoxEntity> = emptyList(),
+    zoneEntities: List<ZoneEntity> = emptyList(),
     tagsCount: Int = 0,
     categoriesCount: Int = 0,
     onManageTags: (() -> Unit)? = null,
@@ -557,6 +559,7 @@ fun SettingsScreen(
         StoragePieChartCard(
             categoryStats = categoryStats,
             allBoxes = allBoxes,
+            zoneEntities = zoneEntities,
             totalItemsCount = totalItemsCount,
             totalBoxesCount = totalBoxesCount,
             modifier = Modifier.fillMaxWidth()

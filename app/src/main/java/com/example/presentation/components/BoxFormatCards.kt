@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import coil.compose.AsyncImage
 import com.example.data.local.dao.BoxWithCounts
+import com.example.data.local.entity.ZoneEntity
 
 @Composable
 internal fun BoxContextualMenuButton(
@@ -148,6 +149,7 @@ fun BoxDossierCard(
     itemPhotos: List<String> = emptyList(),
     loanedCount: Int = 0,
     showZoneChip: Boolean = false,
+    zoneEntities: Map<String, ZoneEntity> = emptyMap(),
     onClick: () -> Unit,
     onMove: () -> Unit,
     onEdit: () -> Unit,
@@ -158,6 +160,9 @@ fun BoxDossierCard(
     val tagColor = remember(box.colorHex) { parseColorSafe(box.colorHex) }
     val boxIconOption = remember(box.iconName) { IconMapper.getBoxIconOption(box.iconName) }
     val validItemPhotos = remember(itemPhotos) { itemPhotos.filter { it.isNotBlank() } }
+    val zoneEntity = remember(box.zone, zoneEntities) {
+        box.zone?.trim()?.lowercase()?.let { zoneEntities[it] }
+    }
 
     Card(
         shape = RoundedCornerShape(20.dp),
@@ -224,10 +229,15 @@ fun BoxDossierCard(
                         }
 
                         if (showZoneChip && !box.zone.isNullOrBlank()) {
+                            val zoneColor = zoneEntity?.colorHex?.let { parseColorSafe(it) }
+                                ?: MaterialTheme.colorScheme.primary
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                color = if (zoneEntity != null) zoneColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (zoneEntity != null) zoneColor.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant
+                                )
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -235,15 +245,16 @@ fun BoxDossierCard(
                                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Place,
+                                        imageVector = IconMapper.getZoneIcon(zoneEntity?.iconKey),
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = zoneColor,
                                         modifier = Modifier.size(11.dp)
                                     )
                                     Text(
                                         text = box.zone,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (zoneEntity != null) zoneColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = if (zoneEntity != null) FontWeight.SemiBold else FontWeight.Normal,
                                         fontSize = 10.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -490,6 +501,7 @@ fun BoxDenseCard(
     boxWithCounts: BoxWithCounts,
     loanedCount: Int = 0,
     showZoneText: Boolean = true,
+    zoneEntities: Map<String, ZoneEntity> = emptyMap(),
     onClick: () -> Unit,
     onMove: () -> Unit,
     onEdit: () -> Unit,
@@ -499,6 +511,9 @@ fun BoxDenseCard(
     val box = boxWithCounts.box
     val tagColor = remember(box.colorHex) { parseColorSafe(box.colorHex) }
     val boxIconOption = remember(box.iconName) { IconMapper.getBoxIconOption(box.iconName) }
+    val zoneEntity = remember(box.zone, zoneEntities) {
+        box.zone?.trim()?.lowercase()?.let { zoneEntities[it] }
+    }
 
     Card(
         shape = RoundedCornerShape(12.dp),
@@ -577,14 +592,28 @@ fun BoxDenseCard(
                             }
 
                             if (showZoneText && !box.zone.isNullOrBlank()) {
-                                Text(
-                                    text = box.zone,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                val zoneColor = zoneEntity?.colorHex?.let { parseColorSafe(it) }
+                                    ?: MaterialTheme.colorScheme.onSurfaceVariant
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = IconMapper.getZoneIcon(zoneEntity?.iconKey),
+                                        contentDescription = null,
+                                        tint = zoneColor,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                    Text(
+                                        text = box.zone,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = zoneColor,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
 

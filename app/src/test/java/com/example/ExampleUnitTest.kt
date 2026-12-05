@@ -80,9 +80,23 @@ class ExampleUnitTest {
                 }
             }
         }
+        override suspend fun renameZoneInBoxesIgnoreCase(oldName: String, newName: String) {
+            boxes.indices.forEach { i ->
+                if (boxes[i].zone?.trim().equals(oldName.trim(), ignoreCase = true)) {
+                    boxes[i] = boxes[i].copy(zone = newName)
+                }
+            }
+        }
         override suspend fun clearZoneInBoxes(name: String) {
             boxes.indices.forEach { i ->
                 if (boxes[i].zone == name) {
+                    boxes[i] = boxes[i].copy(zone = null)
+                }
+            }
+        }
+        override suspend fun clearZoneInBoxesIgnoreCase(name: String) {
+            boxes.indices.forEach { i ->
+                if (boxes[i].zone?.trim().equals(name.trim(), ignoreCase = true)) {
                     boxes[i] = boxes[i].copy(zone = null)
                 }
             }
