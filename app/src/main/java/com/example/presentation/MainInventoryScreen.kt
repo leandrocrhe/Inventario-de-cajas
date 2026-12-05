@@ -96,8 +96,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -347,36 +350,44 @@ fun MainInventoryScreen(
                         .statusBarsPadding()
                 ) {
                     // Header Bar (h-16 in prototype)
+                    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(64.dp)
                             .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Left Identity
+                        // Left Identity / Navigation
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 8.dp)
+                            modifier = Modifier.weight(1f)
                         ) {
                             if (currentBoxId != null || currentBottomTab != AppBottomTab.CAJAS) {
-                                IconButton(
-                                    onClick = {
-                                        if (currentBottomTab != AppBottomTab.CAJAS) {
-                                            currentBottomTab = AppBottomTab.CAJAS
-                                        } else {
-                                            viewModel.navigateBack()
-                                        }
-                                    },
+                                Box(
                                     modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                                        .testTag("nav_back_button")
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(
+                                            if (isDarkTheme) Color(0xFF181512)
+                                            else MaterialTheme.colorScheme.surfaceVariant
+                                        )
+                                        .border(
+                                            1.dp,
+                                            MaterialTheme.colorScheme.outlineVariant,
+                                            RoundedCornerShape(12.dp)
+                                        )
+                                        .clickable(role = Role.Button) {
+                                            if (currentBottomTab != AppBottomTab.CAJAS) {
+                                                currentBottomTab = AppBottomTab.CAJAS
+                                            } else {
+                                                viewModel.navigateBack()
+                                            }
+                                        }
+                                        .testTag("nav_back_button"),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -385,24 +396,32 @@ fun MainInventoryScreen(
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(10.dp))
+                                Spacer(modifier = Modifier.width(12.dp))
                             } else {
                                 Box(
                                     modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f))
-                                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f), RoundedCornerShape(10.dp)),
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(
+                                            if (isDarkTheme) Color(0xFF241B14)
+                                            else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                                        )
+                                        .border(
+                                            1.dp,
+                                            if (isDarkTheme) Color(0xFFFFB77C).copy(alpha = 0.35f)
+                                            else MaterialTheme.colorScheme.primary.copy(alpha = 0.30f),
+                                            RoundedCornerShape(12.dp)
+                                        ),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Inventory2,
                                         contentDescription = "Logo",
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = if (isDarkTheme) Color(0xFFFFB77C) else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(10.dp))
+                                Spacer(modifier = Modifier.width(12.dp))
                             }
 
                             Column(modifier = Modifier.weight(1f)) {
@@ -438,33 +457,25 @@ fun MainInventoryScreen(
                             }
                         }
 
-                        // Right Action Controls: Dynamic View Button (+ Popover) + Search + Filter Tune
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            if (currentBottomTab == AppBottomTab.CAJAS) {
+                        // Right Action Triad (36 + 6 + 36 + 6 + 36 = 120.dp): Dynamic View + Search + Tune
+                        if (currentBottomTab == AppBottomTab.CAJAS) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
                                 Box {
-                                    IconButton(
+                                    HeaderCircularActionButton(
+                                        icon = displayFormatIcon(displayFormat),
+                                        contentDescription = "Configuración de vista (${displayFormat.title})",
+                                        containerColor = if (isDarkTheme) Color(0xFF241B14)
+                                        else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                                        borderColor = if (isDarkTheme) Color(0xFFFFB77C).copy(alpha = 0.50f)
+                                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                                        iconTint = if (isDarkTheme) Color(0xFFFFB77C)
+                                        else MaterialTheme.colorScheme.primary,
                                         onClick = { isViewPopoverOpen = !isViewPopoverOpen },
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
-                                            .border(
-                                                1.dp,
-                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                                                CircleShape
-                                            )
-                                            .testTag("toggle_view_mode_button")
-                                    ) {
-                                        Icon(
-                                            imageVector = displayFormatIcon(displayFormat),
-                                            contentDescription = "Configuración de vista (${displayFormat.title})",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
+                                        modifier = Modifier.testTag("toggle_view_mode_button")
+                                    )
 
                                     ViewSettingsPopover(
                                         expanded = isViewPopoverOpen,
@@ -481,46 +492,36 @@ fun MainInventoryScreen(
                                 }
 
                                 // Search Button -> opens SearchScreen
-                                IconButton(
+                                HeaderCircularActionButton(
+                                    icon = Icons.Default.Search,
+                                    contentDescription = "Buscar",
+                                    containerColor = if (isDarkTheme) Color(0xFF181512)
+                                    else MaterialTheme.colorScheme.surfaceVariant,
+                                    borderColor = if (isDarkTheme) Color(0xFF60A5FA).copy(alpha = 0.40f)
+                                    else Color(0xFF2563EB).copy(alpha = 0.35f),
+                                    iconTint = if (isDarkTheme) Color(0xFF60A5FA) else Color(0xFF2563EB),
                                     onClick = {
                                         isViewPopoverOpen = false
                                         isSearchAndFilterOpen = true
                                     },
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                        .border(1.dp, Color(0xFF3B82F6).copy(alpha = 0.35f), CircleShape)
-                                        .testTag("btn_open_search")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Search,
-                                        contentDescription = "Buscar",
-                                        tint = Color(0xFF60A5FA),
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
+                                    modifier = Modifier.testTag("btn_open_search")
+                                )
 
                                 // Filter Button (Tune) -> opens SearchScreen
-                                IconButton(
+                                HeaderCircularActionButton(
+                                    icon = Icons.Default.Tune,
+                                    contentDescription = "Filtros avanzados",
+                                    containerColor = if (isDarkTheme) Color(0xFF181512)
+                                    else MaterialTheme.colorScheme.surfaceVariant,
+                                    borderColor = if (isDarkTheme) Color(0xFF34D399).copy(alpha = 0.40f)
+                                    else Color(0xFF059669).copy(alpha = 0.35f),
+                                    iconTint = if (isDarkTheme) Color(0xFF34D399) else Color(0xFF059669),
                                     onClick = {
                                         isViewPopoverOpen = false
                                         isSearchAndFilterOpen = true
                                     },
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                        .border(1.dp, Color(0xFF10B981).copy(alpha = 0.35f), CircleShape)
-                                        .testTag("btn_open_tune")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Tune,
-                                        contentDescription = "Filtros avanzados",
-                                        tint = Color(0xFF10B981),
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
+                                    modifier = Modifier.testTag("btn_open_tune")
+                                )
                             }
                         }
                     }
@@ -1732,5 +1733,36 @@ private fun InventorySortDropdownMenu(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun HeaderCircularActionButton(
+    icon: ImageVector,
+    contentDescription: String,
+    containerColor: Color,
+    borderColor: Color,
+    iconTint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(containerColor)
+            .border(1.dp, borderColor, CircleShape)
+            .clickable(
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = iconTint,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }
