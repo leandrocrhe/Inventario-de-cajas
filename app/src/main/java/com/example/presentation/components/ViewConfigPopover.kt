@@ -659,6 +659,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.boxesFormatItems(
     groupingMode: BoxGroupingMode = BoxGroupingMode.POR_ZONAS,
     keyPrefix: String = "box",
     zoneEntities: Map<String, ZoneEntity> = emptyMap(),
+    itemModifier: Modifier = Modifier,
     onBoxClick: (String) -> Unit,
     onMoveBox: (BoxEntity) -> Unit,
     onEditBox: (BoxEntity) -> Unit,
@@ -681,7 +682,8 @@ fun androidx.compose.foundation.lazy.LazyListScope.boxesFormatItems(
                     onClick = { onBoxClick(bwd.box.id) },
                     onMove = { onMoveBox(bwd.box) },
                     onEdit = { onEditBox(bwd.box) },
-                    onDelete = { onDeleteBox(bwd) }
+                    onDelete = { onDeleteBox(bwd) },
+                    modifier = itemModifier
                 )
             }
         }
@@ -700,7 +702,8 @@ fun androidx.compose.foundation.lazy.LazyListScope.boxesFormatItems(
                     onClick = { onBoxClick(bwd.box.id) },
                     onMove = { onMoveBox(bwd.box) },
                     onEdit = { onEditBox(bwd.box) },
-                    onDelete = { onDeleteBox(bwd) }
+                    onDelete = { onDeleteBox(bwd) },
+                    modifier = itemModifier
                 )
             }
         }
@@ -713,7 +716,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.boxesFormatItems(
             ) { rowIdx ->
                 val rowBoxes = chunked[rowIdx]
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = itemModifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(if (safeCols == 3) 8.dp else 10.dp)
                 ) {
                     rowBoxes.forEach { bwd ->

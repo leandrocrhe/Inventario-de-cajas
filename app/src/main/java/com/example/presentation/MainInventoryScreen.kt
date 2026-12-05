@@ -116,6 +116,7 @@ import com.example.data.local.dao.BoxWithCounts
 import com.example.data.local.dao.BoxWithDetails
 import com.example.data.local.entity.BoxEntity
 import com.example.data.local.entity.ItemEntity
+import com.example.data.local.entity.ZoneEntity
 import com.example.domain.model.BoxDisplayFormat
 import com.example.domain.model.BoxGroupingMode
 import com.example.domain.model.InventorySortOption
@@ -810,7 +811,7 @@ fun MainInventoryScreen(
                         }
 
                         LazyColumn(
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                            contentPadding = PaddingValues(vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
@@ -819,6 +820,7 @@ fun MainInventoryScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .padding(horizontal = 16.dp)
                                         .testTag("inventory_sub_bar"),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
@@ -908,6 +910,7 @@ fun MainInventoryScreen(
                                         border = BorderStroke(1.dp, zoneColor.copy(alpha = 0.4f)),
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .padding(horizontal = 16.dp)
                                             .testTag("active_zone_filter_banner")
                                     ) {
                                         Row(
@@ -919,9 +922,10 @@ fun MainInventoryScreen(
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(32.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(zoneColor.copy(alpha = 0.2f)),
+                                                    .size(34.dp)
+                                                    .clip(CircleShape)
+                                                    .background(zoneColor.copy(alpha = 0.18f), CircleShape)
+                                                    .border(1.dp, zoneColor.copy(alpha = 0.4f), CircleShape),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Icon(
@@ -974,7 +978,9 @@ fun MainInventoryScreen(
                                         shape = RoundedCornerShape(20.dp),
                                         color = MaterialTheme.colorScheme.surface,
                                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp)
                                     ) {
                                         Column(
                                             modifier = Modifier.padding(32.dp),
@@ -1022,6 +1028,7 @@ fun MainInventoryScreen(
                                     groupingMode = BoxGroupingMode.TODAS_LAS_CAJAS,
                                     keyPrefix = "all_boxes",
                                     zoneEntities = zoneEntityMap,
+                                    itemModifier = Modifier.padding(horizontal = 16.dp),
                                     onBoxClick = { viewModel.openBox(it) },
                                     onMoveBox = { viewModel.openMoveBoxDialog(it) },
                                     onEditBox = { viewModel.openEditBoxDialog(it) },
@@ -1043,123 +1050,16 @@ fun MainInventoryScreen(
                                             modifier = Modifier.fillMaxWidth(),
                                             verticalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(14.dp),
-                                                color = Color.Transparent,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(14.dp))
-                                                    .clickable {
-                                                        collapsedZones[zoneName] = !isCollapsed
-                                                    }
-                                                    .padding(horizontal = 4.dp, vertical = 4.dp)
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        modifier = Modifier.weight(1f)
-                                                    ) {
-                                                        val isUnassignedGroup = zoneName == "Cajas sin zona asignada"
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(36.dp)
-                                                                .clip(RoundedCornerShape(11.dp))
-                                                                .background(
-                                                                    if (isUnassignedGroup) {
-                                                                        MaterialTheme.colorScheme.surface
-                                                                    } else {
-                                                                        zoneTagColor.copy(alpha = 0.14f)
-                                                                    }
-                                                                )
-                                                                .border(
-                                                                    1.dp,
-                                                                    if (isUnassignedGroup) {
-                                                                        MaterialTheme.colorScheme.outlineVariant
-                                                                    } else {
-                                                                        zoneTagColor.copy(alpha = 0.45f)
-                                                                    },
-                                                                    RoundedCornerShape(11.dp)
-                                                                ),
-                                                            contentAlignment = Alignment.Center
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = if (isUnassignedGroup) {
-                                                                    Icons.Default.Inventory2
-                                                                } else {
-                                                                    IconMapper.getZoneIcon(zoneEntity?.iconKey)
-                                                                },
-                                                                contentDescription = null,
-                                                                tint = if (isUnassignedGroup) {
-                                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                                } else {
-                                                                    zoneTagColor
-                                                                },
-                                                                modifier = Modifier.size(18.dp)
-                                                            )
-                                                        }
-                                                        Spacer(modifier = Modifier.width(10.dp))
-
-                                                        Column(modifier = Modifier.weight(1f)) {
-                                                            Row(
-                                                                verticalAlignment = Alignment.CenterVertically,
-                                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                                            ) {
-                                                                Text(
-                                                                    text = zoneName,
-                                                                    style = MaterialTheme.typography.titleMedium,
-                                                                    fontWeight = FontWeight.Bold,
-                                                                    color = MaterialTheme.colorScheme.onBackground,
-                                                                    maxLines = 1,
-                                                                    overflow = TextOverflow.Ellipsis
-                                                                )
-                                                                Surface(
-                                                                    shape = RoundedCornerShape(9999.dp),
-                                                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                                                                ) {
-                                                                    Text(
-                                                                        text = "${displayBoxes.size} ${if (displayBoxes.size == 1) "caja" else "cajas"}",
-                                                                        style = MaterialTheme.typography.labelSmall,
-                                                                        color = MaterialTheme.colorScheme.onSurface,
-                                                                        fontSize = 10.sp,
-                                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                                    )
-                                                                }
-                                                            }
-                                                            val zoneSubtitle = when {
-                                                                isUnassignedGroup -> "Cajas sin ubicación específica"
-                                                                !zoneEntity?.description.isNullOrBlank() -> zoneEntity!!.description
-                                                                displayBoxes.isEmpty() -> "Sin cajas asignadas todavía"
-                                                                else -> "${displayBoxes.size} ${if (displayBoxes.size == 1) "caja en esta zona" else "cajas en esta zona"}"
-                                                            }
-                                                            Text(
-                                                                text = zoneSubtitle,
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis
-                                                            )
-                                                        }
-                                                    }
-
-                                                    val rotation by animateFloatAsState(
-                                                        targetValue = if (isCollapsed) -90f else 0f,
-                                                        label = "zone_chevron_rotation"
-                                                    )
-                                                    Icon(
-                                                        imageVector = Icons.Default.ExpandMore,
-                                                        contentDescription = if (isCollapsed) "Expandir" else "Contraer",
-                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        modifier = Modifier
-                                                            .size(20.dp)
-                                                            .rotate(rotation)
-                                                    )
+                                            ZoneGroupHeader(
+                                                zoneName = zoneName,
+                                                boxesCount = displayBoxes.size,
+                                                zoneEntity = zoneEntity,
+                                                zoneColor = zoneTagColor,
+                                                isCollapsed = isCollapsed,
+                                                onToggleExpand = {
+                                                    collapsedZones[zoneName] = !isCollapsed
                                                 }
-                                            }
+                                            )
 
                                             AnimatedVisibility(
                                                 visible = !isCollapsed,
@@ -1183,7 +1083,8 @@ fun MainInventoryScreen(
                                                         createBoxInitialZone = targetZone
                                                         viewModel.openCreateBoxDialog(initialZone = targetZone)
                                                     },
-                                                    zoneEntities = zoneEntityMap
+                                                    zoneEntities = zoneEntityMap,
+                                                    modifier = Modifier.padding(horizontal = 16.dp)
                                                 )
                                             }
                                         }
@@ -1833,4 +1734,149 @@ private fun InventorySortDropdownMenu(
         }
     }
 }
+
+/**
+ * Encabezado de grupo de zona para la vista agrupada "Por Zonas".
+ * Utiliza CircleShape explícito en el contenedor del icono y margen horizontal de 16.dp
+ * sin recortes ni clips redondeados envolventes en el borde izquierdo.
+ */
+@Composable
+fun ZoneGroupHeader(
+    zoneName: String,
+    boxesCount: Int,
+    zoneEntity: ZoneEntity?,
+    zoneColor: Color,
+    isCollapsed: Boolean,
+    onToggleExpand: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isUnassignedGroup = zoneName == "Cajas sin zona asignada"
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+    val iconContainerColor = if (isUnassignedGroup) {
+        MaterialTheme.colorScheme.surfaceVariant
+    } else {
+        zoneColor.copy(alpha = if (isDarkTheme) 0.16f else 0.14f)
+    }
+    val iconBorderColor = if (isUnassignedGroup) {
+        MaterialTheme.colorScheme.outlineVariant
+    } else {
+        zoneColor.copy(alpha = if (isDarkTheme) 0.45f else 0.35f)
+    }
+    val iconTintColor = if (isUnassignedGroup) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        zoneColor
+    }
+
+    val rotation by animateFloatAsState(
+        targetValue = if (isCollapsed) -90f else 0f,
+        label = "zone_chevron_rotation"
+    )
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .clickable(
+                role = Role.Button,
+                onClick = onToggleExpand
+            )
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .testTag("zone_group_header_$zoneName"),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(
+                        color = iconContainerColor,
+                        shape = CircleShape
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = iconBorderColor,
+                        shape = CircleShape
+                    )
+                    .testTag("zone_group_icon_$zoneName"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isUnassignedGroup) {
+                        Icons.Default.Inventory2
+                    } else {
+                        IconMapper.getZoneIcon(zoneEntity?.iconKey)
+                    },
+                    contentDescription = null,
+                    tint = iconTintColor,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = zoneName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Text(
+                            text = "$boxesCount ${if (boxesCount == 1) "caja" else "cajas"}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                val zoneSubtitle = when {
+                    isUnassignedGroup -> "Cajas sin ubicación específica"
+                    !zoneEntity?.description.isNullOrBlank() -> zoneEntity!!.description
+                    boxesCount == 0 -> "Sin cajas asignadas todavía"
+                    else -> "$boxesCount ${if (boxesCount == 1) "caja en esta zona" else "cajas en esta zona"}"
+                }
+                Text(
+                    text = zoneSubtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        Icon(
+            imageVector = Icons.Default.ExpandMore,
+            contentDescription = if (isCollapsed) "Expandir" else "Contraer",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .size(20.dp)
+                .rotate(rotation)
+        )
+    }
+}
+
 

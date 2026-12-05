@@ -6,13 +6,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -20,10 +23,12 @@ import com.example.data.local.AppDatabase
 import com.example.data.local.dao.BoxWithDetails
 import com.example.data.local.entity.BoxEntity
 import com.example.data.local.entity.ItemEntity
+import com.example.data.local.entity.ZoneEntity
 import com.example.data.repository.InventoryRepository
 import com.example.domain.model.BoxGroupingMode
 import com.example.domain.model.InventorySortOption
 import com.example.presentation.InventoryViewModel
+import com.example.presentation.ZoneGroupHeader
 import com.example.presentation.components.BoxDossierCard
 import com.example.presentation.components.formatBoxCode
 import com.example.ui.theme.MyApplicationTheme
@@ -365,5 +370,76 @@ class DossierViewRobolectricTest {
         composeTestRule.onAllNodesWithTag("box_miniatures_z_no_photos", useUnmergedTree = true).assertCountEquals(0)
         composeTestRule.onNodeWithText("3 objetos", useUnmergedTree = true).assertExists()
         composeTestRule.onNodeWithText("0 subcajas", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun zoneGroupHeaderRendersCircularIconWithHorizontalPaddingAndNoLeftClipping() {
+        var toggleCount = 0
+        val sampleZone = ZoneEntity(
+            name = "Trastero",
+            description = "Estantería metálica · Sótano",
+            iconKey = "warehouse",
+            colorHex = "#F59E0B"
+        )
+
+        composeTestRule.setContent {
+            Column {
+                // Tema Oscuro / AMOLED
+                MyApplicationTheme(darkTheme = true) {
+                    ZoneGroupHeader(
+                        zoneName = "Trastero",
+                        boxesCount = 2,
+                        zoneEntity = sampleZone,
+                        zoneColor = Color(0xFFF59E0B),
+                        isCollapsed = false,
+                        onToggleExpand = { toggleCount++ }
+                    )
+                }
+                // Tema Claro
+                MyApplicationTheme(darkTheme = false) {
+                    ZoneGroupHeader(
+                        zoneName = "Estudio",
+                        boxesCount = 1,
+                        zoneEntity = ZoneEntity(
+                            name = "Estudio",
+                            description = "Despacho principal",
+                            iconKey = "desk",
+                            colorHex = "#3B82F6"
+                        ),
+                        zoneColor = Color(0xFF3B82F6),
+                        isCollapsed = true,
+                        onToggleExpand = {}
+                    )
+                }
+            }
+        }
+
+        // Verifica que el icono circular tenga dimensiones cuadradas exactas (38.dp x 38.dp) y margen izquierdo >= 16.dp
+        val trasteroIconNode = composeTestRule.onNodeWithTag("zone_group_icon_Trastero", useUnmergedTree = true)
+        trasteroIconNode.assertExists()
+            .assertWidthIsEqualTo(38.dp)
+            .assertHeightIsEqualTo(38.dp)
+        val trasteroBounds = trasteroIconNode.getUnclippedBoundsInRoot()
+        assertTrue(
+            "El icono de zona debe tener margen izquierdo >= 16.dp, actual=${trasteroBounds.left}",
+            trasteroBounds.left >= 15.5.dp
+        )
+
+        val estudioIconNode = composeTestRule.onNodeWithTag("zone_group_icon_Estudio", useUnmergedTree = true)
+        estudioIconNode.assertExists()
+            .assertWidthIsEqualTo(38.dp)
+            .assertHeightIsEqualTo(38.dp)
+        val estudioBounds = estudioIconNode.getUnclippedBoundsInRoot()
+        assertTrue(
+            "El icono de zona en tema claro debe tener margen izquierdo >= 16.dp, actual=${estudioBounds.left}",
+            estudioBounds.left >= 15.5.dp
+        )
+
+        // Verifica contenido textual y clic de expansión/colapso
+        composeTestRule.onNodeWithText("Trastero", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithText("2 cajas", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithText("Estantería metálica · Sótano", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("zone_group_header_Trastero").performClick()
+        assertEquals(1, toggleCount)
     }
 }
