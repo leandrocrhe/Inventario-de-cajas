@@ -28,6 +28,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -38,6 +43,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Schedule
@@ -56,6 +62,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,8 +70,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -77,6 +87,7 @@ import com.example.data.local.dao.BoxWithCounts
 import com.example.data.local.entity.BoxEntity
 import com.example.data.local.entity.CategoryEntity
 import com.example.data.local.entity.ItemEntity
+import com.example.data.local.entity.SearchHistoryEntity
 import com.example.domain.util.TagUtils
 
 enum class BoxSortOption(val label: String, val icon: ImageVector) {
@@ -94,6 +105,23 @@ enum class BoxSortOption(val label: String, val icon: ImageVector) {
 fun SearchScreen(
     searchQuery: String,
     onQueryChange: (String) -> Unit,
+    isAdvancedFiltersExpanded: Boolean = false,
+    onToggleAdvancedFilters: () -> Unit = {},
+    recentSearches: List<SearchHistoryEntity> = emptyList(),
+    onRecordSearchQuery: (String) -> Unit = {},
+    onDeleteRecentSearch: (String) -> Unit = {},
+    onClearSearchHistory: () -> Unit = {},
+    selectedZone: String? = null,
+    onZoneChange: (String?) -> Unit = {},
+    selectedCategories: Set<String> = emptySet(),
+    onToggleCategory: (String) -> Unit = {},
+    selectedTags: Set<String> = emptySet(),
+    onToggleTag: (String) -> Unit = {},
+    selectedStatus: String? = null,
+    onStatusChange: (String?) -> Unit = {},
+    selectedSort: BoxSortOption = BoxSortOption.RELEVANCE,
+    onSortChange: (BoxSortOption) -> Unit = {},
+    onClearFilters: () -> Unit = {},
     allBoxes: List<BoxEntity>,
     allZones: List<String>,
     categories: List<CategoryEntity>,
@@ -110,12 +138,15 @@ fun SearchScreen(
     onManageTags: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    var selectedZone by remember { mutableStateOf<String?>(null) }
-    var selectedCategories by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var selectedTags by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var selectedStatus by remember { mutableStateOf<String?>(null) } // "Frecuente", "En préstamo", "Casi lleno (>80%)"
-    var selectedSort by remember { mutableStateOf(BoxSortOption.RELEVANCE) }
     var isSortMenuOpen by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+    LaunchedEffect(Unit) {
+        if (!isAdvancedFiltersExpanded) {
+            runCatching { searchFocusRequester.requestFocus() }
+        }
+    }
 
     // Reactive tag statistics derived from live Room items
     val tagStats = remember(itemsInInventory) {
@@ -352,16 +383,25 @@ fun SearchScreen(
                                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                        keyboardActions = KeyboardActions(onSearch = { }),
+                                        keyboardActions = KeyboardActions(
+                                            onSearch = {
+                                                if (searchQuery.isNotBlank()) {
+                                                    onRecordSearchQuery(searchQuery)
+                                                }
+                                            }
+                                        ),
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .focusRequester(searchFocusRequester)
                                             .testTag("search_text_input")
                                     )
                                 }
                                 if (searchQuery.isNotEmpty()) {
                                     IconButton(
                                         onClick = { onQueryChange("") },
-                                        modifier = Modifier.size(24.dp)
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .testTag("btn_clear_search_query")
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Close,
@@ -374,28 +414,40 @@ fun SearchScreen(
                             }
                         }
 
-                        // Tune Button (With active filters badge)
+                        // Tune Button (Toggle filtros avanzados · Ámbar activo con contador numérico)
+                        val isTuneHighlighted = isAdvancedFiltersExpanded || activeFilterBadgeCount > 0
+                        val tuneBg = when {
+                            isTuneHighlighted && isDarkTheme -> Color(0xFF241B14)
+                            isTuneHighlighted -> MaterialTheme.colorScheme.primaryContainer
+                            else -> MaterialTheme.colorScheme.surfaceVariant
+                        }
+                        val tuneBorder = when {
+                            isTuneHighlighted && isDarkTheme -> Color(0xFFFFB77C)
+                            isTuneHighlighted -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.outlineVariant
+                        }
+                        val tuneIconTint = when {
+                            isTuneHighlighted && isDarkTheme -> Color(0xFFFFB77C)
+                            isTuneHighlighted -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+
                         Box(contentAlignment = Alignment.TopEnd) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (activeFilterBadgeCount > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                ),
+                                color = tuneBg,
+                                border = BorderStroke(1.dp, tuneBorder),
                                 modifier = Modifier
                                     .size(42.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .clickable {
-                                        // Toggles or scrolls to filter section
-                                    }
+                                    .clickable { onToggleAdvancedFilters() }
                                     .testTag("btn_tune_advanced_filters")
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Default.Tune,
-                                        contentDescription = "Filtros avanzados",
-                                        tint = if (activeFilterBadgeCount > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        contentDescription = if (isAdvancedFiltersExpanded) "Ocultar filtros avanzados" else "Filtros avanzados",
+                                        tint = tuneIconTint,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -406,13 +458,13 @@ fun SearchScreen(
                                     modifier = Modifier
                                         .size(18.dp)
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary)
+                                        .background(if (isDarkTheme) Color(0xFFFFB77C) else MaterialTheme.colorScheme.primary)
                                         .testTag("tune_active_badge"),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "$activeFilterBadgeCount",
-                                        color = Color(0xFF2F1500),
+                                        color = if (isDarkTheme) Color(0xFF2F1500) else MaterialTheme.colorScheme.onPrimary,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 10.sp
@@ -422,54 +474,55 @@ fun SearchScreen(
                         }
                     }
 
-                    // Summary & Clear Filters Row
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    // Summary & Clear Filters Row (visible solo cuando el panel avanzado está desplegado)
+                    AnimatedVisibility(
+                        visible = isAdvancedFiltersExpanded,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
                     ) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary)
-                            )
-                            Text(
-                                text = "${matchingBoxes.size} cajas encontradas",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            if (distinctZonesCount > 0) {
-                                Text(
-                                    text = "en $distinctZonesCount zonas",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = "Limpiar filtros",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
-                                .clickable {
-                                    onQueryChange("")
-                                    selectedZone = null
-                                    selectedCategories = emptySet()
-                                    selectedTags = emptySet()
-                                    selectedStatus = null
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp)
+                                .testTag("search_advanced_summary_row"),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary)
+                                )
+                                Text(
+                                    text = "${matchingBoxes.size} cajas encontradas",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                if (distinctZonesCount > 0) {
+                                    Text(
+                                        text = "en $distinctZonesCount zonas",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
-                                .testTag("btn_clear_filters")
-                        )
+                            }
+
+                            Text(
+                                text = "Limpiar filtros",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clickable { onClearFilters() }
+                                    .testTag("btn_clear_filters")
+                            )
+                        }
                     }
                 }
             }
@@ -486,92 +539,218 @@ fun SearchScreen(
                     .fillMaxSize()
                     .testTag("search_results_grid")
             ) {
-                // Section 1: FILTRAR POR ZONA (Full-width row)
-                item(span = { GridItemSpan(2) }) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
+                if (!isAdvancedFiltersExpanded) {
+                    // Quick Strip 1: Recientes
+                    item(span = { GridItemSpan(2) }) {
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 2.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                                .testTag("quick_recent_searches_strip"),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = "FILTRAR POR ZONA",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                letterSpacing = 0.5.sp
-                            )
-                            Text(
-                                text = if (selectedZone == null) "Todas (${allBoxes.size})" else selectedZone!!,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            // Todas pill
-                            val isAllSelected = selectedZone == null
-                            Surface(
-                                shape = RoundedCornerShape(9999.dp),
-                                color = if (isAllSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isAllSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                ),
+                            Row(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(9999.dp))
-                                    .clickable { selectedZone = null }
-                                    .testTag("filter_zone_all")
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.GridView,
+                                        imageVector = Icons.Default.History,
                                         contentDescription = null,
-                                        tint = if (isAllSelected) Color(0xFF2F1500) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Text(
-                                        text = "Todas (${allBoxes.size})",
+                                        text = "RECIENTES",
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = if (isAllSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isAllSelected) Color(0xFF2F1500) else MaterialTheme.colorScheme.onSurfaceVariant
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        letterSpacing = 0.5.sp
+                                    )
+                                }
+                                if (recentSearches.isNotEmpty()) {
+                                    Text(
+                                        text = "Borrar",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier
+                                            .clickable { onClearSearchHistory() }
+                                            .testTag("btn_clear_recent_searches")
                                     )
                                 }
                             }
 
-                            // Individual Zones
-                            allZones.forEach { zoneName ->
-                                val isSelected = selectedZone == zoneName
-                                val count = allBoxes.count { it.zone?.equals(zoneName, ignoreCase = true) == true }
+                            if (recentSearches.isEmpty()) {
+                                Text(
+                                    text = "Sin búsquedas recientes todavía",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                                    modifier = Modifier.padding(horizontal = 2.dp)
+                                )
+                            } else {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    recentSearches.forEach { entry ->
+                                        Surface(
+                                            shape = RoundedCornerShape(9999.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(9999.dp))
+                                                .clickable { onQueryChange(entry.query) }
+                                                .testTag("recent_search_chip_${entry.query}")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = entry.query,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Icon(
+                                                    imageVector = Icons.Default.Close,
+                                                    contentDescription = "Eliminar búsqueda reciente",
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier
+                                                        .size(14.dp)
+                                                        .clickable { onDeleteRecentSearch(entry.query) }
+                                                        .testTag("btn_delete_recent_${entry.query}")
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Quick Strip 2: Categorías rápidas
+                    item(span = { GridItemSpan(2) }) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("quick_categories_strip"),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "CATEGORÍAS RÁPIDAS",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                letterSpacing = 0.5.sp,
+                                modifier = Modifier.padding(horizontal = 2.dp)
+                            )
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                categories.forEach { cat ->
+                                    val isSelected = selectedCategories.contains(cat.id)
+                                    Surface(
+                                        shape = RoundedCornerShape(9999.dp),
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                        ),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(9999.dp))
+                                            .clickable { onToggleCategory(cat.id) }
+                                            .testTag("quick_cat_${cat.id}")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = IconMapper.getCategoryIcon(cat.iconName, cat.name),
+                                                contentDescription = null,
+                                                tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = cat.name,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // Section 1: FILTRAR POR ZONA (Full-width row)
+                    item(span = { GridItemSpan(2) }) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("advanced_filters_panel"),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "FILTRAR POR ZONA",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    letterSpacing = 0.5.sp
+                                )
+                                Text(
+                                    text = if (selectedZone == null) "Todas (${allBoxes.size})" else selectedZone,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // Todas pill
+                                val isAllSelected = selectedZone == null
                                 Surface(
                                     shape = RoundedCornerShape(9999.dp),
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                    color = if (isAllSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                                     border = BorderStroke(
                                         1.dp,
-                                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                        if (isAllSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
                                     ),
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(9999.dp))
-                                        .clickable {
-                                            selectedZone = if (isSelected) null else zoneName
-                                        }
-                                        .testTag("filter_zone_$zoneName")
+                                        .clickable { onZoneChange(null) }
+                                        .testTag("filter_zone_all")
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -579,178 +758,292 @@ fun SearchScreen(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.LocationOn,
+                                            imageVector = Icons.Default.GridView,
                                             contentDescription = null,
-                                            tint = if (isSelected) Color(0xFF2F1500) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            tint = if (isAllSelected) Color(0xFF2F1500) else MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(15.dp)
                                         )
                                         Text(
-                                            text = "$zoneName ($count)",
+                                            text = "Todas (${allBoxes.size})",
                                             style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) Color(0xFF2F1500) else MaterialTheme.colorScheme.onSurfaceVariant
+                                            fontWeight = if (isAllSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isAllSelected) Color(0xFF2F1500) else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
-                            }
-                        }
-                    }
-                }
 
-                // Section 2: CATEGORÍAS & ETIQUETAS CARD (Full-width card)
-                item(span = { GridItemSpan(2) }) {
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("card_categories_filter")
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Category,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(
-                                        text = "Categorías & Etiquetas",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    if (selectedCategories.isNotEmpty()) {
-                                        Surface(
-                                            shape = RoundedCornerShape(9999.dp),
-                                            color = MaterialTheme.colorScheme.primaryContainer,
-                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
-                                        ) {
-                                            Text(
-                                                text = "${selectedCategories.size} sel",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                                fontSize = 11.sp
-                                            )
-                                        }
-                                    }
-
-                                    if (onManageCategories != null) {
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = MaterialTheme.colorScheme.surfaceVariant,
-                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .clickable { onManageCategories() }
-                                                .testTag("btn_manage_categories_search")
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Tune,
-                                                    contentDescription = "Gestionar categorías",
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                                Text(
-                                                    text = "Gestionar",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    fontSize = 11.sp
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Category chips row
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                categories.forEach { cat ->
-                                    val isSelected = selectedCategories.contains(cat.id)
-                                    val catItemCount = itemsInInventory.count { it.categoryId == cat.id }
+                                // Individual Zones
+                                allZones.forEach { zoneName ->
+                                    val isSelected = selectedZone == zoneName
+                                    val count = allBoxes.count { it.zone?.equals(zoneName, ignoreCase = true) == true }
                                     Surface(
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = RoundedCornerShape(9999.dp),
                                         color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                                         border = BorderStroke(
                                             1.dp,
                                             if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
                                         ),
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(10.dp))
+                                            .clip(RoundedCornerShape(9999.dp))
                                             .clickable {
-                                                selectedCategories = if (isSelected) {
-                                                    selectedCategories - cat.id
-                                                } else {
-                                                    selectedCategories + cat.id
-                                                }
+                                                onZoneChange(if (isSelected) null else zoneName)
                                             }
-                                            .testTag("filter_cat_${cat.id}")
+                                            .testTag("filter_zone_$zoneName")
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             Icon(
-                                                imageVector = IconMapper.getCategoryIcon(cat.iconName, cat.name),
+                                                imageVector = Icons.Default.LocationOn,
                                                 contentDescription = null,
                                                 tint = if (isSelected) Color(0xFF2F1500) else MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.size(15.dp)
                                             )
                                             Text(
-                                                text = "${cat.name} ($catItemCount)",
+                                                text = "$zoneName ($count)",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                                 color = if (isSelected) Color(0xFF2F1500) else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
-                                            if (isSelected) {
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Section 2: CATEGORÍAS & ETIQUETAS CARD (Full-width card)
+                    item(span = { GridItemSpan(2) }) {
+                        Card(
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("card_categories_filter")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Category,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = "Categorías & Etiquetas",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        if (selectedCategories.isNotEmpty()) {
+                                            Surface(
+                                                shape = RoundedCornerShape(9999.dp),
+                                                color = MaterialTheme.colorScheme.primaryContainer,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+                                            ) {
+                                                Text(
+                                                    text = "${selectedCategories.size} sel",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                    fontSize = 11.sp
+                                                )
+                                            }
+                                        }
+
+                                        if (onManageCategories != null) {
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable { onManageCategories() }
+                                                    .testTag("btn_manage_categories_search")
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Tune,
+                                                        contentDescription = "Gestionar categorías",
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                    Text(
+                                                        text = "Gestionar",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        fontSize = 11.sp
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Category chips row
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    categories.forEach { cat ->
+                                        val isSelected = selectedCategories.contains(cat.id)
+                                        val catItemCount = itemsInInventory.count { it.categoryId == cat.id }
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                            ),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .clickable { onToggleCategory(cat.id) }
+                                                .testTag("filter_cat_${cat.id}")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
                                                 Icon(
-                                                    imageVector = Icons.Default.Check,
+                                                    imageVector = IconMapper.getCategoryIcon(cat.iconName, cat.name),
                                                     contentDescription = null,
-                                                    tint = Color(0xFF2F1500),
-                                                    modifier = Modifier.size(14.dp)
+                                                    tint = if (isSelected) Color(0xFF2F1500) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(15.dp)
+                                                )
+                                                Text(
+                                                    text = "${cat.name} ($catItemCount)",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isSelected) Color(0xFF2F1500) else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                if (isSelected) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Check,
+                                                        contentDescription = null,
+                                                        tint = Color(0xFF2F1500),
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Reactive Tag filter row
+                                if (tagStats.isNotEmpty() || onManageTags != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(1.dp)
+                                            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                                    )
+
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "Etiquetas:",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 11.sp
+                                        )
+
+                                        if (onManageTags != null) {
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable { onManageTags() }
+                                                    .testTag("btn_manage_tags_search")
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Tag,
+                                                        contentDescription = "Gestionar etiquetas",
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(13.dp)
+                                                    )
+                                                    Text(
+                                                        text = "Gestionar",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        fontSize = 11.sp
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        tagStats.forEach { stat ->
+                                            val isTagSelected = effectiveSelectedTags.any { it.equals(stat.name, ignoreCase = true) }
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = if (isTagSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                                border = BorderStroke(
+                                                    1.dp,
+                                                    if (isTagSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                                ),
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable { onToggleTag(stat.name) }
+                                                    .testTag("filter_tag_${stat.name}")
+                                            ) {
+                                                Text(
+                                                    text = "#${stat.name} (${stat.itemCount})",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = if (isTagSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isTagSelected) Color(0xFF2F1500) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                    fontSize = 11.sp
                                                 )
                                             }
                                         }
                                     }
                                 }
-                            }
 
-                            // Reactive Tag filter row
-                            if (tagStats.isNotEmpty() || onManageTags != null) {
+                                // Estado / Status quick filter row
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -766,70 +1059,38 @@ fun SearchScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
-                                        text = "Etiquetas:",
+                                        text = "Estado:",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontWeight = FontWeight.Medium,
                                         fontSize = 11.sp
                                     )
 
-                                    if (onManageTags != null) {
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = MaterialTheme.colorScheme.surfaceVariant,
-                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .clickable { onManageTags() }
-                                                .testTag("btn_manage_tags_search")
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Tag,
-                                                    contentDescription = "Gestionar etiquetas",
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(13.dp)
-                                                )
-                                                Text(
-                                                    text = "Gestionar",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    fontSize = 11.sp
-                                                )
-                                            }
-                                        }
-                                    }
+                                    val statusOptions = listOf(
+                                        Pair("Frecuente", Color(0xFF10B981)),
+                                        Pair("En préstamo", Color(0xFF3B82F6)),
+                                        Pair("Casi lleno (>80%)", Color(0xFFF59E0B))
+                                    )
 
-                                    tagStats.forEach { stat ->
-                                        val isTagSelected = effectiveSelectedTags.any { it.equals(stat.name, ignoreCase = true) }
+                                    statusOptions.forEach { (statusName, statusColor) ->
+                                        val isSelected = selectedStatus == statusName
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
-                                            color = if (isTagSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                            color = if (isSelected) statusColor.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant,
                                             border = BorderStroke(
                                                 1.dp,
-                                                if (isTagSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                                if (isSelected) statusColor else MaterialTheme.colorScheme.outlineVariant
                                             ),
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(8.dp))
-                                                .clickable {
-                                                    selectedTags = if (isTagSelected) {
-                                                        selectedTags.filterNot { it.equals(stat.name, ignoreCase = true) }.toSet()
-                                                    } else {
-                                                        selectedTags + stat.name
-                                                    }
-                                                }
-                                                .testTag("filter_tag_${stat.name}")
+                                                .clickable { onStatusChange(statusName) }
+                                                .testTag("filter_status_$statusName")
                                         ) {
                                             Text(
-                                                text = "#${stat.name} (${stat.itemCount})",
+                                                text = statusName,
                                                 style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = if (isTagSelected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isTagSelected) Color(0xFF2F1500) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isSelected) statusColor else MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                                 fontSize = 11.sp
                                             )
@@ -837,68 +1098,11 @@ fun SearchScreen(
                                     }
                                 }
                             }
-
-                            // Estado / Status quick filter row
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(1.dp)
-                                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                            )
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = "Estado:",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 11.sp
-                                )
-
-                                val statusOptions = listOf(
-                                    Pair("Frecuente", Color(0xFF10B981)),
-                                    Pair("En préstamo", Color(0xFF3B82F6)),
-                                    Pair("Casi lleno (>80%)", Color(0xFFF59E0B))
-                                )
-
-                                statusOptions.forEach { (statusName, statusColor) ->
-                                    val isSelected = selectedStatus == statusName
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = if (isSelected) statusColor.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant,
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (isSelected) statusColor else MaterialTheme.colorScheme.outlineVariant
-                                        ),
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .clickable {
-                                                selectedStatus = if (isSelected) null else statusName
-                                            }
-                                            .testTag("filter_status_$statusName")
-                                    ) {
-                                        Text(
-                                            text = statusName,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) statusColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                            fontSize = 11.sp
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
                 }
 
-                // Section 3: COINCIDENCIAS ENCONTRADAS HEADER & SORT DROPDOWN
+                // Section 3: COINCIDENCIAS ENCONTRADAS HEADER & SORT DROPDOWN (selector de Orden en modo avanzado)
                 item(span = { GridItemSpan(2) }) {
                     Row(
                         modifier = Modifier
@@ -933,79 +1137,81 @@ fun SearchScreen(
                             }
                         }
 
-                        // Sort Dropdown Button
-                        Box {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { isSortMenuOpen = !isSortMenuOpen }
-                                    .testTag("sort_dropdown_toggle")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        if (isAdvancedFiltersExpanded) {
+                            // Sort Dropdown Button
+                            Box {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { isSortMenuOpen = !isSortMenuOpen }
+                                        .testTag("sort_dropdown_toggle")
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.FilterList,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = selectedSort.label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontSize = 12.sp
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Default.ExpandMore,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(14.dp)
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.FilterList,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = selectedSort.label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontSize = 12.sp
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Default.ExpandMore,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                 }
-                            }
 
-                            DropdownMenu(
-                                expanded = isSortMenuOpen,
-                                onDismissRequest = { isSortMenuOpen = false }
-                            ) {
-                                BoxSortOption.entries.forEach { option ->
-                                    val isSelected = selectedSort == option
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                text = option.label,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                            )
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = option.icon,
-                                                contentDescription = null,
-                                                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        },
-                                        trailingIcon = if (isSelected) {
-                                            {
-                                                Icon(
-                                                    imageVector = Icons.Default.Check,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary
+                                DropdownMenu(
+                                    expanded = isSortMenuOpen,
+                                    onDismissRequest = { isSortMenuOpen = false }
+                                ) {
+                                    BoxSortOption.entries.forEach { option ->
+                                        val isSelected = selectedSort == option
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = option.label,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                                 )
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = option.icon,
+                                                    contentDescription = null,
+                                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            },
+                                            trailingIcon = if (isSelected) {
+                                                {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Check,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
+                                            } else null,
+                                            onClick = {
+                                                onSortChange(option)
+                                                isSortMenuOpen = false
                                             }
-                                        } else null,
-                                        onClick = {
-                                            selectedSort = option
-                                            isSortMenuOpen = false
-                                        }
-                                    )
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1019,7 +1225,10 @@ fun SearchScreen(
                     BoxGridCard(
                         boxWithCounts = BoxWithCounts(box, childCount, itemCount),
                         itemPhotos = boxItemPhotos[box.id] ?: emptyList(),
-                        onClick = { onBoxClick(box.id) },
+                        onClick = {
+                            if (searchQuery.isNotBlank()) onRecordSearchQuery(searchQuery)
+                            onBoxClick(box.id)
+                        },
                         onMove = { onMoveBox(box) },
                         onEdit = { onEditBox(box) },
                         onDelete = { onDeleteBox(box) },
@@ -1103,7 +1312,10 @@ fun SearchScreen(
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onItemClick(item) }
+                                .clickable {
+                                    if (searchQuery.isNotBlank()) onRecordSearchQuery(searchQuery)
+                                    onItemClick(item)
+                                }
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
                                 ItemCard(
@@ -1115,7 +1327,10 @@ fun SearchScreen(
                                     onDelete = { },
                                     onLoan = { },
                                     onReturnLoan = { },
-                                    onClick = { onItemClick(item) }
+                                    onClick = {
+                                        if (searchQuery.isNotBlank()) onRecordSearchQuery(searchQuery)
+                                        onItemClick(item)
+                                    }
                                 )
                                 if (box != null) {
                                     val boxColor = parseColorSafe(box.colorHex)

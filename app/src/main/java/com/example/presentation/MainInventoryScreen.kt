@@ -214,9 +214,17 @@ fun MainInventoryScreen(
     val deleteTarget by viewModel.deleteTarget.collectAsState()
     val snackbarMessage by viewModel.snackbarMessage.collectAsState()
 
+    val isSearchAndFilterOpen by viewModel.isSearchOverlayOpen.collectAsState()
+    val isAdvancedFiltersExpanded by viewModel.isAdvancedFiltersExpanded.collectAsState()
+    val recentSearches by viewModel.recentSearches.collectAsState()
+    val searchFilterZone by viewModel.searchFilterZone.collectAsState()
+    val searchFilterCategories by viewModel.searchFilterCategories.collectAsState()
+    val searchFilterTags by viewModel.searchFilterTags.collectAsState()
+    val searchFilterStatus by viewModel.searchFilterStatus.collectAsState()
+    val searchSortOption by viewModel.searchSortOption.collectAsState()
+
     val snackbarHostState = remember { SnackbarHostState() }
     var currentBottomTab by remember { mutableStateOf(AppBottomTab.CAJAS) }
-    var isSearchAndFilterOpen by remember { mutableStateOf(false) }
     var isViewPopoverOpen by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableIntStateOf(0) } // 0: Todo, 1: Subcajas, 2: Objetos
     var fabMenuExpanded by remember { mutableStateOf(false) }
@@ -306,7 +314,7 @@ fun MainInventoryScreen(
                 selectedItemForDetail = null
             }
             isSearchAndFilterOpen -> {
-                isSearchAndFilterOpen = false
+                viewModel.closeSearchOverlay()
             }
             searchQuery.isNotBlank() -> {
                 viewModel.setSearchQuery("")
@@ -496,7 +504,7 @@ fun MainInventoryScreen(
                                     )
                                 }
 
-                                // Search Button -> opens SearchScreen
+                                // Search Button -> opens quick/light SearchScreen (collapsed filters)
                                 HeaderCircularActionButton(
                                     icon = Icons.Default.Search,
                                     contentDescription = "Buscar",
@@ -507,15 +515,15 @@ fun MainInventoryScreen(
                                     iconTint = if (isDarkTheme) Color(0xFF60A5FA) else Color(0xFF2563EB),
                                     onClick = {
                                         isViewPopoverOpen = false
-                                        isSearchAndFilterOpen = true
+                                        viewModel.openQuickSearch()
                                     },
                                     modifier = Modifier.testTag("btn_open_search")
                                 )
 
-                                // Filter Button (Tune) -> opens SearchScreen
+                                // Filter Button (Tune) -> opens SearchScreen with Advanced Filters expanded
                                 HeaderCircularActionButton(
                                     icon = Icons.Default.Tune,
-                                    contentDescription = "Filtros avanzados",
+                                    contentDescription = "Búsqueda avanzada",
                                     containerColor = if (isDarkTheme) Color(0xFF181512)
                                     else MaterialTheme.colorScheme.surfaceVariant,
                                     borderColor = if (isDarkTheme) Color(0xFF34D399).copy(alpha = 0.40f)
@@ -523,7 +531,7 @@ fun MainInventoryScreen(
                                     iconTint = if (isDarkTheme) Color(0xFF34D399) else Color(0xFF059669),
                                     onClick = {
                                         isViewPopoverOpen = false
-                                        isSearchAndFilterOpen = true
+                                        viewModel.openAdvancedSearch()
                                     },
                                     modifier = Modifier.testTag("btn_open_tune")
                                 )
@@ -574,7 +582,9 @@ fun MainInventoryScreen(
                                     viewModel.setSearchActive(false)
                                 }
                                 isViewPopoverOpen = false
-                                isSearchAndFilterOpen = false
+                                if (isSearchAndFilterOpen) {
+                                    viewModel.closeSearchOverlay()
+                                }
                                 currentBottomTab = AppBottomTab.CAJAS
                             }
                             .padding(vertical = 4.dp)
@@ -604,7 +614,9 @@ fun MainInventoryScreen(
                             .clip(RoundedCornerShape(12.dp))
                             .clickable {
                                 isViewPopoverOpen = false
-                                isSearchAndFilterOpen = false
+                                if (isSearchAndFilterOpen) {
+                                    viewModel.closeSearchOverlay()
+                                }
                                 currentBottomTab = AppBottomTab.ZONAS
                             }
                             .padding(vertical = 4.dp)
@@ -634,7 +646,9 @@ fun MainInventoryScreen(
                             .clip(RoundedCornerShape(12.dp))
                             .clickable {
                                 isViewPopoverOpen = false
-                                isSearchAndFilterOpen = false
+                                if (isSearchAndFilterOpen) {
+                                    viewModel.closeSearchOverlay()
+                                }
                                 currentBottomTab = AppBottomTab.PRESTAMOS
                             }
                             .padding(vertical = 4.dp)
@@ -675,7 +689,9 @@ fun MainInventoryScreen(
                             .clip(RoundedCornerShape(12.dp))
                             .clickable {
                                 isViewPopoverOpen = false
-                                isSearchAndFilterOpen = false
+                                if (isSearchAndFilterOpen) {
+                                    viewModel.closeSearchOverlay()
+                                }
                                 currentBottomTab = AppBottomTab.AJUSTES
                             }
                             .padding(vertical = 4.dp)
@@ -847,13 +863,30 @@ fun MainInventoryScreen(
                         SearchScreen(
                             searchQuery = searchQuery,
                             onQueryChange = { viewModel.setSearchQuery(it) },
+                            isAdvancedFiltersExpanded = isAdvancedFiltersExpanded,
+                            onToggleAdvancedFilters = { viewModel.toggleAdvancedFilters() },
+                            recentSearches = recentSearches,
+                            onRecordSearchQuery = { viewModel.recordSearchQuery(it) },
+                            onDeleteRecentSearch = { viewModel.deleteRecentSearch(it) },
+                            onClearSearchHistory = { viewModel.clearSearchHistory() },
+                            selectedZone = searchFilterZone,
+                            onZoneChange = { viewModel.setSearchFilterZone(it) },
+                            selectedCategories = searchFilterCategories,
+                            onToggleCategory = { viewModel.toggleSearchFilterCategory(it) },
+                            selectedTags = searchFilterTags,
+                            onToggleTag = { viewModel.toggleSearchFilterTag(it) },
+                            selectedStatus = searchFilterStatus,
+                            onStatusChange = { viewModel.setSearchFilterStatus(it) },
+                            selectedSort = searchSortOption,
+                            onSortChange = { viewModel.setSearchSortOption(it) },
+                            onClearFilters = { viewModel.clearSearchFilters() },
                             allBoxes = allBoxes,
                             allZones = allZones,
                             categories = categories,
                             boxItemPhotos = boxItemPhotos,
                             itemsInInventory = allInventoryItems,
                             onBoxClick = { boxId ->
-                                isSearchAndFilterOpen = false
+                                viewModel.closeSearchOverlay()
                                 viewModel.openBox(boxId)
                             },
                             onItemClick = { item ->
@@ -863,7 +896,7 @@ fun MainInventoryScreen(
                                 viewModel.openCreateBoxDialog(initialZone = zone)
                             },
                             onCloseSearch = {
-                                isSearchAndFilterOpen = false
+                                viewModel.closeSearchOverlay()
                             },
                             onMoveBox = { box -> viewModel.openMoveBoxDialog(box) },
                             onEditBox = { box -> viewModel.openEditBoxDialog(box) },

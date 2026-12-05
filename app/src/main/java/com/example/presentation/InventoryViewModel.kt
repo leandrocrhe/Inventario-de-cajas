@@ -19,6 +19,7 @@ import com.example.domain.model.InventorySortOption
 import com.example.domain.usecase.MoveBoxResult
 import com.example.domain.util.TagStat
 import com.example.domain.util.TagUtils
+import com.example.presentation.components.BoxSortOption
 import com.example.ui.theme.ThemeMode
 import java.io.File
 import java.util.Locale
@@ -141,7 +142,13 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
     private val _currentBoxId = MutableStateFlow<String?>(null)
     val currentBoxId: StateFlow<String?> = _currentBoxId.asStateFlow()
 
-    // Search state
+    // Search & Advanced Filter state
+    private val _isSearchOverlayOpen = MutableStateFlow(false)
+    val isSearchOverlayOpen: StateFlow<Boolean> = _isSearchOverlayOpen.asStateFlow()
+
+    private val _isAdvancedFiltersExpanded = MutableStateFlow(false)
+    val isAdvancedFiltersExpanded: StateFlow<Boolean> = _isAdvancedFiltersExpanded.asStateFlow()
+
     private val _isSearchActive = MutableStateFlow(false)
     val isSearchActive: StateFlow<Boolean> = _isSearchActive.asStateFlow()
 
@@ -150,6 +157,21 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _selectedCategoryFilter = MutableStateFlow<String?>(null)
     val selectedCategoryFilter: StateFlow<String?> = _selectedCategoryFilter.asStateFlow()
+
+    private val _searchFilterZone = MutableStateFlow<String?>(null)
+    val searchFilterZone: StateFlow<String?> = _searchFilterZone.asStateFlow()
+
+    private val _searchFilterCategories = MutableStateFlow<Set<String>>(emptySet())
+    val searchFilterCategories: StateFlow<Set<String>> = _searchFilterCategories.asStateFlow()
+
+    private val _searchFilterTags = MutableStateFlow<Set<String>>(emptySet())
+    val searchFilterTags: StateFlow<Set<String>> = _searchFilterTags.asStateFlow()
+
+    private val _searchFilterStatus = MutableStateFlow<String?>(null)
+    val searchFilterStatus: StateFlow<String?> = _searchFilterStatus.asStateFlow()
+
+    private val _searchSortOption = MutableStateFlow(BoxSortOption.RELEVANCE)
+    val searchSortOption: StateFlow<BoxSortOption> = _searchSortOption.asStateFlow()
 
     // Dialog & Feedback state
     private val _boxToEdit = MutableStateFlow<BoxEntity?>(null)
@@ -371,6 +393,70 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
     fun navigateToRoot() {
         _currentBoxId.value = null
         _isSearchActive.value = false
+    }
+
+    fun openQuickSearch() {
+        _isAdvancedFiltersExpanded.value = false
+        _isSearchOverlayOpen.value = true
+    }
+
+    fun openAdvancedSearch(initialZone: String? = null) {
+        if (initialZone != null) {
+            _searchFilterZone.value = initialZone
+        }
+        _isAdvancedFiltersExpanded.value = true
+        _isSearchOverlayOpen.value = true
+    }
+
+    fun toggleAdvancedFilters() {
+        _isAdvancedFiltersExpanded.value = !_isAdvancedFiltersExpanded.value
+    }
+
+    fun setSearchFilterZone(zone: String?) {
+        _searchFilterZone.value = zone
+    }
+
+    fun toggleSearchFilterCategory(categoryId: String) {
+        val current = _searchFilterCategories.value
+        _searchFilterCategories.value = if (current.contains(categoryId)) {
+            current - categoryId
+        } else {
+            current + categoryId
+        }
+    }
+
+    fun toggleSearchFilterTag(tagName: String) {
+        val current = _searchFilterTags.value
+        val alreadySelected = current.any { it.equals(tagName, ignoreCase = true) }
+        _searchFilterTags.value = if (alreadySelected) {
+            current.filterNot { it.equals(tagName, ignoreCase = true) }.toSet()
+        } else {
+            current + tagName
+        }
+    }
+
+    fun setSearchFilterStatus(status: String?) {
+        _searchFilterStatus.value = if (_searchFilterStatus.value == status) null else status
+    }
+
+    fun setSearchSortOption(option: BoxSortOption) {
+        _searchSortOption.value = option
+    }
+
+    fun clearSearchFilters() {
+        _searchQuery.value = ""
+        _searchFilterZone.value = null
+        _searchFilterCategories.value = emptySet()
+        _searchFilterTags.value = emptySet()
+        _searchFilterStatus.value = null
+        _searchSortOption.value = BoxSortOption.RELEVANCE
+    }
+
+    fun closeSearchOverlay() {
+        _isSearchOverlayOpen.value = false
+        _isAdvancedFiltersExpanded.value = false
+        _isSearchActive.value = false
+        clearSearchFilters()
     }
 
     fun setSearchActive(active: Boolean) {

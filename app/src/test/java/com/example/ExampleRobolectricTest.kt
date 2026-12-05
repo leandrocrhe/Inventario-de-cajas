@@ -1304,4 +1304,75 @@ class ExampleRobolectricTest {
         }
         Unit
     }
+
+    @Test
+    fun testQuickSearchVsAdvancedSearchModeToggleAndCleanReset() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val vm = com.example.presentation.InventoryViewModel(app)
+
+        // Initial closed state
+        assertFalse(vm.isSearchOverlayOpen.value)
+        assertFalse(vm.isAdvancedFiltersExpanded.value)
+
+        // 1. Botón Buscar (lupa azul) -> abre modo rápido con filtros avanzados colapsados
+        vm.openQuickSearch()
+        assertTrue(vm.isSearchOverlayOpen.value)
+        assertFalse(vm.isAdvancedFiltersExpanded.value)
+
+        // 2. Escribir consulta y activar categoría rápida, luego pulsar tune interno para expandir sin perder estado
+        vm.setSearchQuery("Taladro")
+        vm.toggleSearchFilterCategory("cat_tools")
+        vm.toggleAdvancedFilters()
+        assertTrue(vm.isSearchOverlayOpen.value)
+        assertTrue(vm.isAdvancedFiltersExpanded.value)
+        assertEquals("Taladro", vm.searchQuery.value)
+        assertEquals(setOf("cat_tools"), vm.searchFilterCategories.value)
+
+        // Seleccionar filtros avanzados combinables y ordenación
+        vm.setSearchFilterZone("Taller")
+        vm.toggleSearchFilterTag("Eléctrico")
+        vm.setSearchFilterStatus("En préstamo")
+        vm.setSearchSortOption(com.example.presentation.components.BoxSortOption.NAME_AZ)
+
+        // 3. Replegar filtros avanzados con el botón tune interno mantiene la consulta y los filtros activos
+        vm.toggleAdvancedFilters()
+        assertFalse(vm.isAdvancedFiltersExpanded.value)
+        assertEquals("Taladro", vm.searchQuery.value)
+        assertEquals("Taller", vm.searchFilterZone.value)
+        assertEquals(setOf("cat_tools"), vm.searchFilterCategories.value)
+        assertEquals(setOf("Eléctrico"), vm.searchFilterTags.value)
+        assertEquals("En préstamo", vm.searchFilterStatus.value)
+        assertEquals(com.example.presentation.components.BoxSortOption.NAME_AZ, vm.searchSortOption.value)
+
+        // 4. Limpiar filtros limpia búsqueda y filtros manteniendo la vista abierta
+        vm.clearSearchFilters()
+        assertTrue(vm.isSearchOverlayOpen.value)
+        assertEquals("", vm.searchQuery.value)
+        assertNull(vm.searchFilterZone.value)
+        assertTrue(vm.searchFilterCategories.value.isEmpty())
+        assertTrue(vm.searchFilterTags.value.isEmpty())
+        assertNull(vm.searchFilterStatus.value)
+        assertEquals(com.example.presentation.components.BoxSortOption.RELEVANCE, vm.searchSortOption.value)
+
+        // 5. Botón Búsqueda avanzada (tune verde) -> abre directamente con panel avanzado desplegado
+        vm.closeSearchOverlay()
+        assertFalse(vm.isSearchOverlayOpen.value)
+        vm.openAdvancedSearch(initialZone = "Estudio")
+        assertTrue(vm.isSearchOverlayOpen.value)
+        assertTrue(vm.isAdvancedFiltersExpanded.value)
+        assertEquals("Estudio", vm.searchFilterZone.value)
+
+        // 6. Cerrar búsqueda restaura limpiamente overlay, panel avanzado y filtros
+        vm.setSearchQuery("Cables")
+        vm.toggleSearchFilterCategory("cat_elec")
+        vm.closeSearchOverlay()
+        assertFalse(vm.isSearchOverlayOpen.value)
+        assertFalse(vm.isAdvancedFiltersExpanded.value)
+        assertEquals("", vm.searchQuery.value)
+        assertNull(vm.searchFilterZone.value)
+        assertTrue(vm.searchFilterCategories.value.isEmpty())
+        assertTrue(vm.searchFilterTags.value.isEmpty())
+        assertNull(vm.searchFilterStatus.value)
+        assertEquals(com.example.presentation.components.BoxSortOption.RELEVANCE, vm.searchSortOption.value)
+    }
 }
