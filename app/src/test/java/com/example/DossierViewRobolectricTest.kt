@@ -33,8 +33,11 @@ import com.example.domain.model.InventorySortOption
 import com.example.presentation.InventoryViewModel
 import com.example.presentation.MainInventoryScreen
 import com.example.presentation.ZoneGroupHeader
+import com.example.presentation.components.BoxDenseCard
 import com.example.presentation.components.BoxDossierCard
+import com.example.presentation.components.BoxGridCard
 import com.example.presentation.components.formatBoxCode
+import com.example.data.local.dao.BoxWithCounts
 import com.example.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -595,6 +598,196 @@ class DossierViewRobolectricTest {
             composeTestRule.onNodeWithTag("loans_nav_badge", useUnmergedTree = true).assertExists()
             composeTestRule.onNodeWithText("1", useUnmergedTree = true).assertExists()
             composeTestRule.onNodeWithTag("add_root_box_fab", useUnmergedTree = true).assertExists()
+        } finally {
+            db.itemDao().deleteAllItems()
+            db.boxDao().deleteAllBoxes()
+            db.zoneDao().deleteAllZones()
+        }
+    }
+
+    @Test
+    fun mainInventoryPorZonasWithZeroBoxesAndExistingZonesShowsZoneHeadersNotEmptyState(): Unit = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val db = AppDatabase.getDatabase(app)
+        db.itemDao().deleteAllItems()
+        db.boxDao().deleteAllBoxes()
+        db.zoneDao().deleteAllZones()
+
+        val vm = InventoryViewModel(app)
+        // Esperar a que seedInitialDataIfNeeded() termine si la BD estaba vacía, y luego simular usuario con 0 cajas y 2 zonas
+        var seedWait = 0
+        while (db.boxDao().getAllBoxesSync().isEmpty() && seedWait < 40) {
+            delay(25)
+            seedWait++
+        }
+        db.itemDao().deleteAllItems()
+        db.boxDao().deleteAllBoxes()
+        db.zoneDao().deleteAllZones()
+        db.zoneDao().insertZones(
+            listOf(
+                ZoneEntity(name = "Estudio", iconKey = "desk", colorHex = "#3B82F6", sortOrder = 0),
+                ZoneEntity(name = "Trastero", iconKey = "warehouse", colorHex = "#F59E0B", sortOrder = 1)
+            )
+        )
+
+        vm.setGroupingMode(BoxGroupingMode.POR_ZONAS)
+        vm.setDisplayFormat(BoxDisplayFormat.DOSSIER)
+
+        composeTestRule.setContent {
+            MyApplicationTheme(darkTheme = true) {
+                MainInventoryScreen(viewModel = vm)
+            }
+        }
+
+        var attempts = 0
+        while (attempts < 80) {
+            ShadowLooper.idleMainLooper()
+            composeTestRule.waitForIdle()
+            val hasZone = composeTestRule.onAllNodesWithTag("zone_group_header_Estudio", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+            val noBoxesLeft = composeTestRule.onAllNodesWithText("Agrupación: Por Zonas (2)", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+            if (hasZone && noBoxesLeft) break
+            delay(25)
+            attempts++
+        }
+
+        try {
+            composeTestRule.onNodeWithText("Agrupación: Por Zonas (2)", useUnmergedTree = true).assertIsDisplayed()
+            composeTestRule.onNodeWithTag("zone_group_header_Estudio", useUnmergedTree = true).assertExists()
+            composeTestRule.onNodeWithTag("zone_group_header_Trastero", useUnmergedTree = true).assertExists()
+            composeTestRule.onNodeWithTag("empty_zone_label_Estudio", useUnmergedTree = true).assertExists()
+            composeTestRule.onAllNodesWithText("Sin cajas en esta zona", useUnmergedTree = true).assertCountEquals(2)
+            composeTestRule.onAllNodesWithText("No tienes cajas todavía", useUnmergedTree = true).assertCountEquals(0)
+        } finally {
+            db.itemDao().deleteAllItems()
+            db.boxDao().deleteAllBoxes()
+            db.zoneDao().deleteAllZones()
+        }
+    }
+
+    @Test
+    fun boxDenseCardAndBoxGridCardAlignLoanedCountAndTouchTargets() {
+        val boxCounts = BoxWithCounts(
+            box = BoxEntity(
+                id = "alt_box_1",
+                name = "Herramientas Pro",
+                zone = "Taller",
+                colorHex = "#3B82F6",
+                iconName = "build",
+                isFragile = true
+            ),
+            childBoxesCount = 1,
+            itemsCount = 4
+        )
+        val zoneMap = mapOf(
+            "taller" to ZoneEntity(
+                name = "Taller",
+                iconKey = "build",
+                colorHex = "#F59E0B"
+            )
+        )
+
+        composeTestRule.setContent {
+            MyApplicationTheme(darkTheme = true) {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    BoxDenseCard(
+                        boxWithCounts = boxCounts,
+                        loanedCount = 1,
+                        showZoneText = true,
+                        zoneEntities = zoneMap,
+                        onClick = {},
+                        onMove = {},
+                        onEdit = {},
+                        onDelete = {}
+                    )
+                    BoxGridCard(
+                        boxWithCounts = boxCounts.copy(
+                            box = boxCounts.box.copy(id = "alt_grid_1")
+                        ),
+                        loanedCount = 1,
+                        zoneEntities = zoneMap,
+                        onClick = {},
+                        onMove = {},
+                        onEdit = {},
+                        onDelete = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("box_dense_alt_box_1", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("box_grid_alt_grid_1", useUnmergedTree = true).assertExists()
+        composeTestRule.onAllNodesWithText("1 en préstamo", useUnmergedTree = true).assertCountEquals(2)
+        composeTestRule.onNodeWithTag("fragile_badge_alt_box_1", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("fragile_badge_alt_grid_1", useUnmergedTree = true).assertExists()
+
+        val gridMenuBounds = composeTestRule.onNodeWithTag("box_menu_alt_grid_1", useUnmergedTree = true)
+            .assertExists()
+            .getUnclippedBoundsInRoot()
+        assertTrue(
+            "El botón contextual de BoxGridCard debe tener área táctil >= 48dp",
+            (gridMenuBounds.right - gridMenuBounds.left) >= 47.5.dp &&
+                (gridMenuBounds.bottom - gridMenuBounds.top) >= 47.5.dp
+        )
+    }
+
+    @Test
+    fun mainInventoryPrestamosTabStaysEmbeddedAndComputesRealAvailability(): Unit = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val db = AppDatabase.getDatabase(app)
+        db.itemDao().deleteAllItems()
+        db.boxDao().deleteAllBoxes()
+        db.zoneDao().deleteAllZones()
+
+        db.boxDao().insertBox(BoxEntity(id = "loan_box", name = "Caja Audio", zone = "Estudio"))
+        db.itemDao().insertItems(
+            listOf(
+                ItemEntity(id = "li_1", name = "Micrófono", boxId = "loan_box", isLoaned = true, loanedTo = "Carlos", loanedAt = 1000L),
+                ItemEntity(id = "li_2", name = "Cable XLR", boxId = "loan_box", isLoaned = false),
+                ItemEntity(id = "li_3", name = "Interfaz USB", boxId = "loan_box", isLoaned = false),
+                ItemEntity(id = "li_4", name = "Soporte", boxId = "loan_box", isLoaned = false)
+            )
+        )
+
+        val vm = InventoryViewModel(app)
+        composeTestRule.setContent {
+            MyApplicationTheme(darkTheme = true) {
+                MainInventoryScreen(viewModel = vm)
+            }
+        }
+
+        var attempts = 0
+        while (attempts < 80) {
+            ShadowLooper.idleMainLooper()
+            composeTestRule.waitForIdle()
+            val hasLoanBadge = composeTestRule.onAllNodesWithTag("loans_nav_badge", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+            if (hasLoanBadge) break
+            delay(25)
+            attempts++
+        }
+
+        try {
+            composeTestRule.onNodeWithTag("bottom_nav_prestamos", useUnmergedTree = true).performClick()
+            composeTestRule.waitForIdle()
+
+            // Permanece en pestaña embebida de Préstamos sin expulsar a Cajas
+            composeTestRule.onNodeWithTag("loans_tab_content", useUnmergedTree = true).assertExists()
+            composeTestRule.onNodeWithTag("bottom_nav_active_pill_prestamos", useUnmergedTree = true).assertExists()
+            composeTestRule.onAllNodesWithTag("bottom_nav_active_pill_cajas", useUnmergedTree = true).assertCountEquals(0)
+
+            // Muestra métrica real de disponibilidad (3/4 = 75%) y no "100% Trazabilidad"
+            composeTestRule.onNodeWithText("75%", useUnmergedTree = true).assertExists()
+            composeTestRule.onNodeWithText("3/4 disp.", useUnmergedTree = true).assertExists()
+            composeTestRule.onAllNodesWithText("100%", useUnmergedTree = true).assertCountEquals(0)
+            composeTestRule.onAllNodesWithText("Trazabilidad", useUnmergedTree = true).assertCountEquals(0)
+
+            // Tarjeta de préstamo y píldora visibles
+            composeTestRule.onNodeWithTag("loan_card_li_1", useUnmergedTree = true).assertExists()
+            composeTestRule.onNodeWithTag("loan_status_pill_li_1", useUnmergedTree = true).assertExists()
+            composeTestRule.onNodeWithText("En préstamo", useUnmergedTree = true).assertExists()
         } finally {
             db.itemDao().deleteAllItems()
             db.boxDao().deleteAllBoxes()

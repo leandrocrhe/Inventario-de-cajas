@@ -70,7 +70,7 @@ import com.example.domain.model.BoxGroupingMode
 import java.io.File
 import java.util.zip.CRC32
 
-private fun resolveCoilModel(uri: String): Any {
+internal fun resolveCoilModel(uri: String): Any {
     val clean = uri.trim()
     return if (clean.startsWith("/")) File(clean) else clean.toUri()
 }
@@ -719,7 +719,12 @@ fun BoxDenseCard(
     modifier: Modifier = Modifier
 ) {
     val box = boxWithCounts.box
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val tagColor = remember(box.colorHex) { parseColorSafe(box.colorHex) }
+    val badgeTextColor = remember(tagColor, isDarkTheme) {
+        if (isDarkTheme) lerp(tagColor, Color.White, 0.52f)
+        else lerp(tagColor, Color.Black, 0.30f)
+    }
     val boxIconOption = remember(box.iconName) { IconMapper.getBoxIconOption(box.iconName) }
     val zoneEntity = remember(box.zone, zoneEntities) {
         box.zone?.trim()?.lowercase()?.let { zoneEntities[it] }
@@ -787,14 +792,14 @@ fun BoxDenseCard(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(4.dp),
-                                color = tagColor.copy(alpha = 0.14f),
-                                border = BorderStroke(1.dp, tagColor.copy(alpha = 0.3f))
+                                color = tagColor.copy(alpha = if (isDarkTheme) 0.20f else 0.14f),
+                                border = BorderStroke(1.dp, tagColor.copy(alpha = if (isDarkTheme) 0.40f else 0.35f))
                             ) {
                                 Text(
                                     text = boxIconOption.shortLabel,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = tagColor,
+                                    color = badgeTextColor,
                                     fontSize = 10.sp,
                                     maxLines = 1,
                                     modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
@@ -803,7 +808,11 @@ fun BoxDenseCard(
 
                             if (showZoneText && !box.zone.isNullOrBlank()) {
                                 val zoneColor = zoneEntity?.colorHex?.let { parseColorSafe(it) }
-                                    ?: MaterialTheme.colorScheme.onSurfaceVariant
+                                    ?: MaterialTheme.colorScheme.primary
+                                val zoneTextColor = remember(zoneColor, isDarkTheme) {
+                                    if (isDarkTheme) lerp(zoneColor, Color.White, 0.45f)
+                                    else lerp(zoneColor, Color.Black, 0.25f)
+                                }
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -811,13 +820,13 @@ fun BoxDenseCard(
                                     Icon(
                                         imageVector = IconMapper.getZoneIcon(zoneEntity?.iconKey),
                                         contentDescription = null,
-                                        tint = zoneColor,
+                                        tint = if (zoneEntity != null) zoneColor else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(11.dp)
                                     )
                                     Text(
                                         text = box.zone,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = zoneColor,
+                                        color = if (zoneEntity != null) zoneTextColor else MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontWeight = FontWeight.Medium,
                                         fontSize = 11.sp,
                                         maxLines = 1,
@@ -837,14 +846,14 @@ fun BoxDenseCard(
                         )
                     }
 
-                    // Único botón de acción contextual (sin botón QR)
+                    // Único botón de acción contextual circular (coherente con Dossier)
                     BoxContextualMenuButton(
                         boxId = box.id,
                         boxName = box.name,
                         onMove = onMove,
                         onEdit = onEdit,
                         onDelete = onDelete,
-                        circularContainer = false
+                        circularContainer = true
                     )
                 }
 
@@ -916,16 +925,19 @@ fun BoxDenseCard(
                             )
                         }
                         if (loanedCount > 0) {
+                            val loanBg = if (isDarkTheme) Color(0xFF2B1B15) else Color(0xFFF59E0B).copy(alpha = 0.14f)
+                            val loanBorder = if (isDarkTheme) Color(0xFF592F1F) else Color(0xFFF59E0B).copy(alpha = 0.4f)
+                            val loanText = if (isDarkTheme) Color(0xFFFF9E80) else Color(0xFFB45309)
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = Color(0xFFF59E0B).copy(alpha = 0.16f),
-                                border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.35f))
+                                color = loanBg,
+                                border = BorderStroke(1.dp, loanBorder)
                             ) {
                                 Text(
-                                    text = "$loanedCount prést.",
+                                    text = "$loanedCount en préstamo",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFF59E0B),
+                                    color = loanText,
                                     fontSize = 10.sp,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )

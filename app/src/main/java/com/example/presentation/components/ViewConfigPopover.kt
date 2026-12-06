@@ -502,6 +502,7 @@ fun BoxesFormatSection(
                                 BoxGridCard(
                                     boxWithCounts = bwd.toBoxWithCounts(),
                                     itemPhotos = bwd.itemPhotoUris,
+                                    loanedCount = loanedCountsByBox[bwd.box.id] ?: 0,
                                     compactMode = safeCols >= 3,
                                     zoneEntities = zoneEntities,
                                     onClick = { onBoxClick(bwd.box.id) },
@@ -718,6 +719,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.boxesFormatItems(
                             BoxGridCard(
                                 boxWithCounts = bwd.toBoxWithCounts(),
                                 itemPhotos = bwd.itemPhotoUris,
+                                loanedCount = loanedCountsByBox[bwd.box.id] ?: 0,
                                 compactMode = safeCols >= 3,
                                 zoneEntities = zoneEntities,
                                 onClick = { onBoxClick(bwd.box.id) },

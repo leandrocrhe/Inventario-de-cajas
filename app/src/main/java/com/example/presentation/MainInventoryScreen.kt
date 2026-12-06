@@ -134,6 +134,7 @@ import com.example.presentation.components.IconMapper
 import com.example.presentation.components.ItemCard
 import com.example.presentation.components.ItemGridCard
 import com.example.presentation.components.LoanDialog
+import com.example.presentation.components.LoansScreenContent
 import com.example.presentation.components.LoansSheet
 import com.example.presentation.components.MoveBoxDialog
 import com.example.presentation.components.MoveItemDialog
@@ -836,13 +837,18 @@ fun MainInventoryScreen(
                 }
 
                 // =============================================================
-                // TAB 2: PRÉSTAMOS
+                // TAB 2: PRÉSTAMOS (Contenido embebido con TopBar y BottomBar visibles)
                 // =============================================================
                 AppBottomTab.PRESTAMOS -> {
-                    LoansSheet(
+                    LoansScreenContent(
                         loanedItems = loanedItems,
+                        totalInventoryItemsCount = totalItemsCount,
                         onReturnItem = { item -> viewModel.returnItem(item) },
-                        onDismiss = { currentBottomTab = AppBottomTab.CAJAS }
+                        onItemClick = { item -> selectedItemForDetail = item },
+                        showHeader = false,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("loans_tab_content")
                     )
                 }
 
@@ -1033,8 +1039,8 @@ fun MainInventoryScreen(
                                 }
                             }
 
-                            // Estado vacío si no hay cajas
-                            if (visibleRootBoxes.isEmpty() && (activeZoneFilter == null || zoneGroups.isEmpty())) {
+                            // Estado vacío si no hay cajas (en POR_ZONAS solo cuando tampoco existen zonas visibles)
+                            if (visibleRootBoxes.isEmpty() && (groupingMode != BoxGroupingMode.POR_ZONAS || zoneGroups.isEmpty())) {
                                 item(key = "empty_boxes_state") {
                                     Surface(
                                         shape = RoundedCornerShape(20.dp),
@@ -1129,25 +1135,37 @@ fun MainInventoryScreen(
                                                 exit = fadeOut()
                                             ) {
                                                 val targetZone = if (zoneName == "Cajas sin zona asignada" || zoneName == "Sin estancia asignada") null else zoneName
-                                                BoxesFormatSection(
-                                                    boxes = displayBoxes,
-                                                    displayFormat = displayFormat,
-                                                    gridColumns = gridColumns,
-                                                    loanedCountsByBox = loanedCountsByBox,
-                                                    showZoneInCards = false,
-                                                    groupingMode = BoxGroupingMode.POR_ZONAS,
-                                                    onBoxClick = { viewModel.openBox(it) },
-                                                    onMoveBox = { viewModel.openMoveBoxDialog(it) },
-                                                    onEditBox = { viewModel.openEditBoxDialog(it) },
-                                                    onDeleteBox = { viewModel.requestDeleteBox(it) },
-                                                    zoneNameForAddAction = zoneName,
-                                                    onAddBoxToZone = {
-                                                        createBoxInitialZone = targetZone
-                                                        viewModel.openCreateBoxDialog(initialZone = targetZone)
-                                                    },
-                                                    zoneEntities = zoneEntityMap,
-                                                    modifier = Modifier.padding(horizontal = 16.dp)
-                                                )
+                                                if (displayBoxes.isEmpty() && displayFormat == BoxDisplayFormat.DOSSIER) {
+                                                    Text(
+                                                        text = "Sin cajas en esta zona",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(horizontal = 16.dp, vertical = 2.dp)
+                                                            .testTag("empty_zone_label_$zoneName")
+                                                    )
+                                                } else {
+                                                    BoxesFormatSection(
+                                                        boxes = displayBoxes,
+                                                        displayFormat = displayFormat,
+                                                        gridColumns = gridColumns,
+                                                        loanedCountsByBox = loanedCountsByBox,
+                                                        showZoneInCards = false,
+                                                        groupingMode = BoxGroupingMode.POR_ZONAS,
+                                                        onBoxClick = { viewModel.openBox(it) },
+                                                        onMoveBox = { viewModel.openMoveBoxDialog(it) },
+                                                        onEditBox = { viewModel.openEditBoxDialog(it) },
+                                                        onDeleteBox = { viewModel.requestDeleteBox(it) },
+                                                        zoneNameForAddAction = zoneName,
+                                                        onAddBoxToZone = {
+                                                            createBoxInitialZone = targetZone
+                                                            viewModel.openCreateBoxDialog(initialZone = targetZone)
+                                                        },
+                                                        zoneEntities = zoneEntityMap,
+                                                        modifier = Modifier.padding(horizontal = 16.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -1643,7 +1661,9 @@ fun MainInventoryScreen(
     if (isLoansSheetOpen) {
         LoansSheet(
             loanedItems = loanedItems,
+            totalInventoryItemsCount = totalItemsCount,
             onReturnItem = { item -> viewModel.returnItem(item) },
+            onItemClick = { item -> selectedItemForDetail = item },
             onDismiss = { viewModel.dismissLoansSheet() }
         )
     }

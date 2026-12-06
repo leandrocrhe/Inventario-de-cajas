@@ -65,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -138,11 +139,16 @@ fun ZonesView(
         }
     }
 
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val surfaceColor = MaterialTheme.colorScheme.surface
     val surfaceVariantColor = MaterialTheme.colorScheme.surfaceVariant
     val borderColor = MaterialTheme.colorScheme.outlineVariant
     val primaryColor = MaterialTheme.colorScheme.primary
     val errorColor = MaterialTheme.colorScheme.error
+    val okGreenText = if (isDarkTheme) Color(0xFF86EFAC) else Color(0xFF047857)
+    val okGreenBg = if (isDarkTheme) Color(0xFF1C2618) else Color(0xFF10B981).copy(alpha = 0.14f)
+    val okGreenBorder = if (isDarkTheme) Color(0xFF2E4822) else Color(0xFF10B981).copy(alpha = 0.35f)
+    val fragileTint = if (isDarkTheme) Color(0xFFFF8A65) else Color(0xFFC2410C)
 
     fun swapZones(fromIndex: Int, toIndex: Int) {
         if (fromIndex in localOrderedZones.indices && toIndex in localOrderedZones.indices && fromIndex != toIndex) {
@@ -179,7 +185,8 @@ fun ZonesView(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 42.dp)
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .clickable(enabled = zones.size > 1) {
                                 if (isReorderMode) {
@@ -222,7 +229,8 @@ fun ZonesView(
                         shape = RoundedCornerShape(12.dp),
                         color = primaryColor,
                         modifier = Modifier
-                            .heightIn(min = 42.dp)
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .clickable {
                                 editingZone = null
@@ -260,7 +268,8 @@ fun ZonesView(
                             if (filterHideEmpty) primaryColor else borderColor
                         ),
                         modifier = Modifier
-                            .heightIn(min = 42.dp)
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .clickable(enabled = !isReorderMode) {
                                 filterHideEmpty = !filterHideEmpty
@@ -321,22 +330,25 @@ fun ZonesView(
                                 )
                             }
 
-                            val statusColor = if (unassignedBoxes.isEmpty()) Color(0xFF10B981) else Color(0xFFF59E0B)
+                            val allLocated = unassignedBoxes.isEmpty()
+                            val statusBg = if (allLocated) okGreenBg else primaryColor.copy(alpha = 0.14f)
+                            val statusBorder = if (allLocated) okGreenBorder else primaryColor.copy(alpha = 0.35f)
+                            val statusTextColor = if (allLocated) okGreenText else primaryColor
                             Surface(
                                 shape = RoundedCornerShape(9999.dp),
-                                color = statusColor.copy(alpha = 0.14f),
-                                border = BorderStroke(1.dp, statusColor.copy(alpha = 0.35f))
+                                color = statusBg,
+                                border = BorderStroke(1.dp, statusBorder)
                             ) {
                                 Text(
                                     text = if (allBoxes.isEmpty()) {
                                         "Sin cajas aún"
-                                    } else if (unassignedBoxes.isEmpty()) {
+                                    } else if (allLocated) {
                                         "Todas ubicadas"
                                     } else {
                                         "$locatedBoxesCount/${allBoxes.size} ubicadas"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = statusColor,
+                                    color = statusTextColor,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
@@ -420,7 +432,7 @@ fun ZonesView(
                                         text = "${unassignedBoxes.size}",
                                         style = MaterialTheme.typography.headlineSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (hasUnassigned) errorColor else Color(0xFF10B981)
+                                        color = if (hasUnassigned) errorColor else okGreenText
                                     )
                                     Text(
                                         text = if (unassignedBoxes.size == 1) "Caja sin zona" else "Cajas sin zona",
@@ -493,7 +505,7 @@ fun ZonesView(
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = surfaceColor,
-                        border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.45f)),
+                        border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.45f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -512,7 +524,7 @@ fun ZonesView(
                                     Icon(
                                         imageVector = Icons.Default.WarningAmber,
                                         contentDescription = null,
-                                        tint = Color(0xFFF59E0B),
+                                        tint = primaryColor,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -560,7 +572,7 @@ fun ZonesView(
                                                 Icon(
                                                     imageVector = Icons.Default.WarningAmber,
                                                     contentDescription = "Contenido frágil",
-                                                    tint = Color(0xFFFF8A65),
+                                                    tint = fragileTint,
                                                     modifier = Modifier
                                                         .size(12.dp)
                                                         .testTag("fragile_zone_chip_${box.id}")
@@ -581,6 +593,7 @@ fun ZonesView(
                                         color = primaryColor.copy(alpha = 0.14f),
                                         border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.45f)),
                                         modifier = Modifier
+                                            .minimumInteractiveComponentSize()
                                             .clip(RoundedCornerShape(10.dp))
                                             .clickable { isAssignUnassignedDialogOpen = true }
                                             .testTag("assign_unassigned_boxes_button")
@@ -652,7 +665,8 @@ fun ZonesView(
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                 modifier = Modifier
-                                    .heightIn(min = 40.dp)
+                                    .minimumInteractiveComponentSize()
+                                    .heightIn(min = 48.dp)
                                     .testTag("save_zone_order_button")
                             ) {
                                 Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1043,7 +1057,7 @@ fun ZonesView(
                                                     Icon(
                                                         imageVector = Icons.Default.WarningAmber,
                                                         contentDescription = "Contenido frágil",
-                                                        tint = Color(0xFFFF8A65),
+                                                        tint = fragileTint,
                                                         modifier = Modifier
                                                             .size(12.dp)
                                                             .testTag("fragile_zone_chip_${box.id}")

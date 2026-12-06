@@ -1298,9 +1298,11 @@ fun SearchScreen(
                 items(matchingBoxes, key = { it.id }) { box ->
                     val childCount = allBoxes.count { it.parentBoxId == box.id }
                     val itemCount = itemsInInventory.count { it.boxId == box.id }
+                    val boxLoanedCount = itemsInInventory.count { it.boxId == box.id && it.isLoaned }
                     BoxGridCard(
                         boxWithCounts = BoxWithCounts(box, childCount, itemCount),
                         itemPhotos = boxItemPhotos[box.id] ?: emptyList(),
+                        loanedCount = boxLoanedCount,
                         zoneEntities = zoneEntityMap,
                         onClick = {
                             if (searchQuery.isNotBlank()) onRecordSearchQuery(searchQuery)

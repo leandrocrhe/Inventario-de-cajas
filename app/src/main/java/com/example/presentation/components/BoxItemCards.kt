@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AssignmentInd
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckBox
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Card
@@ -55,6 +57,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -145,10 +149,16 @@ fun Modifier.pressScaleEffect(
 fun FragileBoxBadge(
     modifier: Modifier = Modifier
 ) {
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val bgColor = if (isDarkTheme) Color(0xFF2B1B15).copy(alpha = 0.94f) else Color(0xFFFFF3E0)
+    val borderColor = if (isDarkTheme) Color(0xFFFF8A65).copy(alpha = 0.6f) else Color(0xFFEA580C).copy(alpha = 0.45f)
+    val iconTint = if (isDarkTheme) Color(0xFFFF8A65) else Color(0xFFC2410C)
+    val textColor = if (isDarkTheme) Color(0xFFFFB77C) else Color(0xFF9A3412)
+
     Surface(
         shape = RoundedCornerShape(9999.dp),
-        color = Color(0xFF181512).copy(alpha = 0.92f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFF8A65).copy(alpha = 0.6f)),
+        color = bgColor,
+        border = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
         shadowElevation = 2.dp,
         modifier = modifier
     ) {
@@ -160,14 +170,14 @@ fun FragileBoxBadge(
             Icon(
                 imageVector = Icons.Default.WarningAmber,
                 contentDescription = "Contenido frágil",
-                tint = Color(0xFFFF8A65),
+                tint = iconTint,
                 modifier = Modifier.size(11.dp)
             )
             Text(
                 text = "Frágil",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFFFFB77C),
+                color = textColor,
                 fontSize = 10.sp,
                 maxLines = 1
             )
@@ -190,10 +200,12 @@ fun BoxGridCard(
     categoryName: String? = null,
     categoryColorHex: String? = null,
     itemPhotos: List<String> = emptyList(),
+    loanedCount: Int = 0,
     compactMode: Boolean = false,
     zoneEntities: Map<String, ZoneEntity> = emptyMap()
 ) {
     val box = boxWithCounts.box
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val tagColor = remember(box.colorHex) { parseColorSafe(box.colorHex) }
     val zoneEntity = remember(box.zone, zoneEntities) {
         box.zone?.trim()?.lowercase()?.let { zoneEntities[it] }
@@ -208,13 +220,6 @@ fun BoxGridCard(
     val badgeLabel = categoryName?.takeIf { it.isNotBlank() } ?: boxIconOption.shortLabel
 
     var menuExpanded by remember { mutableStateOf(false) }
-
-    val statusBadge = when {
-        boxWithCounts.itemsCount >= 10 -> Pair("Frecuente", Color(0xFF10B981))
-        boxWithCounts.itemsCount >= 5 -> Pair("Almacenado", Color(0xFFF59E0B))
-        boxWithCounts.itemsCount > 0 -> Pair("Organizado", Color(0xFF3B82F6))
-        else -> Pair("Vacía", Color(0xFF64748B))
-    }
 
     val cardSurfaceColor = MaterialTheme.colorScheme.surface
     val cardBorderColor = MaterialTheme.colorScheme.outlineVariant
@@ -240,9 +245,11 @@ fun BoxGridCard(
                     .background(stageBgColor),
                 contentAlignment = Alignment.Center
             ) {
-                if (!box.primaryPhotoUri.isNullOrBlank()) {
+                val validCoverPhoto = box.primaryPhotoUri?.trim()
+                    ?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+                if (validCoverPhoto != null) {
                     AsyncImage(
-                        model = box.primaryPhotoUri.toUri(),
+                        model = resolveCoilModel(validCoverPhoto),
                         contentDescription = box.name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -337,25 +344,35 @@ fun BoxGridCard(
                     }
                 }
 
-                // Top-Right Contextual Options Menu
+                // Top-Right Contextual Options Menu (48dp touch target, compact visual circle)
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(if (compactMode) 4.dp else 6.dp)
                 ) {
                     IconButton(
                         onClick = { menuExpanded = true },
                         modifier = Modifier
-                            .size(if (compactMode) 24.dp else 28.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.65f))
+                            .size(48.dp)
+                            .testTag("box_menu_${box.id}")
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = "Opciones",
-                            tint = Color(0xFFECE0DA),
-                            modifier = Modifier.size(if (compactMode) 14.dp else 16.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(if (compactMode) 26.dp else 30.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isDarkTheme) Color.Black.copy(alpha = 0.65f)
+                                    else cardSurfaceColor.copy(alpha = 0.88f)
+                                )
+                                .border(1.dp, cardBorderColor, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "Opciones de ${box.name}",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(if (compactMode) 14.dp else 16.dp)
+                            )
+                        }
                     }
 
                     DropdownMenu(
@@ -401,7 +418,8 @@ fun BoxGridCard(
 
                 // Bottom-Right Mini Objects Preview Capsule (Real Coil Photos from Room)
                 val validItemPhotos = remember(itemPhotos) {
-                    itemPhotos.filter { it.isNotBlank() }
+                    itemPhotos.map { it.trim() }
+                        .filter { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
                 }
 
                 if (validItemPhotos.isNotEmpty() && !compactMode) {
@@ -414,8 +432,8 @@ fun BoxGridCard(
 
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFF14110E).copy(alpha = 0.85f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2C2622)),
+                        color = if (isDarkTheme) Color(0xFF14110E).copy(alpha = 0.88f) else cardSurfaceColor.copy(alpha = 0.92f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, cardBorderColor),
                         shadowElevation = 2.dp,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
@@ -432,11 +450,11 @@ fun BoxGridCard(
                                     modifier = Modifier
                                         .size(22.dp)
                                         .clip(RoundedCornerShape(6.dp))
-                                        .background(Color.Black)
-                                        .border(1.dp, Color.Black, RoundedCornerShape(6.dp))
+                                        .background(cardSurfaceColor)
+                                        .border(1.dp, cardSurfaceColor, RoundedCornerShape(6.dp))
                                 ) {
                                     AsyncImage(
-                                        model = photoUri.toUri(),
+                                        model = resolveCoilModel(photoUri),
                                         contentDescription = "Miniatura objeto ${index + 1}",
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
@@ -448,8 +466,8 @@ fun BoxGridCard(
                                     modifier = Modifier
                                         .size(22.dp)
                                         .clip(RoundedCornerShape(6.dp))
-                                        .background(Color(0xFF241B14))
-                                        .border(1.dp, Color.Black, RoundedCornerShape(6.dp)),
+                                        .background(if (isDarkTheme) Color(0xFF222222) else stageBgColor)
+                                        .border(1.dp, cardSurfaceColor, RoundedCornerShape(6.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -457,7 +475,7 @@ fun BoxGridCard(
                                         style = MaterialTheme.typography.labelSmall,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFFFB77C)
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
@@ -484,6 +502,10 @@ fun BoxGridCard(
 
                 if (!box.zone.isNullOrBlank()) {
                     val zoneColor = zoneEntity?.colorHex?.let { parseColorSafe(it) } ?: tagColor
+                    val zoneTextColor = remember(zoneColor, isDarkTheme) {
+                        if (isDarkTheme) lerp(zoneColor, Color.White, 0.45f)
+                        else lerp(zoneColor, Color.Black, 0.25f)
+                    }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(bottom = if (compactMode) 0.dp else 2.dp)
@@ -498,7 +520,8 @@ fun BoxGridCard(
                         Text(
                             text = box.zone,
                             style = MaterialTheme.typography.labelSmall,
-                            color = zoneColor,
+                            color = zoneTextColor,
+                            fontWeight = FontWeight.Medium,
                             fontSize = if (compactMode) 10.sp else 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -511,7 +534,10 @@ fun BoxGridCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
                         Icon(
                             imageVector = Icons.Default.Inventory2,
                             contentDescription = null,
@@ -523,29 +549,124 @@ fun BoxGridCard(
                             text = if (compactMode) "${boxWithCounts.itemsCount}" else "${boxWithCounts.itemsCount} objetos",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = if (compactMode) 10.sp else 11.sp
+                            fontSize = if (compactMode) 10.sp else 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
                     if (!compactMode) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = statusBadge.second.copy(alpha = 0.16f)
-                        ) {
-                            Text(
-                                text = statusBadge.first,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = statusBadge.second,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 10.sp,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                            )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        when {
+                            loanedCount > 0 -> {
+                                val loanBg = if (isDarkTheme) Color(0xFF2B1B15) else Color(0xFFF59E0B).copy(alpha = 0.14f)
+                                val loanBorder = if (isDarkTheme) Color(0xFF592F1F) else Color(0xFFF59E0B).copy(alpha = 0.4f)
+                                val loanText = if (isDarkTheme) Color(0xFFFF9E80) else Color(0xFFB45309)
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = loanBg,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, loanBorder)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Schedule,
+                                            contentDescription = null,
+                                            tint = loanText,
+                                            modifier = Modifier.size(10.dp)
+                                        )
+                                        Text(
+                                            text = "$loanedCount en préstamo",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = loanText,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                            boxWithCounts.itemsCount == 0 && boxWithCounts.childBoxesCount == 0 -> {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = stageBgColor,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, cardBorderColor)
+                                ) {
+                                    Text(
+                                        text = "Vacía",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 10.sp,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            boxWithCounts.itemsCount >= 10 -> {
+                                val freqBg = if (isDarkTheme) Color(0xFF261E14) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                val freqBorder = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = freqBg,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, freqBorder)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Build,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(10.dp)
+                                        )
+                                        Text(
+                                            text = "Frecuente",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 10.sp
+                                        )
+                                    }
+                                }
+                            }
+                            else -> {
+                                val activeGreen = if (isDarkTheme) Color(0xFF86EFAC) else Color(0xFF047857)
+                                val activeGreenBg = if (isDarkTheme) Color(0xFF1C2618) else Color(0xFF10B981).copy(alpha = 0.14f)
+                                val activeGreenBorder = if (isDarkTheme) Color(0xFF2E4822) else Color(0xFF10B981).copy(alpha = 0.35f)
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = activeGreenBg,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, activeGreenBorder)
+                                ) {
+                                    Text(
+                                        text = "Organizada",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = activeGreen,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 10.sp,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                         }
+                    } else if (loanedCount > 0) {
+                        Icon(
+                            imageVector = Icons.Default.Schedule,
+                            contentDescription = "$loanedCount en préstamo",
+                            tint = if (isDarkTheme) Color(0xFFFF9E80) else Color(0xFFB45309),
+                            modifier = Modifier.size(12.dp)
+                        )
                     } else if (box.isFragile) {
                         Icon(
                             imageVector = Icons.Default.WarningAmber,
                             contentDescription = "Contenido frágil",
-                            tint = Color(0xFFFF8A65),
+                            tint = if (isDarkTheme) Color(0xFFFF8A65) else Color(0xFFC2410C),
                             modifier = Modifier
                                 .size(13.dp)
                                 .testTag("fragile_badge_${box.id}")
