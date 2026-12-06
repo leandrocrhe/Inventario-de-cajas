@@ -32,6 +32,9 @@ data class BoxWithDetails(
     val itemsCount: Int,
     val itemPhotoUris: List<String> = emptyList()
 ) {
+    val photoUri: String?
+        get() = box.primaryPhotoUri
+
     fun toBoxWithCounts(): BoxWithCounts = BoxWithCounts(
         box = box,
         childBoxesCount = childBoxesCount,
@@ -45,7 +48,9 @@ interface BoxDao {
     @Query("""
         SELECT box_id, primary_photo_uri
         FROM items
-        WHERE primary_photo_uri IS NOT NULL AND TRIM(primary_photo_uri) != ''
+        WHERE primary_photo_uri IS NOT NULL
+          AND TRIM(primary_photo_uri) != ''
+          AND LOWER(TRIM(primary_photo_uri)) != 'null'
         ORDER BY created_at DESC, name COLLATE NOCASE ASC
     """)
     fun getAllValidItemPhotos(): Flow<List<BoxItemPhoto>>

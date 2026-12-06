@@ -57,16 +57,31 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
 import coil.compose.AsyncImage
 import com.example.data.local.dao.BoxWithCounts
 import com.example.data.local.dao.BoxWithDetails
 import com.example.data.local.entity.ZoneEntity
 import com.example.domain.model.BoxGroupingMode
+import java.io.File
+import java.util.zip.CRC32
+
+private fun resolveCoilModel(uri: String): Any {
+    val clean = uri.trim()
+    return if (clean.startsWith("/")) File(clean) else clean.toUri()
+}
 
 fun formatBoxCode(boxId: String): String {
-    val numeric = ((boxId.hashCode() and 0x7FFFFFFF) % 99) + 1
-    return "#BX-${numeric.toString().padStart(2, '0')}"
+    val cleanId = boxId.trim()
+    if (cleanId.isEmpty()) return "#BX-0000"
+
+    val crc = CRC32().apply {
+        update(cleanId.toByteArray(Charsets.UTF_8))
+    }.value
+
+    val codePart = crc.toString(36).uppercase().padStart(4, '0').takeLast(6)
+    return "#BX-$codePart"
 }
 
 @Composable
@@ -172,7 +187,9 @@ fun BoxDossierCard(
             box = boxWithCounts.box,
             childBoxesCount = boxWithCounts.childBoxesCount,
             itemsCount = boxWithCounts.itemsCount,
-            itemPhotoUris = itemPhotos.map { it.trim() }.filter { it.isNotEmpty() }
+            itemPhotoUris = itemPhotos
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
         ),
         groupingMode = groupingMode,
         loanedCount = loanedCount,
@@ -201,14 +218,17 @@ fun BoxDossierCard(
     modifier: Modifier = Modifier
 ) {
     val box = boxWithDetails.box
+    val cardSurfaceColor = MaterialTheme.colorScheme.surface
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val tagColor = remember(box.colorHex) { parseColorSafe(box.colorHex) }
     val boxIconOption = remember(box.iconName) { IconMapper.getBoxIconOption(box.iconName) }
-    val validBoxPhoto = remember(box.primaryPhotoUri) {
-        box.primaryPhotoUri?.trim()?.takeIf { it.isNotEmpty() }
+    val validBoxPhoto = remember(box.photoUri) {
+        box.photoUri?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
     }
     val validItemPhotos = remember(boxWithDetails.itemPhotoUris) {
-        boxWithDetails.itemPhotoUris.map { it.trim() }.filter { it.isNotEmpty() }
+        boxWithDetails.itemPhotoUris
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
     }
     val zoneEntity = remember(box.zone, zoneEntities) {
         box.zone?.trim()?.lowercase()?.let { zoneEntities[it] }
@@ -217,7 +237,7 @@ fun BoxDossierCard(
 
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = cardSurfaceColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
@@ -266,7 +286,7 @@ fun BoxDossierCard(
                         when {
                             validBoxPhoto != null && !boxPhotoLoadFailed -> {
                                 AsyncImage(
-                                    model = validBoxPhoto.toUri(),
+                                    model = resolveCoilModel(validBoxPhoto),
                                     contentDescription = box.name,
                                     contentScale = ContentScale.Crop,
                                     alignment = Alignment.Center,
@@ -278,7 +298,7 @@ fun BoxDossierCard(
                             }
                             firstItemPhoto != null && !itemPhotoLoadFailed -> {
                                 AsyncImage(
-                                    model = firstItemPhoto.toUri(),
+                                    model = resolveCoilModel(firstItemPhoto),
                                     contentDescription = "Miniatura de objeto en ${box.name}",
                                     contentScale = ContentScale.Crop,
                                     alignment = Alignment.Center,
@@ -327,6 +347,7 @@ fun BoxDossierCard(
                                 },
                                 fontSize = 9.sp,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                             )
                         }
@@ -487,7 +508,6 @@ fun BoxDossierCard(
                     if (groupingMode == BoxGroupingMode.POR_ZONAS && validItemPhotos.isNotEmpty()) {
                         val previewPhotos = validItemPhotos.take(3)
                         val remaining = (validItemPhotos.size - 3).coerceAtLeast(0)
-                        val ringColor = MaterialTheme.colorScheme.surface
                         Row(
                             horizontalArrangement = Arrangement.spacedBy((-8).dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -498,20 +518,24 @@ fun BoxDossierCard(
                                 Box(
                                     modifier = Modifier
                                         .size(36.dp)
+                                        .zIndex(idx.toFloat())
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                                        .border(2.dp, ringColor, CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                                        .border(2.dp, cardSurfaceColor, CircleShape)
                                         .testTag("box_miniature_item_${box.id}_$idx"),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (!itemThumbError) {
                                         AsyncImage(
-                                            model = uri.toUri(),
+                                            model = resolveCoilModel(uri),
                                             contentDescription = "Objeto ${idx + 1} en ${box.name}",
                                             contentScale = ContentScale.Crop,
                                             alignment = Alignment.Center,
                                             onError = { itemThumbError = true },
-                                            modifier = Modifier.fillMaxSize()
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(2.dp)
+                                                .clip(CircleShape)
                                         )
                                     } else {
                                         Icon(
@@ -527,9 +551,10 @@ fun BoxDossierCard(
                                 Box(
                                     modifier = Modifier
                                         .size(36.dp)
+                                        .zIndex(previewPhotos.size.toFloat())
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primaryContainer)
-                                        .border(2.dp, ringColor, CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                                        .border(2.dp, cardSurfaceColor, CircleShape)
                                         .testTag("box_miniatures_more_${box.id}"),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -552,14 +577,16 @@ fun BoxDossierCard(
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "${boxWithDetails.childBoxesCount} ${if (boxWithDetails.childBoxesCount == 1) "subcaja" else "subcajas"}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }

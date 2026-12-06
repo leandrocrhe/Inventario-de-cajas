@@ -76,7 +76,11 @@ class InventoryRepository(private val database: AppDatabase) {
         boxDao.getAllValidItemPhotos().map { rows ->
             rows.mapNotNull { row ->
                 val cleanUri = row.photoUri.trim()
-                if (cleanUri.isEmpty()) null else row.boxId to cleanUri
+                if (cleanUri.isEmpty() || cleanUri.equals("null", ignoreCase = true)) {
+                    null
+                } else {
+                    row.boxId to cleanUri
+                }
             }.groupBy({ it.first }, { it.second })
         }
 

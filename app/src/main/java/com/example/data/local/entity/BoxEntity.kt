@@ -43,4 +43,7 @@ data class BoxEntity(
     val sortOrder: Int = 0,
     @ColumnInfo(name = "created_at")
     val createdAt: Long = System.currentTimeMillis()
-)
+) {
+    val photoUri: String?
+        get() = primaryPhotoUri
+}

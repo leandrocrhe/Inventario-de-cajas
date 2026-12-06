@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -113,6 +114,13 @@ class DossierViewRobolectricTest {
                     boxId = "box_empty_photos",
                     primaryPhotoUri = null,
                     createdAt = 400L
+                ),
+                ItemEntity(
+                    id = "it_5",
+                    name = "Texto null",
+                    boxId = "box_empty_photos",
+                    primaryPhotoUri = "null",
+                    createdAt = 500L
                 )
             )
         )
@@ -122,6 +130,8 @@ class DossierViewRobolectricTest {
 
         val coverBox = rootDetails.first { it.box.id == "box_with_cover" }
         assertEquals("content://photos/box_cover.jpg", coverBox.box.primaryPhotoUri)
+        assertEquals("content://photos/box_cover.jpg", coverBox.box.photoUri)
+        assertEquals("content://photos/box_cover.jpg", coverBox.photoUri)
         assertTrue(coverBox.itemPhotoUris.isEmpty())
 
         val itemsOnlyBox = rootDetails.first { it.box.id == "box_items_only" }
@@ -132,7 +142,7 @@ class DossierViewRobolectricTest {
         )
 
         val emptyPhotosBox = rootDetails.first { it.box.id == "box_empty_photos" }
-        assertEquals(1, emptyPhotosBox.itemsCount)
+        assertEquals(2, emptyPhotosBox.itemsCount)
         assertTrue(emptyPhotosBox.itemPhotoUris.isEmpty())
 
         db.close()
@@ -162,6 +172,7 @@ class DossierViewRobolectricTest {
             }
             val vmBox = vm.currentBoxesWithDetails.value.firstOrNull { it.box.id == "vm_box" }
             assertEquals("content://vm/box.jpg", vmBox?.box?.primaryPhotoUri)
+            assertEquals("content://vm/box.jpg", vmBox?.box?.photoUri)
             assertEquals(listOf("content://vm/item.jpg"), vmBox?.itemPhotoUris)
         } finally {
             job.cancel()
@@ -337,6 +348,19 @@ class DossierViewRobolectricTest {
                         onEdit = {},
                         onDelete = {}
                     )
+                    MyApplicationTheme(darkTheme = true) {
+                        BoxDossierCard(
+                            boxWithDetails = boxWith5ItemPhotos.copy(
+                                box = boxWith5ItemPhotos.box.copy(id = "z_photos_dark")
+                            ),
+                            groupingMode = BoxGroupingMode.POR_ZONAS,
+                            showZoneChip = false,
+                            onClick = {},
+                            onMove = {},
+                            onEdit = {},
+                            onDelete = {}
+                        )
+                    }
                 }
             }
         }
@@ -352,19 +376,34 @@ class DossierViewRobolectricTest {
             .assertHeightIsEqualTo(48.dp)
         composeTestRule.onAllNodesWithTag("box_dossier_thumbnail_z_photos", useUnmergedTree = true).assertCountEquals(0)
 
-        // With 5 item photos: renders 3 circles (36.dp) + "+2" overflow badge (36.dp)
+        // With 5 item photos: renders 3 circles (36.dp) + "+2" overflow badge (36.dp) overlapped by 8.dp
         composeTestRule.onNodeWithTag("box_miniatures_z_photos", useUnmergedTree = true).assertExists()
-        composeTestRule.onNodeWithTag("box_miniature_item_z_photos_0", useUnmergedTree = true)
+        val circle0 = composeTestRule.onNodeWithTag("box_miniature_item_z_photos_0", useUnmergedTree = true)
             .assertExists()
             .assertWidthIsEqualTo(36.dp)
             .assertHeightIsEqualTo(36.dp)
-        composeTestRule.onNodeWithTag("box_miniature_item_z_photos_1", useUnmergedTree = true).assertExists()
+        val circle1 = composeTestRule.onNodeWithTag("box_miniature_item_z_photos_1", useUnmergedTree = true)
+            .assertExists()
+            .assertWidthIsEqualTo(36.dp)
+            .assertHeightIsEqualTo(36.dp)
         composeTestRule.onNodeWithTag("box_miniature_item_z_photos_2", useUnmergedTree = true).assertExists()
-        composeTestRule.onNodeWithTag("box_miniatures_more_z_photos", useUnmergedTree = true)
+        val moreBadge = composeTestRule.onNodeWithTag("box_miniatures_more_z_photos", useUnmergedTree = true)
             .assertExists()
             .assertWidthIsEqualTo(36.dp)
             .assertHeightIsEqualTo(36.dp)
-        composeTestRule.onNodeWithText("+2", useUnmergedTree = true).assertExists()
+
+        val bounds0 = circle0.getUnclippedBoundsInRoot()
+        val bounds1 = circle1.getUnclippedBoundsInRoot()
+        val overlap = bounds0.right - bounds1.left
+        assertTrue("Se esperaba solapamiento de 8.dp entre círculos, actual=$overlap", overlap >= 7.5.dp && overlap <= 8.5.dp)
+
+        val boundsMore = moreBadge.getUnclippedBoundsInRoot()
+        assertTrue("El círculo +N debe colocarse después del 3er círculo", boundsMore.left > bounds1.left)
+
+        // Verifica que también renderiza correctamente en tema Oscuro/AMOLED
+        composeTestRule.onNodeWithTag("box_miniatures_z_photos_dark", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("box_miniatures_more_z_photos_dark", useUnmergedTree = true).assertExists()
+        composeTestRule.onAllNodesWithText("+2", useUnmergedTree = true).assertCountEquals(2)
 
         // Without item photos (even if box has primaryPhotoUri): completely hides circle strip
         composeTestRule.onAllNodesWithTag("box_miniatures_z_no_photos", useUnmergedTree = true).assertCountEquals(0)
@@ -441,5 +480,27 @@ class DossierViewRobolectricTest {
         composeTestRule.onNodeWithText("Estantería metálica · Sótano", useUnmergedTree = true).assertExists()
         composeTestRule.onNodeWithTag("zone_group_header_Trastero").performClick()
         assertEquals(1, toggleCount)
+    }
+
+    @Test
+    fun formatBoxCodeIsDeterministicAndDistinctForDifferentIds() {
+        val code1 = formatBoxCode("box-1")
+        val code2 = formatBoxCode("box-2")
+        assertTrue("Códigos distintos esperados para box-1 y box-2", code1 != code2)
+        assertEquals(code1, formatBoxCode("box-1"))
+        assertEquals(code1, formatBoxCode("  box-1  "))
+        assertEquals(code2, formatBoxCode("box-2"))
+
+        val uuid1 = "550e8400-e29b-41d4-a716-446655440000"
+        val uuid2 = "550e8400-e29b-41d4-a716-446655440001"
+        val uuidCode1 = formatBoxCode(uuid1)
+        val uuidCode2 = formatBoxCode(uuid2)
+        assertTrue("Códigos distintos esperados para UUIDs distintos", uuidCode1 != uuidCode2)
+        assertEquals(uuidCode1, formatBoxCode(uuid1))
+        assertTrue(uuidCode1.matches(Regex("^#BX-[0-9A-Z]{4,6}$")))
+        assertTrue(uuidCode2.matches(Regex("^#BX-[0-9A-Z]{4,6}$")))
+
+        assertEquals("#BX-0000", formatBoxCode(""))
+        assertEquals("#BX-0000", formatBoxCode("   "))
     }
 }
