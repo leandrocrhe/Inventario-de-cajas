@@ -22,10 +22,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -49,9 +51,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddBox
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Inventory2
@@ -245,7 +247,6 @@ fun MainInventoryScreen(
 
     // Map of collapsed state per zone name
     val collapsedZones = remember { mutableStateMapOf<String, Boolean>() }
-    var allZonesCollapsed by remember { mutableStateOf(false) }
     var createBoxInitialZone by remember { mutableStateOf<String?>(null) }
 
     // Selected item for rich Object Detail Sheet (Stitch AI Modal 2)
@@ -309,7 +310,7 @@ fun MainInventoryScreen(
             result.toList()
         }
     }
-    val activeZonesCount = remember(zoneGroups) { zoneGroups.count { it.second.isNotEmpty() } }
+    val activeZonesCount = remember(zoneGroups) { zoneGroups.size }
 
     // Map to cache box paths for search results and item badges
     val boxPaths = remember { mutableStateMapOf<String, String>() }
@@ -479,7 +480,7 @@ fun MainInventoryScreen(
         },
         bottomBar = {
             // =====================================================================
-            // BOTTOM DOCK (Matching line 370 of inventario_cuadr_cula_por_zonas)
+            // BOTTOM DOCK M3 (Píldora indicadora activa + badge numérico de préstamos)
             // =====================================================================
             Surface(
                 color = MaterialTheme.colorScheme.background.copy(alpha = 0.95f),
@@ -499,6 +500,7 @@ fun MainInventoryScreen(
                     val isCajasActive = currentBottomTab == AppBottomTab.CAJAS
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
@@ -514,13 +516,30 @@ fun MainInventoryScreen(
                                 currentBottomTab = AppBottomTab.CAJAS
                             }
                             .padding(vertical = 4.dp)
+                            .testTag("bottom_nav_cajas")
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Inventory2,
-                            contentDescription = "Cajas",
-                            tint = if (isCajasActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .width(48.dp)
+                                .height(28.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isCajasActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
+                                    else Color.Transparent
+                                )
+                                .then(
+                                    if (isCajasActive) Modifier.testTag("bottom_nav_active_pill_cajas")
+                                    else Modifier
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Inventory2,
+                                contentDescription = "Cajas",
+                                tint = if (isCajasActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "Cajas",
@@ -535,6 +554,7 @@ fun MainInventoryScreen(
                     val isZonasActive = currentBottomTab == AppBottomTab.ZONAS
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
@@ -546,13 +566,30 @@ fun MainInventoryScreen(
                                 currentBottomTab = AppBottomTab.ZONAS
                             }
                             .padding(vertical = 4.dp)
+                            .testTag("bottom_nav_zonas")
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.GridView,
-                            contentDescription = "Zonas",
-                            tint = if (isZonasActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .width(48.dp)
+                                .height(28.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isZonasActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
+                                    else Color.Transparent
+                                )
+                                .then(
+                                    if (isZonasActive) Modifier.testTag("bottom_nav_active_pill_zonas")
+                                    else Modifier
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.GridView,
+                                contentDescription = "Zonas",
+                                tint = if (isZonasActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "Zonas",
@@ -567,6 +604,7 @@ fun MainInventoryScreen(
                     val isPrestamosActive = currentBottomTab == AppBottomTab.PRESTAMOS
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
@@ -578,22 +616,57 @@ fun MainInventoryScreen(
                                 currentBottomTab = AppBottomTab.PRESTAMOS
                             }
                             .padding(vertical = 4.dp)
+                            .testTag("bottom_nav_prestamos")
                     ) {
-                        Box {
-                            Icon(
-                                imageVector = Icons.Default.SwapHoriz,
-                                contentDescription = "Préstamos",
-                                tint = if (isPrestamosActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            if (totalLoanedCount > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFFF59E0B))
-                                        .align(Alignment.TopEnd)
+                        Box(
+                            modifier = Modifier
+                                .width(48.dp)
+                                .height(28.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isPrestamosActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
+                                        else Color.Transparent
+                                    )
+                                    .then(
+                                        if (isPrestamosActive) Modifier.testTag("bottom_nav_active_pill_prestamos")
+                                        else Modifier
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.SwapHoriz,
+                                    contentDescription = "Préstamos",
+                                    tint = if (isPrestamosActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
                                 )
+                            }
+                            if (totalLoanedCount > 0) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .offset(x = (-2).dp, y = (-2).dp)
+                                        .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
+                                        .testTag("loans_nav_badge")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = if (totalLoanedCount > 99) "99+" else "$totalLoanedCount",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                         Spacer(modifier = Modifier.height(2.dp))
@@ -610,6 +683,7 @@ fun MainInventoryScreen(
                     val isAjustesActive = currentBottomTab == AppBottomTab.AJUSTES
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
@@ -621,13 +695,30 @@ fun MainInventoryScreen(
                                 currentBottomTab = AppBottomTab.AJUSTES
                             }
                             .padding(vertical = 4.dp)
+                            .testTag("bottom_nav_ajustes")
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Ajustes",
-                            tint = if (isAjustesActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .width(48.dp)
+                                .height(28.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isAjustesActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
+                                    else Color.Transparent
+                                )
+                                .then(
+                                    if (isAjustesActive) Modifier.testTag("bottom_nav_active_pill_ajustes")
+                                    else Modifier
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = "Ajustes",
+                                tint = if (isAjustesActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "Ajustes",
@@ -648,15 +739,15 @@ fun MainInventoryScreen(
                             onClick = { viewModel.openCreateBoxDialog(initialZone = activeZoneFilter) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = Color(0xFF2F1500)
+                                contentColor = MaterialTheme.colorScheme.onPrimary
                             ),
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(16.dp),
                             elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp),
                             modifier = Modifier
                                 .height(52.dp)
                                 .testTag("add_root_box_fab")
                         ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Default.AddBox, contentDescription = null, modifier = Modifier.size(22.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Nueva Caja", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         }
@@ -862,39 +953,10 @@ fun MainInventoryScreen(
                                         )
                                     }
 
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        if (groupingMode == BoxGroupingMode.POR_ZONAS && zoneGroups.isNotEmpty()) {
-                                            IconButton(
-                                                onClick = {
-                                                    allZonesCollapsed = !allZonesCollapsed
-                                                    zoneGroups.forEach { (zoneName, _) ->
-                                                        collapsedZones[zoneName] = allZonesCollapsed
-                                                    }
-                                                },
-                                                modifier = Modifier
-                                                    .size(36.dp)
-                                                    .clip(CircleShape)
-                                                    .background(MaterialTheme.colorScheme.surface)
-                                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                                                    .testTag("collapse_all_zones_button")
-                                            ) {
-                                                Icon(
-                                                    imageVector = if (allZonesCollapsed) Icons.Default.ExpandMore else Icons.Default.ExpandLess,
-                                                    contentDescription = "Expandir o contraer todas las zonas",
-                                                    tint = if (allZonesCollapsed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
-                                        }
-
-                                        InventorySortDropdownMenu(
-                                            currentSort = sortOption,
-                                            onSelectSort = { viewModel.setSortOption(it) }
-                                        )
-                                    }
+                                    InventorySortDropdownMenu(
+                                        currentSort = sortOption,
+                                        onSelectSort = { viewModel.setSortOption(it) }
+                                    )
                                 }
                             }
 
@@ -1736,9 +1798,9 @@ private fun InventorySortDropdownMenu(
 }
 
 /**
- * Encabezado de grupo de zona para la vista agrupada "Por Zonas".
- * Utiliza CircleShape explícito en el contenedor del icono y margen horizontal de 16.dp
- * sin recortes ni clips redondeados envolventes en el borde izquierdo.
+ * Encabezado de grupo de zona en una sola línea limpia para la vista agrupada "Por Zonas":
+ * icono relleno directo de 20.dp, título en negrita (16.sp), píldora de conteo y botón
+ * explícito "Contraer" / "Expandir" en ámbar con chevron animable (0f / 90f).
  */
 @Composable
 fun ZoneGroupHeader(
@@ -1753,24 +1815,14 @@ fun ZoneGroupHeader(
     val isUnassignedGroup = zoneName == "Cajas sin zona asignada"
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
-    val iconContainerColor = if (isUnassignedGroup) {
-        MaterialTheme.colorScheme.surfaceVariant
-    } else {
-        zoneColor.copy(alpha = if (isDarkTheme) 0.16f else 0.14f)
-    }
-    val iconBorderColor = if (isUnassignedGroup) {
-        MaterialTheme.colorScheme.outlineVariant
-    } else {
-        zoneColor.copy(alpha = if (isDarkTheme) 0.45f else 0.35f)
-    }
     val iconTintColor = if (isUnassignedGroup) {
         MaterialTheme.colorScheme.onSurfaceVariant
     } else {
         zoneColor
     }
 
-    val rotation by animateFloatAsState(
-        targetValue = if (isCollapsed) -90f else 0f,
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (isCollapsed) 0f else 90f,
         label = "zone_chevron_rotation"
     )
 
@@ -1789,93 +1841,76 @@ fun ZoneGroupHeader(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.weight(1f)
         ) {
-            Box(
+            Icon(
+                imageVector = if (isUnassignedGroup) {
+                    Icons.Default.Inventory2
+                } else {
+                    IconMapper.getZoneIcon(zoneEntity?.iconKey)
+                },
+                contentDescription = null,
+                tint = iconTintColor,
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(
-                        color = iconContainerColor,
-                        shape = CircleShape
-                    )
-                    .border(
-                        width = 1.dp,
-                        color = iconBorderColor,
-                        shape = CircleShape
-                    )
-                    .testTag("zone_group_icon_$zoneName"),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (isUnassignedGroup) {
-                        Icons.Default.Inventory2
-                    } else {
-                        IconMapper.getZoneIcon(zoneEntity?.iconKey)
-                    },
-                    contentDescription = null,
-                    tint = iconTintColor,
-                    modifier = Modifier.size(19.dp)
+                    .size(20.dp)
+                    .testTag("zone_group_icon_$zoneName")
+            )
+
+            Text(
+                text = zoneName,
+                style = MaterialTheme.typography.titleMedium,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+
+            Surface(
+                shape = CircleShape,
+                color = if (isDarkTheme) Color(0xFF1C1C1C) else MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(
+                    1.dp,
+                    if (isDarkTheme) Color(0xFF2A2A2A) else MaterialTheme.colorScheme.outlineVariant
                 )
-            }
-
-            Spacer(modifier = Modifier.width(10.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = zoneName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                    ) {
-                        Text(
-                            text = "$boxesCount ${if (boxesCount == 1) "caja" else "cajas"}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-                val zoneSubtitle = when {
-                    isUnassignedGroup -> "Cajas sin ubicación específica"
-                    !zoneEntity?.description.isNullOrBlank() -> zoneEntity!!.description
-                    boxesCount == 0 -> "Sin cajas asignadas todavía"
-                    else -> "$boxesCount ${if (boxesCount == 1) "caja en esta zona" else "cajas en esta zona"}"
-                }
+            ) {
                 Text(
-                    text = zoneSubtitle,
+                    text = "$boxesCount ${if (boxesCount == 1) "caja" else "cajas"}",
                     style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                 )
             }
         }
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        Icon(
-            imageVector = Icons.Default.ExpandMore,
-            contentDescription = if (isCollapsed) "Expandir" else "Contraer",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .size(20.dp)
-                .rotate(rotation)
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.testTag("zone_toggle_button_$zoneName")
+        ) {
+            Text(
+                text = if (isCollapsed) "Expandir" else "Contraer",
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = if (isCollapsed) "Expandir" else "Contraer",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .size(16.dp)
+                    .rotate(chevronRotation)
+            )
+        }
     }
 }
 

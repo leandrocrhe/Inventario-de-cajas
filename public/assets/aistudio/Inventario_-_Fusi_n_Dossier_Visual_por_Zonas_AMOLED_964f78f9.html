@@ -1,0 +1,564 @@
+<!DOCTYPE html><html class="h-full dark" lang="es"><head>
+  <meta charset="utf-8">
+  <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport">
+  <meta content="mobile_tab" name="shell-type">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+  <style data-stitch-css-vh="1dae4e9f74c8e48b===
+    @layer base {
+      html, body {
+        width: 100vw;
+        min-height: 100vh;
+        margin: 0;
+        padding: 0;
+        background-color: #000000;
+        color: #ECE0DA;
+      }
+      body {
+        overscroll-behavior: none;
+        font-family: &#39;Roboto Flex&#39;, sans-serif;
+      }
+      .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+      .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+    }
+    ::-webkit-scrollbar { display: none; }
+  ">
+    @layer base {
+      html, body {
+        width: 100vw;
+        min-height: 884px;
+        margin: 0;
+        padding: 0;
+        background-color: #000000;
+        color: #ECE0DA;
+      }
+      body {
+        overscroll-behavior: none;
+        font-family: 'Roboto Flex', sans-serif;
+      }
+      .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+      .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+    }
+    ::-webkit-scrollbar { display: none; }
+  </style>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "bg-amoled": "#000000",
+            "card-dossier": "#141414",
+            "card-dossier-hover": "#1a1a1a",
+            "border-subtle": "#262626",
+            "amber-accent": "#FFB77C",
+            "amber-container": "#4D2700",
+            "amber-container-text": "#FFDCC1",
+            "warm-sand": "#ECE0DA",
+            "muted-sand": "#A89F95",
+            "tag-purple": "#A855F7",
+            "tag-pink": "#EC4899",
+            "tag-amber": "#F59E0B",
+            "tag-blue": "#3B82F6",
+            "tag-teal": "#14B8A6",
+            "tag-green": "#10B981"
+          },
+          borderRadius: {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "2xl": "1.25rem",
+            "full": "9999px"
+          },
+          spacing: {
+            "margin": "1rem",
+            "space-sm": "0.5rem",
+            "gutter": "0.75rem",
+            "space-md": "0.75rem",
+            "space-xs": "0.25rem",
+            "space-xl": "1.5rem",
+            "space-lg": "1rem"
+          },
+          fontFamily: {
+            "title-md": ["Roboto Flex"],
+            "body-lg": ["Roboto Flex"],
+            "label-lg": ["Roboto Flex"],
+            "label-sm": ["Roboto Flex"],
+            "title-lg": ["Roboto Flex"],
+            "display-lg": ["Roboto Flex"],
+            "headline-md": ["Roboto Flex"],
+            "body-md": ["Roboto Flex"]
+          },
+          fontSize: {
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "500" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "fontWeight": "500" }],
+            "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.5px", "fontWeight": "500" }],
+            "title-lg": ["20px", { "lineHeight": "26px", "fontWeight": "700" }],
+            "display-lg": ["32px", { "lineHeight": "38px", "fontWeight": "700" }],
+            "headline-md": ["24px", { "lineHeight": "30px", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }]
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-black text-warm-sand flex flex-col min-h-full antialiased selection:bg-amber-container selection:text-amber-accent">
+
+  <!-- Cabecera Fija AMOLED con Tríada Unificada (36x36dp, gap 6dp, ancho 120dp) -->
+  <header class="fixed top-0 w-full z-50 pt-safe bg-black/90 backdrop-blur-xl border-b border-[#2C2622]/60 shadow-[0_1px_12px_rgba(0,0,0,0.8)]">
+    <div class="h-16 px-margin flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#241B14] border border-[#FFB77C]/20 flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[#FFB77C] text-[20px]">inventory_2</span>
+        </div>
+        <div class="flex flex-col min-w-0">
+          <h1 class="text-[16px] font-semibold text-white truncate leading-tight tracking-tight">Inventario de Cajas</h1>
+          <span class="text-[12px] text-[#A89F95] truncate">6 cajas · 7 objetos (11 uds)</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="open-view-config" aria-label="Cambiar vista y agrupación (Actual: Dossier)" class="w-9 h-9 flex items-center justify-center rounded-full bg-[#241B14] border border-[#FFB77C]/50 text-[#FFB77C] hover:bg-[#2E2319] transition-colors" onclick="toggleViewMenu()" title="Vista actual: Dossier (toca para cambiar)" type="button">
+          <span class="material-symbols-outlined text-[20px]">view_day</span>
+        </button>
+        <button aria-label="Buscar" class="w-9 h-9 flex items-center justify-center rounded-full bg-[#181512] border border-[#60A5FA]/40 text-[#60A5FA] hover:bg-[#1E2430] transition-colors" title="Buscar" type="button">
+          <span class="material-symbols-outlined text-[20px]">search</span>
+        </button>
+        <button aria-label="Filtros avanzados" class="w-9 h-9 flex items-center justify-center rounded-full bg-[#181512] border border-[#34D399]/40 text-[#34D399] hover:bg-[#162922] transition-colors" title="Filtros avanzados" type="button">
+          <span class="material-symbols-outlined text-[20px]">tune</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido Principal -->
+  <main class="flex flex-col relative w-full pb-28 min-h-[884px] bg-black pt-20" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="flex flex-col w-full px-margin gap-5 pt-1">
+
+      <!-- Barra de control de agrupación y orden -->
+      <section class="flex items-center justify-between gap-2 px-0.5">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="material-symbols-outlined text-[#FFB77C] text-[16px]">hub</span>
+          <span class="font-label-sm text-label-sm text-[#ECE0DA] truncate">Agrupación: <strong class="text-white font-medium">Por Zonas (3)</strong></span>
+        </div>
+        <button class="flex items-center gap-0.5 px-2.5 py-1 rounded-lg bg-[#181512] border border-[#2C2622] text-[#ECE0DA] hover:text-white font-label-sm text-label-sm transition-colors shrink-0" type="button">
+          <span>A-Z</span>
+          <span class="material-symbols-outlined text-[14px] text-[#FFB77C]">arrow_downward</span>
+        </button>
+      </section>
+
+      <!-- ZONA 1: ESTUDIO NORTE (Expandida) -->
+      <section class="flex flex-col gap-3">
+        <div class="flex items-center justify-between px-0.5">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="material-symbols-outlined text-tag-purple text-[20px] shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;">desk</span>
+            <h2 class="font-title-lg text-[16px] font-bold text-white tracking-wide truncate">Estudio Norte</h2>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#1C1C1C] text-[#A89F95] border border-[#2A2A2A] shrink-0">2 cajas</span>
+          </div>
+          <button class="zone-toggle flex items-center gap-1 text-xs text-amber-accent font-medium hover:text-[#FFDCC1] transition-colors shrink-0" data-target="zone-estudio" aria-expanded="true" type="button">
+            <span class="zone-toggle-label">Contraer</span>
+            <span class="material-symbols-outlined text-[16px] zone-chevron transition-transform duration-200 rotate-90">chevron_right</span>
+          </button>
+        </div>
+
+        <div id="zone-estudio" class="flex flex-col gap-3">
+          <!-- Tarjeta Dossier 1: Armario Estudio (Con portada 64dp + tira de objetos) -->
+          <article class="relative flex flex-col rounded-[20px] bg-[#141414] border border-[#262626] hover:border-tag-purple/60 active:scale-[0.99] transition-all overflow-hidden p-4 shadow-[0_4px_24px_rgba(0,0,0,0.8)]">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-start gap-3 min-w-0 flex-1">
+                <!-- Miniatura portada 64x64dp con código #BX-... -->
+                <div class="w-16 h-16 rounded-lg overflow-hidden shrink-0 bg-[#241B14] border border-[#2C2622] relative">
+                  <img alt="Armario Estudio" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDFTGPNV6YbTfx9FbpPDJ8IsnPvfrIiGeXhgstGFYJaDmUIcgQxsK_C2mKHN-h51h3jonOssXcSoljH5ChJUW7LgmMtkAWAxkkqOdJHx6JUjO2rs7cuTGysaDoSzvz7T1EPmtMQIbtFLEdFEcevS6tZCupa1zbsXgc5GPTN6yHx_cLKkQqw8DwwmjDwcfvB7Yi7H9ZvhTW0bpAW8_r1sJ9mmPmyFOU4xash6UTUeH03">
+                  <span class="absolute bottom-1 right-1 px-1 rounded bg-black/90 border border-[#2C2622] text-[#ECE0DA] font-label-sm text-[10px] font-medium">#BX-042</span>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 mb-1">
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider bg-tag-purple/20 text-[#D8B4FE] border border-tag-purple/40">CREATIVO</span>
+                  </div>
+                  <h3 class="text-[16px] font-bold text-white truncate leading-snug">Armario Estudio</h3>
+                  <p class="text-[12px] text-[#A89F95] truncate mt-0.5">Baldas superiores · Material diseño &amp; audio</p>
+                </div>
+              </div>
+              <button aria-label="Opciones de Armario Estudio" class="w-8 h-8 rounded-full bg-[#1C1C1C] text-[#A89F95] hover:text-white flex items-center justify-center border border-[#2A2A2A] transition-colors shrink-0" type="button">
+                <span class="material-symbols-outlined text-[18px]">more_vert</span>
+              </button>
+            </div>
+
+            <!-- Tira inferior: miniaturas circulares de objetos + estado -->
+            <div class="mt-3.5 pt-3 border-t border-[#1F1F1F] flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="flex -space-x-2 overflow-hidden items-center shrink-0">
+                  <img alt="Cámara Sony" class="inline-block h-9 w-9 rounded-full ring-2 ring-[#141414] object-cover bg-neutral-800" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAKxFD54tc28xYmnT97ORVR7HFis5UqGix91-C4IlpW34rM40qpgxMMm_yJdxDz6rNT4OK5DDjeziwgny7XH-WvTvyKkqwa8IWTUF0IBgSvqlzpgrhBqSeYbZxEPYOSnSmkvZe7kNA5RSOXhlRA1pXgOi-_iCuRwKNkKjQ93-FRIYTPB22lC_94UFTq5Miyj3C5hbPpoONukBG3YiO3GovFTcugXPW6vpkSuHgzbHsa">
+                  <img alt="Auriculares Estudio" class="inline-block h-9 w-9 rounded-full ring-2 ring-[#141414] object-cover bg-neutral-800" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAeYUk90g2_8FknxjsRir3RD_OWeUBAa_3zxdWWRmoXKSlVa85rhqlYEU3W7QrVYCRI86yh7IXEarQQZm_gdPAeI-LH57JKuq5P8T9h7BRF5anJKq9Jw4NJyQtIPuz4XG4TWVkPt0bMR4R-rw0_HmDMMh-Hfh5wBIsaZhVUcDEQLPpP-ppAHoR-7lHxkG84bvGmhbzUOoxhKEeKxxGogBJnzdg-h6YFi4o7fvkD0XqR">
+                  <img alt="Lente 50mm" class="inline-block h-9 w-9 rounded-full ring-2 ring-[#141414] object-cover bg-neutral-800" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBZSkebsKBxvCkoJ5Y5DtljfyBEErv01G786mCpu-3bvqWEQs4TAEhDcPp7zhbIZymkZWAHSFNCrG9UaP202cx4E6FVZUVC9Ag9GEAtzffOcgahFvTFRuouLnQxTd28teUMz1a_YZL-BUZlLWkbBowI_64a1p3j7TCHbupn_u4_AcppqzbL183ms43ISkuHP0ZZ1o3jtg4TAT6LU8thqnyqUsruKThbsfZ5atOBn_6s">
+                  <span class="flex items-center justify-center h-9 w-9 rounded-full ring-2 ring-[#141414] bg-[#222222] text-[11px] font-bold text-amber-accent border border-[#333333]">+4</span>
+                </div>
+                <div class="flex flex-col ml-1 min-w-0">
+                  <span class="text-xs font-semibold text-warm-sand leading-none">7 objetos</span>
+                  <span class="text-[10px] text-[#A89F95] leading-tight mt-0.5">1 sub-caja</span>
+                </div>
+              </div>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#1C2618] text-[#86EFAC] border border-[#2E4822] shrink-0">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#4ADE80]"></span>
+                <span>Completa</span>
+              </span>
+            </div>
+          </article>
+
+          <!-- Tarjeta Dossier 2: Cables & Conexiones (Sin foto de portada -> fallback icono categoría; con tira de objetos abajo) -->
+          <article class="relative flex flex-col rounded-[20px] bg-[#141414] border border-[#262626] hover:border-tag-blue/60 active:scale-[0.99] transition-all overflow-hidden p-4 shadow-[0_4px_24px_rgba(0,0,0,0.8)]">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-start gap-3 min-w-0 flex-1">
+                <!-- Fallback limpio sin foto de portada -->
+                <div class="w-16 h-16 rounded-lg overflow-hidden shrink-0 bg-[#1B2230] border border-tag-blue/30 flex items-center justify-center text-tag-blue relative">
+                  <span class="material-symbols-outlined text-[28px]" style="font-variation-settings: &#39;FILL&#39; 1;">cable</span>
+                  <span class="absolute bottom-1 right-1 px-1 rounded bg-black/90 border border-[#2C2622] text-[#ECE0DA] font-label-sm text-[10px] font-medium">#BX-019</span>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 mb-1">
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider bg-tag-blue/20 text-[#93C5FD] border border-tag-blue/40">TECH</span>
+                  </div>
+                  <h3 class="text-[16px] font-bold text-white truncate leading-snug">Cables &amp; Conexiones</h3>
+                  <p class="text-[12px] text-[#A89F95] truncate mt-0.5">Mesa Auxiliar · Adaptadores, USB-C, HDMI</p>
+                </div>
+              </div>
+              <button aria-label="Opciones de Cables" class="w-8 h-8 rounded-full bg-[#1C1C1C] text-[#A89F95] hover:text-white flex items-center justify-center border border-[#2A2A2A] transition-colors shrink-0" type="button">
+                <span class="material-symbols-outlined text-[18px]">more_vert</span>
+              </button>
+            </div>
+
+            <div class="mt-3.5 pt-3 border-t border-[#1F1F1F] flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="flex -space-x-2 overflow-hidden items-center shrink-0">
+                  <img alt="Cables USB" class="inline-block h-9 w-9 rounded-full ring-2 ring-[#141414] object-cover bg-neutral-800" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB5Kj3LSvZp3E6Y0Hu29vykh9dEJG9odV_IB1GHkzT6sFK5LOtOeTfC0mpJk9H-bLu3-hNYySIer-BEu3SKeySDMLkTgwplmmrwCh_jmbaFfnCrZB7uTUAgTbCukbzFZgrrAmQiwv4iUeavR8FCaKOZqJHKutpnit2SeHsRT5Gi7jifnAeM4u-Q2S801HODrrTFPa_mUHqj-VM425o_VRUstkV3QIdFqzgmUIucMfd0">
+                  <img alt="Hub Thunderbolt" class="inline-block h-9 w-9 rounded-full ring-2 ring-[#141414] object-cover bg-neutral-800" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCwGG9MFpf9WwOu3ZL75k0krKqy0zmCxgDHtUmYyhb6dKdw-vfqp2ESIxPkF6yXFeuwky8u7PnsVcimaBUZgTjxQ5u4JVSB6nWrkavZ6G3T3w0uiDcFhDO02YaUUVZARTNOhpWsPT03wIq7PbMPu-yzaAeDpwnzjFZx0F7TkKpludARadErqEvSQraw5LIcw0Ud9MSVfktD-h9jViPmlQ0CW0tZBw4eUwfrq77nf1DW">
+                  <span class="flex items-center justify-center h-9 w-9 rounded-full ring-2 ring-[#141414] bg-[#222222] text-[11px] font-bold text-warm-sand border border-[#333333]">+12</span>
+                </div>
+                <div class="flex flex-col ml-1 min-w-0">
+                  <span class="text-xs font-semibold text-warm-sand leading-none">14 objetos</span>
+                  <span class="text-[10px] text-[#A89F95] leading-tight mt-0.5">0 sub-cajas</span>
+                </div>
+              </div>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#2B1B15] text-[#FF9E80] border border-[#592F1F] shrink-0">
+                <span class="material-symbols-outlined text-[12px]">schedule</span>
+                <span>1 en préstamo</span>
+              </span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ZONA 2: TRASTERO PRINCIPAL (Expandida) -->
+      <section class="flex flex-col gap-3">
+        <div class="flex items-center justify-between px-0.5">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="material-symbols-outlined text-tag-amber text-[20px] shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;">warehouse</span>
+            <h2 class="font-title-lg text-[16px] font-bold text-white tracking-wide truncate">Trastero Principal</h2>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#1C1C1C] text-[#A89F95] border border-[#2A2A2A] shrink-0">2 cajas</span>
+          </div>
+          <button class="zone-toggle flex items-center gap-1 text-xs text-amber-accent font-medium hover:text-[#FFDCC1] transition-colors shrink-0" data-target="zone-trastero" aria-expanded="true" type="button">
+            <span class="zone-toggle-label">Contraer</span>
+            <span class="material-symbols-outlined text-[16px] zone-chevron transition-transform duration-200 rotate-90">chevron_right</span>
+          </button>
+        </div>
+
+        <div id="zone-trastero" class="flex flex-col gap-3">
+          <!-- Tarjeta Dossier 3: Caja de Herramientas -->
+          <article class="relative flex flex-col rounded-[20px] bg-[#141414] border border-[#262626] hover:border-tag-amber/60 active:scale-[0.99] transition-all overflow-hidden p-4 shadow-[0_4px_24px_rgba(0,0,0,0.8)]">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-start gap-3 min-w-0 flex-1">
+                <div class="w-16 h-16 rounded-lg overflow-hidden shrink-0 bg-[#241B14] border border-[#2C2622] relative">
+                  <img alt="Caja de Herramientas" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDjYcM8cqhqWkc4hJ4withbOCDjP_CBGQWUAoVzmU4FlRnMIcsA_FEfTQ6dqs9I3-wjxC0Ca738lHlnJ3ousfKs3ZMdVNJCMP7Iv5l5qQJjCAb30l87yadtcNl9Ok43Xkk3Azv4cIKtUUSJAsv11Z6-CpDrkCwTYu7rPCBMdWaJg7M40kEfQw8tb_QKJr9ELuqg0JrbsULxNojcU4Cz2ZW1enIxj437grbcLAoJ0RaH">
+                  <span class="absolute bottom-1 right-1 px-1 rounded bg-black/90 border border-[#2C2622] text-[#ECE0DA] font-label-sm text-[10px] font-medium">#BX-088</span>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 mb-1">
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider bg-tag-amber/20 text-tag-amber border border-tag-amber/40">TALLER</span>
+                  </div>
+                  <h3 class="text-[16px] font-bold text-white truncate leading-snug">Caja de Herramientas</h3>
+                  <p class="text-[12px] text-[#A89F95] truncate mt-0.5">Estantería Metálica B2 · Taladro, llaves &amp; tornillería</p>
+                </div>
+              </div>
+              <button aria-label="Opciones de Herramientas" class="w-8 h-8 rounded-full bg-[#1C1C1C] text-[#A89F95] hover:text-white flex items-center justify-center border border-[#2A2A2A] transition-colors shrink-0" type="button">
+                <span class="material-symbols-outlined text-[18px]">more_vert</span>
+              </button>
+            </div>
+
+            <div class="mt-3.5 pt-3 border-t border-[#1F1F1F] flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="flex -space-x-2 overflow-hidden items-center shrink-0">
+                  <img alt="Taladro Inalámbrico" class="inline-block h-9 w-9 rounded-full ring-2 ring-[#141414] object-cover bg-neutral-800" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDoVEkclDKMb9BTfFCYSmvHONVR1nJWJVBpdwojrk5lX3Q1LdlZB87Kyr3Wbg9GjWgXTbY2d8zaT_WiBdT9SeU3CsdK1N1JoCKmLngcWSbHYIt_-fKzgsAN7E_4d5dYg0YhU8CN74VEpk-acfTPbZN4sU7kAcwEsVjIXMmMznjpnVZO9iFnqsOOsqkMjIHbKD4mnIGZCxOygEeQ0Ee4Cu7ZIyHUGhUKWTlOdWE8EMOv">
+                  <img alt="Juego Llaves" class="inline-block h-9 w-9 rounded-full ring-2 ring-[#141414] object-cover bg-neutral-800" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAOfVpVHE0GxffghoB16RR893cgQrvrAhdNU4PCz9Sedy6ulaQURu7h5gU0NbaklpA9madN42RvGhL8reRtTtpvU18YTjDOdpck80b9PDIBoQUugU4G77xHCmAGJnQEcL5Cm9aF3b1C-GTG1RicUneg1fWuLMrKKrU05T80cWUQ3eV2xfQV9w7UuStYm7PrIbP3hiwftmhuXCCDV_C1bAk3B06RsC1NjmiWOoXIpzcP">
+                  <span class="flex items-center justify-center h-9 w-9 rounded-full ring-2 ring-[#141414] bg-[#222222] text-[11px] font-bold text-amber-accent border border-[#333333]">+3</span>
+                </div>
+                <div class="flex flex-col ml-1 min-w-0">
+                  <span class="text-xs font-semibold text-warm-sand leading-none">5 objetos</span>
+                  <span class="text-[10px] text-[#A89F95] leading-tight mt-0.5">0 sub-cajas</span>
+                </div>
+              </div>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#261E14] text-amber-accent border border-amber-accent/30 shrink-0">
+                <span class="material-symbols-outlined text-[12px]">build</span>
+                <span>Uso frecuente</span>
+              </span>
+            </div>
+          </article>
+
+          <!-- Tarjeta Dossier 4: Documentación Antigua (Sin fotos en objetos -> sin tira vacía, solo conteo limpio) -->
+          <article class="relative flex flex-col rounded-[20px] bg-[#141414] border border-[#262626] hover:border-tag-teal/60 active:scale-[0.99] transition-all overflow-hidden p-4 shadow-[0_4px_24px_rgba(0,0,0,0.8)]">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-start gap-3 min-w-0 flex-1">
+                <div class="w-16 h-16 rounded-lg overflow-hidden shrink-0 bg-[#122624] border border-tag-teal/30 flex items-center justify-center text-tag-teal relative">
+                  <span class="material-symbols-outlined text-[28px]" style="font-variation-settings: &#39;FILL&#39; 1;">folder_zip</span>
+                  <span class="absolute bottom-1 right-1 px-1 rounded bg-black/90 border border-[#2C2622] text-[#ECE0DA] font-label-sm text-[10px] font-medium">#BX-012</span>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 mb-1">
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider bg-tag-teal/20 text-tag-teal border border-tag-teal/40">ARCHIVO</span>
+                  </div>
+                  <h3 class="text-[16px] font-bold text-white truncate leading-snug">Documentación Antigua</h3>
+                  <p class="text-[12px] text-[#A89F95] truncate mt-0.5">Balda Superior · Contratos 2018-2022, escrituras</p>
+                </div>
+              </div>
+              <button aria-label="Opciones de Documentación" class="w-8 h-8 rounded-full bg-[#1C1C1C] text-[#A89F95] hover:text-white flex items-center justify-center border border-[#2A2A2A] transition-colors shrink-0" type="button">
+                <span class="material-symbols-outlined text-[18px]">more_vert</span>
+              </button>
+            </div>
+
+            <div class="mt-3.5 pt-3 border-t border-[#1F1F1F] flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="w-8 h-8 rounded-full bg-[#1C1C1C] border border-[#2A2A2A] flex items-center justify-center text-[#A89F95] shrink-0">
+                  <span class="material-symbols-outlined text-[16px]">description</span>
+                </div>
+                <div class="flex flex-col min-w-0">
+                  <span class="text-xs font-semibold text-warm-sand leading-none">52 documentos</span>
+                  <span class="text-[10px] text-[#A89F95] leading-tight mt-0.5">2 sub-cajas · Sin fotos</span>
+                </div>
+              </div>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#1C1C1C] text-[#A89F95] border border-[#2A2A2A] shrink-0">
+                <span>Balda sup.</span>
+              </span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ZONA 3: DORMITORIO PRINCIPAL (Contraída por defecto para mostrar ambos estados del botón Expandir/Contraer) -->
+      <section class="flex flex-col gap-3 pb-6">
+        <div class="flex items-center justify-between px-0.5">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="material-symbols-outlined text-tag-pink text-[20px] shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;">bed</span>
+            <h2 class="font-title-lg text-[16px] font-bold text-white tracking-wide truncate">Dormitorio Principal</h2>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#1C1C1C] text-[#A89F95] border border-[#2A2A2A] shrink-0">1 caja</span>
+          </div>
+          <button class="zone-toggle flex items-center gap-1 text-xs text-amber-accent font-medium hover:text-[#FFDCC1] transition-colors shrink-0" data-target="zone-dormitorio" aria-expanded="false" type="button">
+            <span class="zone-toggle-label">Expandir</span>
+            <span class="material-symbols-outlined text-[16px] zone-chevron transition-transform duration-200">chevron_right</span>
+          </button>
+        </div>
+
+        <div id="zone-dormitorio" class="hidden flex-col gap-3">
+          <!-- Tarjeta Dossier 5: Ropa Temporada Invierno -->
+          <article class="relative flex flex-col rounded-[20px] bg-[#141414] border border-[#262626] hover:border-tag-pink/60 active:scale-[0.99] transition-all overflow-hidden p-4 shadow-[0_4px_24px_rgba(0,0,0,0.8)]">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-start gap-3 min-w-0 flex-1">
+                <div class="w-16 h-16 rounded-lg overflow-hidden shrink-0 bg-[#241B14] border border-[#2C2622] relative">
+                  <img alt="Ropa Temporada Invierno" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDfFlTeT4PTaWuSYt2hJYfgGzpHr0bSwymi4Yo5vmNuCCCjBElpbkMe5DMqfY50ln4o4_-WsGq84xe3pbbdVLtAFgRSYbOHNZHwwYfvTqGYNKvLFaMs3b94Vzvmfo3gAAVFXZn5_oZdvjREQTm6kxahSKZcSEMorB81R3moV7nVlHDKLxoLtyufnN36BbMmDaREb5pwazp_emDbU1N8OmJSEkwP01Uh5UsAS6EHHIOV">
+                  <span class="absolute bottom-1 right-1 px-1 rounded bg-black/90 border border-[#2C2622] text-[#ECE0DA] font-label-sm text-[10px] font-medium">#BX-003</span>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 mb-1">
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider bg-tag-pink/20 text-tag-pink border border-tag-pink/40">TEXTIL</span>
+                  </div>
+                  <h3 class="text-[16px] font-bold text-white truncate leading-snug">Ropa Temporada Invierno</h3>
+                  <p class="text-[12px] text-[#A89F95] truncate mt-0.5">Altillo Armario · Abrigos de lana y bufandas</p>
+                </div>
+              </div>
+              <button aria-label="Opciones de Ropa" class="w-8 h-8 rounded-full bg-[#1C1C1C] text-[#A89F95] hover:text-white flex items-center justify-center border border-[#2A2A2A] transition-colors shrink-0" type="button">
+                <span class="material-symbols-outlined text-[18px]">more_vert</span>
+              </button>
+            </div>
+
+            <div class="mt-3.5 pt-3 border-t border-[#1F1F1F] flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="flex -space-x-2 overflow-hidden items-center shrink-0">
+                  <img alt="Abrigo" class="inline-block h-9 w-9 rounded-full ring-2 ring-[#141414] object-cover bg-neutral-800" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBWFOqRgOFtqa4Ua2YyQGZcXrMaDBeGq9FuW7QUb9hkdT5AdWHHPnZm1Ab4Po7DQoFinuq_qAUeIRZCakSQ6YaY7sNHwlTcG32U07CGPGbSea8-AniAFLKTAgmM55SSbOfYGyLw8cHlW7Bsp_J5eu4msgEvN-JFQ1vp2KqgTzy4Z4LAmUMZYMhJixXXLRjUgHGPZhsh6tTo40asvHs26SZMZA2nLo_kfP5AZgZ1fLoq">
+                  <img alt="Bufanda" class="inline-block h-9 w-9 rounded-full ring-2 ring-[#141414] object-cover bg-neutral-800" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD-VFiiEI--YeSHbr_gmMWiYdIRamh-TgAjKtmbFYlbgqW5q-1dWMnv2Udm8H2KyI3wnTUyXUTHerF_Ow7KSeo3TBx76bHxW6mNxI0Ge4_a1wPOGtu5tFbq8A2eHKGQFGjXXbwr7uHvzGdyW8pKg7dAkHChtWF5HW5XC5j1VwGx4NwoD6wxy57l0MFQbyqY4v-RzDRMzOu7So3CLSscO46qo1D_XfY-yIhQlobYqaZa">
+                  <span class="flex items-center justify-center h-9 w-9 rounded-full ring-2 ring-[#141414] bg-[#222222] text-[11px] font-bold text-warm-sand border border-[#333333]">+2</span>
+                </div>
+                <div class="flex flex-col ml-1 min-w-0">
+                  <span class="text-xs font-semibold text-warm-sand leading-none">2 objetos</span>
+                  <span class="text-[10px] text-[#A89F95] leading-tight mt-0.5">0 sub-cajas</span>
+                </div>
+              </div>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#261520] text-tag-pink border border-tag-pink/30 shrink-0">
+                <span class="material-symbols-outlined text-[12px]">lock_clock</span>
+                <span>Temporada</span>
+              </span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- FAB Flotante Extendido en Ámbar -->
+  <div class="fixed bottom-20 right-margin z-40 pb-safe">
+    <button aria-label="Crear nueva caja" class="h-13 px-5 py-3 rounded-2xl bg-amber-accent text-black flex items-center gap-2 shadow-[0_8px_25px_rgba(255,183,124,0.35)] hover:bg-[#ffc596] active:scale-95 transition-all font-bold tracking-tight" type="button">
+      <span class="material-symbols-outlined text-[22px] font-bold">add_box</span>
+      <span class="text-sm font-bold tracking-normal">Nueva Caja</span>
+    </button>
+  </div>
+
+  <!-- Barra de Navegación Inferior M3 en Negro Puro AMOLED -->
+  <nav class="fixed bottom-0 inset-x-0 z-50 pb-safe bg-black/95 backdrop-blur-xl border-t border-[#1C1C1C] shadow-[0_-4px_20px_rgba(0,0,0,0.9)]">
+    <div class="flex justify-around items-center h-16 px-space-sm">
+      <a aria-current="page" class="flex flex-col items-center justify-center gap-1 min-w-[56px] h-14 text-amber-accent font-semibold transition-colors" data-path="cajas" href="#">
+        <div class="w-12 h-7 rounded-full bg-amber-accent/20 flex items-center justify-center">
+          <span class="material-symbols-outlined text-[20px] text-amber-accent" style="font-variation-settings: &#39;FILL&#39; 1;">inventory_2</span>
+        </div>
+        <span class="text-[11px] tracking-tight">Cajas</span>
+      </a>
+      <a class="flex flex-col items-center justify-center gap-1 min-w-[56px] h-14 text-[#A89F95] hover:text-white transition-colors" data-path="zonas" href="#">
+        <div class="w-12 h-7 rounded-full flex items-center justify-center">
+          <span class="material-symbols-outlined text-[20px]">grid_view</span>
+        </div>
+        <span class="text-[11px] tracking-tight">Zonas</span>
+      </a>
+      <a class="flex flex-col items-center justify-center gap-1 min-w-[56px] h-14 text-[#A89F95] hover:text-white transition-colors" data-path="prestamos" href="#">
+        <div class="w-12 h-7 rounded-full flex items-center justify-center relative">
+          <span class="material-symbols-outlined text-[20px]">swap_horiz</span>
+          <span class="absolute -top-1 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-amber-accent text-black font-bold text-[10px] flex items-center justify-center shadow-sm leading-none">1</span>
+        </div>
+        <span class="text-[11px] tracking-tight">Préstamos</span>
+      </a>
+      <a class="flex flex-col items-center justify-center gap-1 min-w-[56px] h-14 text-[#A89F95] hover:text-white transition-colors" data-path="ajustes" href="#">
+        <div class="w-12 h-7 rounded-full flex items-center justify-center">
+          <span class="material-symbols-outlined text-[20px]">settings</span>
+        </div>
+        <span class="text-[11px] tracking-tight">Ajustes</span>
+      </a>
+    </div>
+  </nav>
+
+  <!-- Popover Configuración de Vista -->
+  <div class="fixed inset-0 z-50 hidden flex-col items-end px-margin pt-16 pointer-events-auto transition-opacity duration-200" id="view-popover-container">
+    <div class="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity" onclick="toggleViewMenu()"></div>
+    <div class="relative w-full max-w-[330px] mt-2 bg-[#141210] border border-[#2C2622] rounded-2xl shadow-[0_16px_36px_rgba(0,0,0,0.9)] p-3.5 z-10 flex flex-col gap-3">
+      <div class="flex items-center justify-between px-1">
+        <span class="font-label-sm text-label-sm text-[#FFB77C] font-semibold tracking-wider flex items-center gap-1.5 uppercase">
+          <span class="material-symbols-outlined text-[16px]">tune</span> Configuración de Vista
+        </span>
+        <button aria-label="Cerrar vista" class="w-6 h-6 rounded-full bg-[#201B16] text-[#A89F95] flex items-center justify-center hover:text-white transition-colors" onclick="toggleViewMenu()" type="button">
+          <span class="material-symbols-outlined text-[14px]">close</span>
+        </button>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <div class="flex items-center justify-between px-1">
+          <span class="font-label-sm text-label-sm text-[#A89F95] uppercase tracking-wider font-semibold">Agrupación</span>
+          <span class="font-label-sm text-label-sm text-[#FFB77C]/90 font-medium">Activa: Por Zonas</span>
+        </div>
+        <div class="flex items-center p-1 rounded-xl bg-[#201B16] gap-1">
+          <button class="flex-1 py-1.5 px-2 rounded-lg text-center font-label-sm text-label-sm font-semibold bg-[#FFB77C] text-[#2F1500] shadow-sm flex items-center justify-center gap-1.5" onclick="toggleViewMenu()" type="button">
+            <span class="material-symbols-outlined text-[15px]">location_on</span><span>Por Zonas (3)</span>
+          </button>
+          <button class="flex-1 py-1.5 px-2 rounded-lg text-center font-label-sm text-label-sm text-[#ECE0DA] hover:text-white hover:bg-[#2A231D] transition-all flex items-center justify-center gap-1.5" onclick="toggleViewMenu()" type="button">
+            <span class="material-symbols-outlined text-[15px]">inventory_2</span><span>Todas las Cajas (6)</span>
+          </button>
+        </div>
+      </div>
+      <div class="h-[1px] w-full bg-[#2A231D] my-0.5"></div>
+      <div class="flex flex-col gap-1.5">
+        <span class="font-label-sm text-label-sm text-[#A89F95] uppercase tracking-wider font-semibold px-1">Formato Visual</span>
+        <div class="flex flex-col gap-1">
+          <button class="w-full flex items-center gap-3 p-2 rounded-xl text-left bg-[#FFB77C]/15 transition-colors" onclick="toggleViewMenu()" type="button">
+            <div class="w-8 h-8 rounded-lg bg-[#FFB77C] text-[#2F1500] flex items-center justify-center shrink-0 font-bold shadow-sm">
+              <span class="material-symbols-outlined text-[18px]">view_day</span>
+            </div>
+            <div class="flex flex-col min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="font-title-md text-title-md text-[#FFB77C] font-semibold leading-tight">Dossier Visual</span>
+                <span class="px-1.5 py-0.2 rounded-full bg-[#FFB77C]/20 text-[#FFB77C] text-[10px] font-semibold">Activa</span>
+              </div>
+              <span class="font-label-sm text-label-sm text-[#ECE0DA]/80 truncate">Tarjetas expandidas por zona</span>
+            </div>
+            <div class="w-4 h-4 rounded-full bg-[#FFB77C] text-[#2F1500] flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[12px] font-bold">check</span>
+            </div>
+          </button>
+          <button class="w-full flex items-center gap-3 p-2 rounded-xl text-left hover:bg-[#201B16] transition-colors group" onclick="toggleViewMenu()" type="button">
+            <div class="w-8 h-8 rounded-lg bg-[#201B16] text-[#A89F95] group-hover:text-white flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]">grid_view</span>
+            </div>
+            <div class="flex flex-col min-w-0 flex-1">
+              <span class="font-title-md text-title-md text-[#ECE0DA] group-hover:text-white leading-tight">Cuadrícula Fotos</span>
+              <span class="font-label-sm text-label-sm text-[#A89F95] truncate">2 columnas con foto y etiquetas</span>
+            </div>
+            <div class="w-4 h-4 rounded-full bg-[#2A231D] flex items-center justify-center shrink-0"></div>
+          </button>
+          <button class="w-full flex items-center gap-3 p-2 rounded-xl text-left hover:bg-[#201B16] transition-colors group" onclick="toggleViewMenu()" type="button">
+            <div class="w-8 h-8 rounded-lg bg-[#201B16] text-[#A89F95] group-hover:text-white flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[18px]">format_list_bulleted</span>
+            </div>
+            <div class="flex flex-col min-w-0 flex-1">
+              <span class="font-title-md text-title-md text-[#ECE0DA] group-hover:text-white leading-tight">Lista Densa</span>
+              <span class="font-label-sm text-label-sm text-[#A89F95] truncate">Escaneo rápido y compacto</span>
+            </div>
+            <div class="w-4 h-4 rounded-full bg-[#2A231D] flex items-center justify-center shrink-0"></div>
+          </button>
+        </div>
+      </div>
+      <div class="flex items-center justify-between pt-1 px-1">
+        <span class="font-label-sm text-label-sm text-[#A89F95]">3 Zonas · 6 Cajas</span>
+        <span class="font-label-sm text-label-sm text-[#A89F95]/70">Aplicación inmediata</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function toggleViewMenu() {
+      const popover = document.getElementById('view-popover-container');
+      if (!popover) return;
+      if (popover.classList.contains('hidden')) {
+        popover.classList.remove('hidden');
+        popover.classList.add('flex');
+      } else {
+        popover.classList.add('hidden');
+        popover.classList.remove('flex');
+      }
+    }
+
+    (function () {
+      const toggles = document.querySelectorAll('.zone-toggle');
+      toggles.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-target');
+          const content = document.getElementById(targetId);
+          const label = btn.querySelector('.zone-toggle-label');
+          const chevron = btn.querySelector('.zone-chevron');
+          if (!content) return;
+
+          const isHidden = content.classList.contains('hidden');
+          if (isHidden) {
+            content.classList.remove('hidden');
+            content.classList.add('flex');
+            btn.setAttribute('aria-expanded', 'true');
+            if (label) label.textContent = 'Contraer';
+            if (chevron) chevron.classList.add('rotate-90');
+          } else {
+            content.classList.add('hidden');
+            content.classList.remove('flex');
+            btn.setAttribute('aria-expanded', 'false');
+            if (label) label.textContent = 'Expandir';
+            if (chevron) chevron.classList.remove('rotate-90');
+          }
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

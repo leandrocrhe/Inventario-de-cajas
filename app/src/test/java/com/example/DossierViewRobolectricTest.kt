@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -26,9 +27,11 @@ import com.example.data.local.entity.BoxEntity
 import com.example.data.local.entity.ItemEntity
 import com.example.data.local.entity.ZoneEntity
 import com.example.data.repository.InventoryRepository
+import com.example.domain.model.BoxDisplayFormat
 import com.example.domain.model.BoxGroupingMode
 import com.example.domain.model.InventorySortOption
 import com.example.presentation.InventoryViewModel
+import com.example.presentation.MainInventoryScreen
 import com.example.presentation.ZoneGroupHeader
 import com.example.presentation.components.BoxDossierCard
 import com.example.presentation.components.formatBoxCode
@@ -182,7 +185,7 @@ class DossierViewRobolectricTest {
     }
 
     @Test
-    fun dossierTodasLasCajasRespectsThreeTierThumbnailPriorityAndCodeChip() {
+    fun dossierUnifiedTopThumbnailUsesBoxPhotoOrCategoryIconAndNeverItemPhotos() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val cacheDir = java.io.File(context.cacheDir, "dossier_test_imgs").apply { mkdirs() }
         fun createTestPngUri(name: String): String {
@@ -248,8 +251,8 @@ class DossierViewRobolectricTest {
                     )
                     BoxDossierCard(
                         boxWithDetails = boxWithItemOnly,
-                        groupingMode = BoxGroupingMode.TODAS_LAS_CAJAS,
-                        showZoneChip = true,
+                        groupingMode = BoxGroupingMode.POR_ZONAS,
+                        showZoneChip = false,
                         onClick = {},
                         onMove = {},
                         onEdit = {},
@@ -257,8 +260,8 @@ class DossierViewRobolectricTest {
                     )
                     BoxDossierCard(
                         boxWithDetails = boxNoPhotos,
-                        groupingMode = BoxGroupingMode.TODAS_LAS_CAJAS,
-                        showZoneChip = true,
+                        groupingMode = BoxGroupingMode.POR_ZONAS,
+                        showZoneChip = false,
                         onClick = {},
                         onMove = {},
                         onEdit = {},
@@ -267,41 +270,46 @@ class DossierViewRobolectricTest {
                 }
             }
         }
+        composeTestRule.waitForIdle()
 
-        // Priority 1: Box photo wins over item photo in 64.dp x 64.dp thumbnail
+        // Box with cover photo shows 64dp cover thumbnail + #BX code + bottom item strip
         composeTestRule.onNodeWithTag("box_dossier_thumbnail_b_cover", useUnmergedTree = true)
             .assertExists()
             .assertWidthIsEqualTo(64.dp)
             .assertHeightIsEqualTo(64.dp)
         composeTestRule.onNodeWithTag("box_dossier_thumb_box_b_cover", useUnmergedTree = true).assertExists()
-        composeTestRule.onAllNodesWithTag("box_dossier_thumb_item_b_cover", useUnmergedTree = true).assertCountEquals(0)
         composeTestRule.onNodeWithTag("box_code_badge_b_cover", useUnmergedTree = true).assertExists()
         composeTestRule.onNodeWithText(formatBoxCode("b_cover"), useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("box_miniatures_b_cover", useUnmergedTree = true).assertExists()
 
-        // Priority 2: First item photo when box photo is absent
+        // Box without cover photo (even with item photos) falls back to category icon in 64dp slot;
+        // item photos appear exclusively in the bottom strip
         composeTestRule.onNodeWithTag("box_dossier_thumbnail_b_item", useUnmergedTree = true)
             .assertExists()
             .assertWidthIsEqualTo(64.dp)
             .assertHeightIsEqualTo(64.dp)
-        composeTestRule.onNodeWithTag("box_dossier_thumb_item_b_item", useUnmergedTree = true).assertExists()
         composeTestRule.onAllNodesWithTag("box_dossier_thumb_box_b_item", useUnmergedTree = true).assertCountEquals(0)
+        composeTestRule.onNodeWithTag("box_dossier_fallback_icon_b_item", useUnmergedTree = true).assertExists()
         composeTestRule.onNodeWithTag("box_code_badge_b_item", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("box_miniatures_b_item", useUnmergedTree = true).assertExists()
 
-        // Priority 3: Warm icon fallback when neither box nor item has photos
+        // Box with neither cover nor item photos shows 64dp icon fallback + bottom 32dp Sin fotos indicator
         composeTestRule.onNodeWithTag("box_dossier_thumbnail_b_empty", useUnmergedTree = true)
             .assertExists()
             .assertWidthIsEqualTo(64.dp)
             .assertHeightIsEqualTo(64.dp)
         composeTestRule.onNodeWithTag("box_dossier_fallback_icon_b_empty", useUnmergedTree = true).assertExists()
         composeTestRule.onNodeWithTag("box_code_badge_b_empty", useUnmergedTree = true).assertExists()
-
-        // Never renders bottom circle strip in TODAS_LAS_CAJAS mode
-        composeTestRule.onAllNodesWithTag("box_miniatures_b_cover", useUnmergedTree = true).assertCountEquals(0)
-        composeTestRule.onAllNodesWithTag("box_miniatures_b_item", useUnmergedTree = true).assertCountEquals(0)
+        composeTestRule.onAllNodesWithTag("box_miniatures_b_empty", useUnmergedTree = true).assertCountEquals(0)
+        composeTestRule.onNodeWithTag("box_no_photos_icon_b_empty", useUnmergedTree = true)
+            .assertExists()
+            .assertWidthIsEqualTo(32.dp)
+            .assertHeightIsEqualTo(32.dp)
+        composeTestRule.onNodeWithText("1 subcaja · Sin fotos", useUnmergedTree = true).assertExists()
     }
 
     @Test
-    fun dossierPorZonasShowsCirclesOnlyWhenItemPhotosExistAndHidesStripOtherwise() {
+    fun dossierPorZonasShows36DpItemStripWithNeutralPlusNAndSinFotosFallback() {
         val boxWith5ItemPhotos = BoxWithDetails(
             box = BoxEntity(
                 id = "z_photos",
@@ -322,7 +330,7 @@ class DossierViewRobolectricTest {
                 iconName = "folder",
                 zone = "Estudio"
             ),
-            childBoxesCount = 0,
+            childBoxesCount = 2,
             itemsCount = 3,
             itemPhotoUris = emptyList()
         )
@@ -333,6 +341,7 @@ class DossierViewRobolectricTest {
                     BoxDossierCard(
                         boxWithDetails = boxWith5ItemPhotos,
                         groupingMode = BoxGroupingMode.POR_ZONAS,
+                        loanedCount = 1,
                         showZoneChip = false,
                         onClick = {},
                         onMove = {},
@@ -354,6 +363,7 @@ class DossierViewRobolectricTest {
                                 box = boxWith5ItemPhotos.box.copy(id = "z_photos_dark")
                             ),
                             groupingMode = BoxGroupingMode.POR_ZONAS,
+                            loanedCount = 1,
                             showZoneChip = false,
                             onClick = {},
                             onMove = {},
@@ -364,17 +374,18 @@ class DossierViewRobolectricTest {
                 }
             }
         }
+        composeTestRule.waitForIdle()
 
-        // Top badge is 48dp category icon badge in POR_ZONAS
-        composeTestRule.onNodeWithTag("box_icon_badge_z_photos", useUnmergedTree = true)
+        // Top thumbnail in POR_ZONAS is unified 64dp x 64dp with #BX-... badge inside
+        composeTestRule.onNodeWithTag("box_dossier_thumbnail_z_photos", useUnmergedTree = true)
             .assertExists()
-            .assertWidthIsEqualTo(48.dp)
-            .assertHeightIsEqualTo(48.dp)
-        composeTestRule.onNodeWithTag("box_icon_badge_z_no_photos", useUnmergedTree = true)
+            .assertWidthIsEqualTo(64.dp)
+            .assertHeightIsEqualTo(64.dp)
+        composeTestRule.onNodeWithTag("box_dossier_thumbnail_z_no_photos", useUnmergedTree = true)
             .assertExists()
-            .assertWidthIsEqualTo(48.dp)
-            .assertHeightIsEqualTo(48.dp)
-        composeTestRule.onAllNodesWithTag("box_dossier_thumbnail_z_photos", useUnmergedTree = true).assertCountEquals(0)
+            .assertWidthIsEqualTo(64.dp)
+            .assertHeightIsEqualTo(64.dp)
+        composeTestRule.onNodeWithTag("box_code_badge_z_photos", useUnmergedTree = true).assertExists()
 
         // With 5 item photos: renders 3 circles (36.dp) + "+2" overflow badge (36.dp) overlapped by 8.dp
         composeTestRule.onNodeWithTag("box_miniatures_z_photos", useUnmergedTree = true).assertExists()
@@ -400,19 +411,24 @@ class DossierViewRobolectricTest {
         val boundsMore = moreBadge.getUnclippedBoundsInRoot()
         assertTrue("El círculo +N debe colocarse después del 3er círculo", boundsMore.left > bounds1.left)
 
-        // Verifica que también renderiza correctamente en tema Oscuro/AMOLED
+        // Verifica que también renderiza correctamente en tema Oscuro/AMOLED y estado préstamo
         composeTestRule.onNodeWithTag("box_miniatures_z_photos_dark", useUnmergedTree = true).assertExists()
         composeTestRule.onNodeWithTag("box_miniatures_more_z_photos_dark", useUnmergedTree = true).assertExists()
         composeTestRule.onAllNodesWithText("+2", useUnmergedTree = true).assertCountEquals(2)
+        composeTestRule.onAllNodesWithText("1 en préstamo", useUnmergedTree = true).assertCountEquals(2)
 
-        // Without item photos (even if box has primaryPhotoUri): completely hides circle strip
+        // Without item photos (even if box has primaryPhotoUri): hides circle strip and shows 32dp Sin fotos fallback
         composeTestRule.onAllNodesWithTag("box_miniatures_z_no_photos", useUnmergedTree = true).assertCountEquals(0)
+        composeTestRule.onNodeWithTag("box_no_photos_icon_z_no_photos", useUnmergedTree = true)
+            .assertExists()
+            .assertWidthIsEqualTo(32.dp)
+            .assertHeightIsEqualTo(32.dp)
         composeTestRule.onNodeWithText("3 objetos", useUnmergedTree = true).assertExists()
-        composeTestRule.onNodeWithText("0 subcajas", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithText("2 subcajas · Sin fotos", useUnmergedTree = true).assertExists()
     }
 
     @Test
-    fun zoneGroupHeaderRendersCircularIconWithHorizontalPaddingAndNoLeftClipping() {
+    fun zoneGroupHeaderRendersSingleLineDirectIconAndContraerExpandirToggle() {
         var toggleCount = 0
         val sampleZone = ZoneEntity(
             name = "Trastero",
@@ -423,7 +439,7 @@ class DossierViewRobolectricTest {
 
         composeTestRule.setContent {
             Column {
-                // Tema Oscuro / AMOLED
+                // Tema Oscuro / AMOLED (expandida -> Contraer)
                 MyApplicationTheme(darkTheme = true) {
                     ZoneGroupHeader(
                         zoneName = "Trastero",
@@ -434,7 +450,7 @@ class DossierViewRobolectricTest {
                         onToggleExpand = { toggleCount++ }
                     )
                 }
-                // Tema Claro
+                // Tema Claro (contraída -> Expandir)
                 MyApplicationTheme(darkTheme = false) {
                     ZoneGroupHeader(
                         zoneName = "Estudio",
@@ -452,12 +468,13 @@ class DossierViewRobolectricTest {
                 }
             }
         }
+        composeTestRule.waitForIdle()
 
-        // Verifica que el icono circular tenga dimensiones cuadradas exactas (38.dp x 38.dp) y margen izquierdo >= 16.dp
+        // Icono relleno directo de 20.dp x 20.dp con margen izquierdo >= 16.dp
         val trasteroIconNode = composeTestRule.onNodeWithTag("zone_group_icon_Trastero", useUnmergedTree = true)
         trasteroIconNode.assertExists()
-            .assertWidthIsEqualTo(38.dp)
-            .assertHeightIsEqualTo(38.dp)
+            .assertWidthIsEqualTo(20.dp)
+            .assertHeightIsEqualTo(20.dp)
         val trasteroBounds = trasteroIconNode.getUnclippedBoundsInRoot()
         assertTrue(
             "El icono de zona debe tener margen izquierdo >= 16.dp, actual=${trasteroBounds.left}",
@@ -466,18 +483,22 @@ class DossierViewRobolectricTest {
 
         val estudioIconNode = composeTestRule.onNodeWithTag("zone_group_icon_Estudio", useUnmergedTree = true)
         estudioIconNode.assertExists()
-            .assertWidthIsEqualTo(38.dp)
-            .assertHeightIsEqualTo(38.dp)
+            .assertWidthIsEqualTo(20.dp)
+            .assertHeightIsEqualTo(20.dp)
         val estudioBounds = estudioIconNode.getUnclippedBoundsInRoot()
         assertTrue(
             "El icono de zona en tema claro debe tener margen izquierdo >= 16.dp, actual=${estudioBounds.left}",
             estudioBounds.left >= 15.5.dp
         )
 
-        // Verifica contenido textual y clic de expansión/colapso
+        // Una sola línea sin subtítulo, con píldora de conteo y texto Contraer / Expandir
         composeTestRule.onNodeWithText("Trastero", useUnmergedTree = true).assertExists()
         composeTestRule.onNodeWithText("2 cajas", useUnmergedTree = true).assertExists()
-        composeTestRule.onNodeWithText("Estantería metálica · Sótano", useUnmergedTree = true).assertExists()
+        composeTestRule.onAllNodesWithText("Estantería metálica · Sótano", useUnmergedTree = true).assertCountEquals(0)
+        composeTestRule.onNodeWithTag("zone_toggle_button_Trastero", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithText("Contraer", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithText("Expandir", useUnmergedTree = true).assertExists()
+
         composeTestRule.onNodeWithTag("zone_group_header_Trastero").performClick()
         assertEquals(1, toggleCount)
     }
@@ -502,5 +523,82 @@ class DossierViewRobolectricTest {
 
         assertEquals("#BX-0000", formatBoxCode(""))
         assertEquals("#BX-0000", formatBoxCode("   "))
+    }
+
+    @Test
+    fun mainInventoryDossierPorZonasMatchesZoneCountBottomPillAndLoansBadge(): Unit = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val db = AppDatabase.getDatabase(app)
+        db.itemDao().deleteAllItems()
+        db.boxDao().deleteAllBoxes()
+        db.zoneDao().deleteAllZones()
+
+        // 2 zonas configuradas: una con caja y préstamo, otra vacía
+        db.zoneDao().insertZones(
+            listOf(
+                ZoneEntity(name = "Estudio Norte", iconKey = "desk", colorHex = "#8B5CF6", sortOrder = 0),
+                ZoneEntity(name = "Dormitorio", iconKey = "bed", colorHex = "#EC4899", sortOrder = 1)
+            )
+        )
+        db.boxDao().insertBox(
+            BoxEntity(id = "dossier_b1", name = "Cables Estudio", zone = "Estudio Norte", iconName = "cable")
+        )
+        db.itemDao().insertItem(
+            ItemEntity(id = "dossier_i1", name = "Hub USB-C", boxId = "dossier_b1", isLoaned = true, loanedTo = "Ana")
+        )
+
+        val vm = InventoryViewModel(app)
+        vm.setGroupingMode(BoxGroupingMode.POR_ZONAS)
+        vm.setDisplayFormat(BoxDisplayFormat.DOSSIER)
+
+        composeTestRule.setContent {
+            MyApplicationTheme(darkTheme = true) {
+                MainInventoryScreen(viewModel = vm)
+            }
+        }
+
+        var attempts = 0
+        while (attempts < 80) {
+            ShadowLooper.idleMainLooper()
+            composeTestRule.waitForIdle()
+            val hasZones = composeTestRule.onAllNodesWithTag("zone_group_header_Estudio Norte", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+            val hasLoanBadge = composeTestRule.onAllNodesWithTag("loans_nav_badge", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+            if (hasZones && hasLoanBadge) {
+                break
+            }
+            delay(25)
+            attempts++
+        }
+
+        try {
+            // Sub-bar matches exact visible zone groups count (2) and has no collapse-all button
+            composeTestRule.onNodeWithText("Agrupación: Por Zonas (2)", useUnmergedTree = true).assertIsDisplayed()
+            composeTestRule.onAllNodesWithTag("collapse_all_zones_button", useUnmergedTree = true).assertCountEquals(0)
+            composeTestRule.onAllNodesWithText("Añadir caja a Estudio Norte", useUnmergedTree = true).assertCountEquals(0)
+
+            // Both zone groups render cleanly and toggle button updates label
+            composeTestRule.onNodeWithTag("zone_group_header_Estudio Norte", useUnmergedTree = true).assertExists()
+            composeTestRule.onNodeWithTag("zone_group_header_Dormitorio", useUnmergedTree = true).assertExists()
+
+            // Popover shows matching "Por Zonas (2)"
+            composeTestRule.onNodeWithTag("toggle_view_mode_button", useUnmergedTree = true).performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("popover_grouping_por_zonas", useUnmergedTree = true).assertExists()
+            composeTestRule.onNodeWithText("Por Zonas (2)", useUnmergedTree = true).assertExists()
+            composeTestRule.onNodeWithTag("popover_close_button", useUnmergedTree = true).performClick()
+            composeTestRule.waitForIdle()
+
+            // Bottom bar M3 active pill on Cajas, numeric badge on Préstamos, and FAB
+            composeTestRule.onNodeWithTag("bottom_nav_active_pill_cajas", useUnmergedTree = true).assertExists()
+            composeTestRule.onNodeWithTag("loans_nav_badge", useUnmergedTree = true).assertExists()
+            composeTestRule.onNodeWithText("1", useUnmergedTree = true).assertExists()
+            composeTestRule.onNodeWithTag("add_root_box_fab", useUnmergedTree = true).assertExists()
+        } finally {
+            db.itemDao().deleteAllItems()
+            db.boxDao().deleteAllBoxes()
+            db.zoneDao().deleteAllZones()
+        }
     }
 }

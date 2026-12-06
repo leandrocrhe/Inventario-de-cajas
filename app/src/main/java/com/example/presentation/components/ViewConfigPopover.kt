@@ -465,12 +465,6 @@ fun BoxesFormatSection(
                         onDelete = { onDeleteBox(bwd) }
                     )
                 }
-                if (onAddBoxToZone != null && zoneNameForAddAction != null) {
-                    ZoneWideAddBoxBar(
-                        zoneName = zoneNameForAddAction,
-                        onClick = onAddBoxToZone
-                    )
-                }
             }
 
             BoxDisplayFormat.LISTA_DENSA -> {
