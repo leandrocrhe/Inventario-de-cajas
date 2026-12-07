@@ -645,6 +645,7 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
             val cleanIcon = iconName.trim().ifBlank { "inventory_2" }
             val editing = _boxToEdit.value
             if (editing != null) {
+                val previousPhotoUri = editing.primaryPhotoUri
                 repository.updateBox(
                     editing.copy(
                         name = name.trim(),
@@ -652,10 +653,13 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
                         colorHex = colorHex,
                         iconName = cleanIcon,
                         isFragile = isFragile,
-                        primaryPhotoUri = photoUri ?: editing.primaryPhotoUri,
+                        primaryPhotoUri = photoUri,
                         zone = cleanZone
                     )
                 )
+                if (previousPhotoUri != photoUri) {
+                    repository.deleteUnreferencedInternalPhoto(getApplication(), previousPhotoUri)
+                }
                 _snackbarMessage.value = "Caja actualizada: $name"
             } else {
                 repository.createBox(
@@ -919,6 +923,7 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
             val normalizedTags = TagUtils.formatTags(TagUtils.parseTags(tags))
             val editing = _itemToEdit.value
             if (editing != null) {
+                val previousPhotoUri = editing.primaryPhotoUri
                 repository.updateItem(
                     editing.copy(
                         name = name.trim(),
@@ -926,9 +931,12 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
                         quantity = quantity.coerceAtLeast(1),
                         categoryId = categoryId,
                         tags = normalizedTags,
-                        primaryPhotoUri = photoUri ?: editing.primaryPhotoUri
+                        primaryPhotoUri = photoUri
                     )
                 )
+                if (previousPhotoUri != photoUri) {
+                    repository.deleteUnreferencedInternalPhoto(getApplication(), previousPhotoUri)
+                }
                 _snackbarMessage.value = "Objeto actualizado: $name"
             } else {
                 repository.createItem(
@@ -952,14 +960,18 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             when (target) {
                 is DeleteTarget.Box -> {
+                    val photoToCleanup = target.box.primaryPhotoUri
                     repository.deleteBox(target.box.id)
+                    repository.deleteUnreferencedInternalPhoto(getApplication(), photoToCleanup)
                     _snackbarMessage.value = "Caja eliminada: ${target.box.name}"
                     if (_currentBoxId.value == target.box.id) {
                         navigateBack()
                     }
                 }
                 is DeleteTarget.Item -> {
+                    val photoToCleanup = target.item.primaryPhotoUri
                     repository.deleteItem(target.item.id)
+                    repository.deleteUnreferencedInternalPhoto(getApplication(), photoToCleanup)
                     _snackbarMessage.value = "Objeto eliminado: ${target.item.name}"
                 }
             }

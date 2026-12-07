@@ -59,7 +59,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.net.toUri
 import coil.compose.AsyncImage
 import com.example.data.local.entity.CategoryEntity
 import com.example.data.local.entity.ItemEntity
@@ -210,11 +209,17 @@ fun ObjectDetailSheet(
                     .testTag("object_hero_photo")
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    if (!item.primaryPhotoUri.isNullOrBlank()) {
+                    val validHeroPhoto = remember(item.primaryPhotoUri) {
+                        item.primaryPhotoUri?.trim()
+                            ?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+                    }
+                    var heroPhotoLoadFailed by remember(validHeroPhoto) { mutableStateOf(false) }
+                    if (validHeroPhoto != null && !heroPhotoLoadFailed) {
                         AsyncImage(
-                            model = item.primaryPhotoUri.toUri(),
+                            model = resolveCoilModel(validHeroPhoto),
                             contentDescription = item.name,
                             contentScale = ContentScale.Crop,
+                            onError = { heroPhotoLoadFailed = true },
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {

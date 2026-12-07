@@ -1,7 +1,6 @@
 package com.example.presentation.components
 
 import android.net.Uri
-import androidx.core.net.toUri
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -245,13 +244,18 @@ fun BoxGridCard(
                     .background(stageBgColor),
                 contentAlignment = Alignment.Center
             ) {
-                val validCoverPhoto = box.primaryPhotoUri?.trim()
-                    ?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
-                if (validCoverPhoto != null) {
+                val validCoverPhoto = remember(box.primaryPhotoUri) {
+                    box.primaryPhotoUri?.trim()
+                        ?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+                }
+                var coverPhotoLoadFailed by remember(validCoverPhoto) { mutableStateOf(false) }
+                val hasVisibleCoverPhoto = validCoverPhoto != null && !coverPhotoLoadFailed
+                if (hasVisibleCoverPhoto) {
                     AsyncImage(
-                        model = resolveCoilModel(validCoverPhoto),
+                        model = resolveCoilModel(validCoverPhoto!!),
                         contentDescription = box.name,
                         contentScale = ContentScale.Crop,
+                        onError = { coverPhotoLoadFailed = true },
                         modifier = Modifier.fillMaxSize()
                     )
                     // Gradient Overlay for photo legibility
@@ -446,19 +450,31 @@ fun BoxGridCard(
                             horizontalArrangement = Arrangement.spacedBy((-6).dp)
                         ) {
                             displayedPhotos.forEachIndexed { index, photoUri ->
+                                var miniLoadFailed by remember(photoUri) { mutableStateOf(false) }
                                 Box(
                                     modifier = Modifier
                                         .size(22.dp)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(cardSurfaceColor)
-                                        .border(1.dp, cardSurfaceColor, RoundedCornerShape(6.dp))
+                                        .border(1.dp, cardSurfaceColor, RoundedCornerShape(6.dp)),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    AsyncImage(
-                                        model = resolveCoilModel(photoUri),
-                                        contentDescription = "Miniatura objeto ${index + 1}",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
+                                    if (!miniLoadFailed) {
+                                        AsyncImage(
+                                            model = resolveCoilModel(photoUri),
+                                            contentDescription = "Miniatura objeto ${index + 1}",
+                                            contentScale = ContentScale.Crop,
+                                            onError = { miniLoadFailed = true },
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.Tag,
+                                            contentDescription = null,
+                                            tint = tagColor,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
                                 }
                             }
                             if (remainingCount > 0) {
@@ -735,11 +751,17 @@ fun BoxCard(
                         .border(1.dp, tagColor.copy(alpha = 0.3f), RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (!box.primaryPhotoUri.isNullOrBlank()) {
+                    val validPhoto = remember(box.primaryPhotoUri) {
+                        box.primaryPhotoUri?.trim()
+                            ?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+                    }
+                    var photoLoadFailed by remember(validPhoto) { mutableStateOf(false) }
+                    if (validPhoto != null && !photoLoadFailed) {
                         AsyncImage(
-                            model = box.primaryPhotoUri.toUri(),
+                            model = resolveCoilModel(validPhoto),
                             contentDescription = box.name,
                             contentScale = ContentScale.Crop,
+                            onError = { photoLoadFailed = true },
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
@@ -942,11 +964,17 @@ fun ItemGridCard(
                     .background(catColor.copy(alpha = 0.12f)),
                 contentAlignment = Alignment.Center
             ) {
-                if (!item.primaryPhotoUri.isNullOrBlank()) {
+                val validPhoto = remember(item.primaryPhotoUri) {
+                    item.primaryPhotoUri?.trim()
+                        ?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+                }
+                var photoLoadFailed by remember(validPhoto) { mutableStateOf(false) }
+                if (validPhoto != null && !photoLoadFailed) {
                     AsyncImage(
-                        model = item.primaryPhotoUri.toUri(),
+                        model = resolveCoilModel(validPhoto),
                         contentDescription = item.name,
                         contentScale = ContentScale.Crop,
+                        onError = { photoLoadFailed = true },
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
@@ -1186,11 +1214,17 @@ fun ItemCard(
                         .border(1.dp, catColor.copy(alpha = 0.3f), RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (!item.primaryPhotoUri.isNullOrBlank()) {
+                    val validPhoto = remember(item.primaryPhotoUri) {
+                        item.primaryPhotoUri?.trim()
+                            ?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+                    }
+                    var photoLoadFailed by remember(validPhoto) { mutableStateOf(false) }
+                    if (validPhoto != null && !photoLoadFailed) {
                         AsyncImage(
-                            model = item.primaryPhotoUri.toUri(),
+                            model = resolveCoilModel(validPhoto),
                             contentDescription = item.name,
                             contentScale = ContentScale.Crop,
+                            onError = { photoLoadFailed = true },
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {

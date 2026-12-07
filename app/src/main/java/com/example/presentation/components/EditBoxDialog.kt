@@ -169,7 +169,7 @@ fun EditBoxDialog(
             IconMapper.additionalBoxIcons.any { it.key.equals(selectedIcon, ignoreCase = true) }
         )
     }
-    var photoUri by remember { mutableStateOf(boxToEdit?.primaryPhotoUri) }
+    var photoUri by remember(boxToEdit?.id) { mutableStateOf(boxToEdit?.primaryPhotoUri) }
     var isFragile by remember(boxToEdit?.id) { mutableStateOf(boxToEdit?.isFragile ?: false) }
 
     val selectedSemantic = remember(selectedColor) { resolveSemanticBoxColor(selectedColor) }

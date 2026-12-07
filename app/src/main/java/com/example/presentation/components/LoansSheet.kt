@@ -391,11 +391,13 @@ fun LoansScreenContent(
                                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (validItemPhoto != null) {
+                                var itemPhotoLoadFailed by remember(validItemPhoto) { mutableStateOf(false) }
+                                if (validItemPhoto != null && !itemPhotoLoadFailed) {
                                     AsyncImage(
                                         model = resolveCoilModel(validItemPhoto),
                                         contentDescription = item.name,
                                         contentScale = ContentScale.Crop,
+                                        onError = { itemPhotoLoadFailed = true },
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 } else {

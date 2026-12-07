@@ -45,7 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.net.toUri
 import coil.compose.AsyncImage
 
 /**
@@ -161,11 +160,18 @@ fun FullscreenPhotoDialog(
                                 .height(if (isZoomed) 500.dp else 380.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (!photoUri.isNullOrBlank()) {
+                            val validPhoto = remember(photoUri) {
+                                photoUri?.trim()
+                                    ?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+                            }
+                            var photoLoadFailed by remember(validPhoto) { mutableStateOf(false) }
+
+                            if (validPhoto != null && !photoLoadFailed) {
                                 AsyncImage(
-                                    model = photoUri.toUri(),
+                                    model = resolveCoilModel(validPhoto),
                                     contentDescription = title,
                                     contentScale = if (isZoomed) ContentScale.Crop else ContentScale.Fit,
+                                    onError = { photoLoadFailed = true },
                                     modifier = Modifier.fillMaxSize()
                                 )
                             } else {
@@ -181,7 +187,7 @@ fun FullscreenPhotoDialog(
                                     )
                                     Spacer(modifier = Modifier.height(12.dp))
                                     Text(
-                                        text = "Sin fotografía capturada",
+                                        text = if (photoLoadFailed) "No se pudo cargar la fotografía" else "Sin fotografía capturada",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = Color(0xFF8E8175)
                                     )

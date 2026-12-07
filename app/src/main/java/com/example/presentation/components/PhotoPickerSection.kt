@@ -2,7 +2,6 @@ package com.example.presentation.components
 
 import android.net.Uri
 import android.widget.Toast
-import androidx.core.net.toUri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,10 +22,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +50,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
+import com.example.data.storage.PhotoStorageHelper
+import kotlinx.coroutines.launch
 import java.io.File
 
 @Composable
@@ -59,14 +63,44 @@ fun PhotoPickerSection(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var tempCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var tempCameraFile by remember { mutableStateOf<File?>(null) }
+    var isProcessingPhoto by remember { mutableStateOf(false) }
 
     // Camera launcher
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
-        if (success && tempCameraUri != null) {
-            onPhotoSelected(tempCameraUri.toString())
+        val capturedFile = tempCameraFile
+        val capturedUri = tempCameraUri
+        tempCameraFile = null
+        tempCameraUri = null
+
+        if (success && (capturedFile != null || capturedUri != null)) {
+            isProcessingPhoto = true
+            coroutineScope.launch {
+                try {
+                    val persistedUri = PhotoStorageHelper.persistCameraPhoto(
+                        context = context,
+                        tempFile = capturedFile,
+                        tempUri = capturedUri
+                    )
+                    if (persistedUri != null) {
+                        onPhotoSelected(persistedUri)
+                    } else {
+                        Toast.makeText(
+                            context,
+                            "No se pudo guardar la foto capturada",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                } finally {
+                    isProcessingPhoto = false
+                }
+            }
+        } else {
+            PhotoStorageHelper.deleteTempFileSafely(capturedFile)
         }
     }
 
@@ -75,19 +109,46 @@ fun PhotoPickerSection(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
-            onPhotoSelected(uri.toString())
+            isProcessingPhoto = true
+            coroutineScope.launch {
+                try {
+                    val persistedUri = PhotoStorageHelper.persistPickedPhoto(
+                        context = context,
+                        sourceUri = uri
+                    )
+                    if (persistedUri != null) {
+                        onPhotoSelected(persistedUri)
+                    } else {
+                        Toast.makeText(
+                            context,
+                            "No se pudo importar la imagen seleccionada",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                } finally {
+                    isProcessingPhoto = false
+                }
+            }
         }
     }
 
     fun launchCamera() {
         try {
-            val photosDir = File(context.cacheDir, "camera_photos").apply { mkdirs() }
-            val photoFile = File.createTempFile("photo_${System.currentTimeMillis()}", ".jpg", photosDir)
+            PhotoStorageHelper.deleteTempFileSafely(tempCameraFile)
+            val photoFile = PhotoStorageHelper.createCameraTempFile(context)
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", photoFile)
+            tempCameraFile = photoFile
             tempCameraUri = uri
             cameraLauncher.launch(uri)
         } catch (e: Exception) {
-            Toast.makeText(context, "Error al abrir la cámara: ${e.localizedMessage ?: "Cámara no disponible"}", Toast.LENGTH_SHORT).show()
+            PhotoStorageHelper.deleteTempFileSafely(tempCameraFile)
+            tempCameraFile = null
+            tempCameraUri = null
+            Toast.makeText(
+                context,
+                "Error al abrir la cámara: ${e.localizedMessage ?: "Cámara no disponible"}",
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
@@ -99,24 +160,70 @@ fun PhotoPickerSection(
             modifier = Modifier.padding(bottom = 6.dp)
         )
 
-        if (!photoUri.isNullOrBlank()) {
+        val validPhotoUri = remember(photoUri) {
+            photoUri?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+        }
+
+        if (validPhotoUri != null) {
+            var photoLoadFailed by remember(validPhotoUri) { mutableStateOf(false) }
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(140.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
             ) {
-                AsyncImage(
-                    model = photoUri.toUri(),
-                    contentDescription = "Foto capturada",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
+                if (!photoLoadFailed) {
+                    AsyncImage(
+                        model = resolveCoilModel(validPhotoUri),
+                        contentDescription = "Foto capturada",
+                        contentScale = ContentScale.Crop,
+                        onError = { photoLoadFailed = true },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.BrokenImage,
+                            contentDescription = "Imagen no disponible",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(32.dp)
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "No se pudo cargar la imagen",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                if (isProcessingPhoto) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.45f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(28.dp),
+                            strokeWidth = 2.5.dp
+                        )
+                    }
+                }
 
                 // Remove photo button
                 IconButton(
                     onClick = { onPhotoSelected(null) },
+                    enabled = !isProcessingPhoto,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(6.dp)
@@ -144,6 +251,7 @@ fun PhotoPickerSection(
                     ) {
                         IconButton(
                             onClick = { launchCamera() },
+                            enabled = !isProcessingPhoto,
                             modifier = Modifier.size(32.dp)
                         ) {
                             Icon(
@@ -160,6 +268,7 @@ fun PhotoPickerSection(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                 )
                             },
+                            enabled = !isProcessingPhoto,
                             modifier = Modifier.size(32.dp)
                         ) {
                             Icon(
@@ -180,6 +289,7 @@ fun PhotoPickerSection(
             ) {
                 Button(
                     onClick = { launchCamera() },
+                    enabled = !isProcessingPhoto,
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -189,9 +299,16 @@ fun PhotoPickerSection(
                         .weight(1f)
                         .testTag("${prefixTag}_camera_button")
                 ) {
-                    Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                    if (isProcessingPhoto) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Cámara")
+                    Text(if (isProcessingPhoto) "Guardando..." else "Cámara")
                 }
 
                 OutlinedButton(
@@ -200,6 +317,7 @@ fun PhotoPickerSection(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                         )
                     },
+                    enabled = !isProcessingPhoto,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .weight(1f)
@@ -213,3 +331,4 @@ fun PhotoPickerSection(
         }
     }
 }
+

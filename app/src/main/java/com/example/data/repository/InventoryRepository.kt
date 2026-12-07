@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import com.example.data.storage.PhotoStorageHelper
 import java.util.UUID
 
 data class CategoryStat(
@@ -574,6 +575,25 @@ class InventoryRepository(private val database: AppDatabase) {
         val normalizedTags = TagUtils.formatTags(TagUtils.parseTags(item.tags))
         itemDao.updateItem(item.copy(tags = normalizedTags))
     }
+
+    suspend fun deleteUnreferencedInternalPhoto(context: Context, photoUri: String?) =
+        withContext(Dispatchers.IO) {
+            val targetFile = PhotoStorageHelper.resolveInternalInventoryPhotoFile(context, photoUri)
+                ?: return@withContext
+            val targetPath = runCatching { targetFile.canonicalPath }.getOrNull() ?: return@withContext
+            val isUsedByBoxes = boxDao.getAllBoxesSync().any { box ->
+                PhotoStorageHelper.resolveInternalInventoryPhotoFile(context, box.primaryPhotoUri)
+                    ?.let { runCatching { it.canonicalPath }.getOrNull() } == targetPath
+            }
+            if (isUsedByBoxes) return@withContext
+            val isUsedByItems = itemDao.getAllItemsSync().any { item ->
+                PhotoStorageHelper.resolveInternalInventoryPhotoFile(context, item.primaryPhotoUri)
+                    ?.let { runCatching { it.canonicalPath }.getOrNull() } == targetPath
+            }
+            if (!isUsedByItems && targetFile.exists()) {
+                runCatching { targetFile.delete() }
+            }
+        }
 
     /**
      * Atomically renames a tag across all items in Room, normalizing and deduplicating

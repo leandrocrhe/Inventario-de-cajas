@@ -89,7 +89,7 @@ fun EditItemDialog(
         mutableStateOf(TagUtils.parseTags(itemToEdit?.tags ?: ""))
     }
     var tagInput by remember(itemToEdit?.id) { mutableStateOf("") }
-    var photoUri by remember { mutableStateOf(itemToEdit?.primaryPhotoUri) }
+    var photoUri by remember(itemToEdit?.id) { mutableStateOf(itemToEdit?.primaryPhotoUri) }
 
     // Keep in-dialog active tags synced if user renames/deletes tags globally while dialog is open
     LaunchedEffect(lastTagMutation) {
