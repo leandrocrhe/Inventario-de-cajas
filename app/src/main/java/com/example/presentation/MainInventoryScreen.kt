@@ -264,52 +264,12 @@ fun MainInventoryScreen(
 
     // Zone grouping computed in strict manual ZoneEntity.sortOrder (independent of InventorySortOption)
     val zoneGroups = remember(currentBoxId, visibleRootBoxes, allZoneEntities, activeZoneFilter) {
-        if (currentBoxId != null) {
-            emptyList()
-        } else {
-            val groupedByLower = linkedMapOf<String, Pair<String, MutableList<BoxWithDetails>>>()
-            val unassigned = mutableListOf<BoxWithDetails>()
-
-            visibleRootBoxes.forEach { bwd ->
-                val rawZone = bwd.box.zone?.trim()
-                if (!rawZone.isNullOrBlank() && !rawZone.equals("null", ignoreCase = true)) {
-                    val key = rawZone.lowercase()
-                    val existing = groupedByLower[key]
-                    if (existing == null) {
-                        groupedByLower[key] = rawZone to mutableListOf(bwd)
-                    } else {
-                        existing.second.add(bwd)
-                    }
-                } else {
-                    unassigned.add(bwd)
-                }
-            }
-
-            val result = mutableListOf<Pair<String, List<BoxWithDetails>>>()
-            val filterLower = activeZoneFilter?.trim()?.lowercase()
-
-            allZoneEntities.forEach { entity ->
-                val lowerKey = entity.name.trim().lowercase()
-                if (filterLower == null || filterLower == lowerKey) {
-                    val matchedBoxes = groupedByLower.remove(lowerKey)?.second?.toList().orEmpty()
-                    result.add(entity.name to matchedBoxes)
-                }
-            }
-
-            // Append any orphan zone names not present in zones table (alphabetical fallback)
-            groupedByLower.values
-                .sortedBy { it.first.lowercase() }
-                .forEach { (displayName, boxesList) ->
-                    if (filterLower == null || filterLower == displayName.lowercase()) {
-                        result.add(displayName to boxesList.toList())
-                    }
-                }
-
-            if (filterLower == null && unassigned.isNotEmpty()) {
-                result.add("Cajas sin zona asignada" to unassigned)
-            }
-            result.toList()
-        }
+        buildZoneGroups(
+            currentBoxId = currentBoxId,
+            visibleRootBoxes = visibleRootBoxes,
+            allZoneEntities = allZoneEntities,
+            activeZoneFilter = activeZoneFilter
+        )
     }
     val activeZonesCount = remember(zoneGroups) { zoneGroups.size }
 
@@ -1933,5 +1893,58 @@ fun ZoneGroupHeader(
         }
     }
 }
+
+internal fun buildZoneGroups(
+    currentBoxId: String?,
+    visibleRootBoxes: List<BoxWithDetails>,
+    allZoneEntities: List<ZoneEntity>,
+    activeZoneFilter: String?
+): List<Pair<String, List<BoxWithDetails>>> {
+    if (currentBoxId != null) return emptyList()
+
+    val groupedByLower = linkedMapOf<String, Pair<String, MutableList<BoxWithDetails>>>()
+    val unassigned = mutableListOf<BoxWithDetails>()
+
+    visibleRootBoxes.forEach { bwd ->
+        val rawZone = bwd.box.zone?.trim()
+        if (!rawZone.isNullOrBlank() && !rawZone.equals("null", ignoreCase = true)) {
+            val key = rawZone.lowercase()
+            val existing = groupedByLower[key]
+            if (existing == null) {
+                groupedByLower[key] = rawZone to mutableListOf(bwd)
+            } else {
+                existing.second.add(bwd)
+            }
+        } else {
+            unassigned.add(bwd)
+        }
+    }
+
+    val result = mutableListOf<Pair<String, List<BoxWithDetails>>>()
+    val filterLower = activeZoneFilter?.trim()?.lowercase()
+
+    allZoneEntities.forEach { entity ->
+        val lowerKey = entity.name.trim().lowercase()
+        if (filterLower == null || filterLower == lowerKey) {
+            val matchedBoxes = groupedByLower.remove(lowerKey)?.second?.toList().orEmpty()
+            result.add(entity.name to matchedBoxes)
+        }
+    }
+
+    // Append any orphan zone names not present in zones table (alphabetical fallback)
+    groupedByLower.values
+        .sortedBy { it.first.lowercase() }
+        .forEach { (displayName, boxesList) ->
+            if (filterLower == null || filterLower == displayName.lowercase()) {
+                result.add(displayName to boxesList.toList())
+            }
+        }
+
+    if (filterLower == null && unassigned.isNotEmpty()) {
+        result.add("Cajas sin zona asignada" to unassigned)
+    }
+    return result.toList()
+}
+
 
 
