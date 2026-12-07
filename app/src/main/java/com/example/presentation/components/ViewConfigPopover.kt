@@ -442,6 +442,7 @@ fun BoxesFormatSection(
     zoneNameForAddAction: String? = null,
     onAddBoxToZone: (() -> Unit)? = null,
     zoneEntities: Map<String, ZoneEntity> = emptyMap(),
+    showZoneInGridCards: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val safeCols = if (gridColumns == 3) 3 else 2
@@ -505,6 +506,7 @@ fun BoxesFormatSection(
                                     loanedCount = loanedCountsByBox[bwd.box.id] ?: 0,
                                     compactMode = safeCols >= 3,
                                     zoneEntities = zoneEntities,
+                                    showZoneInCard = showZoneInGridCards,
                                     onClick = { onBoxClick(bwd.box.id) },
                                     onMove = { onMoveBox(bwd.box) },
                                     onEdit = { onEditBox(bwd.box) },
@@ -654,6 +656,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.boxesFormatItems(
     groupingMode: BoxGroupingMode = BoxGroupingMode.POR_ZONAS,
     keyPrefix: String = "box",
     zoneEntities: Map<String, ZoneEntity> = emptyMap(),
+    showZoneInGridCards: Boolean = true,
     itemModifier: Modifier = Modifier,
     onBoxClick: (String) -> Unit,
     onMoveBox: (BoxEntity) -> Unit,
@@ -722,6 +725,7 @@ fun androidx.compose.foundation.lazy.LazyListScope.boxesFormatItems(
                                 loanedCount = loanedCountsByBox[bwd.box.id] ?: 0,
                                 compactMode = safeCols >= 3,
                                 zoneEntities = zoneEntities,
+                                showZoneInCard = showZoneInGridCards,
                                 onClick = { onBoxClick(bwd.box.id) },
                                 onMove = { onMoveBox(bwd.box) },
                                 onEdit = { onEditBox(bwd.box) },

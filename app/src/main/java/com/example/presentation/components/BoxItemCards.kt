@@ -201,7 +201,8 @@ fun BoxGridCard(
     itemPhotos: List<String> = emptyList(),
     loanedCount: Int = 0,
     compactMode: Boolean = false,
-    zoneEntities: Map<String, ZoneEntity> = emptyMap()
+    zoneEntities: Map<String, ZoneEntity> = emptyMap(),
+    showZoneInCard: Boolean = true
 ) {
     val box = boxWithCounts.box
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -516,7 +517,7 @@ fun BoxGridCard(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                if (!box.zone.isNullOrBlank()) {
+                if (showZoneInCard && !box.zone.isNullOrBlank()) {
                     val zoneColor = zoneEntity?.colorHex?.let { parseColorSafe(it) } ?: tagColor
                     val zoneTextColor = remember(zoneColor, isDarkTheme) {
                         if (isDarkTheme) lerp(zoneColor, Color.White, 0.45f)
