@@ -81,23 +81,72 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
     )
     val groupingMode: StateFlow<BoxGroupingMode> = _groupingMode.asStateFlow()
 
-    fun setGroupingMode(mode: BoxGroupingMode) {
-        _groupingMode.value = mode
-        prefs.edit().putString("box_grouping_mode", mode.name).apply()
-    }
-
-    private val _displayFormat = MutableStateFlow(
+    private val _boxDisplayFormat = MutableStateFlow(
         BoxDisplayFormat.fromStored(
             prefs.getString("box_display_format", prefs.getString("box_view_mode", BoxDisplayFormat.CUADRICULA.name))
         )
     )
+    val boxDisplayFormat: StateFlow<BoxDisplayFormat> = _boxDisplayFormat.asStateFlow()
+
+    private val _catalogDisplayFormat = MutableStateFlow(
+        BoxDisplayFormat.fromStored(
+            prefs.getString("catalog_display_format", BoxDisplayFormat.DOSSIER.name)
+        )
+    )
+    val catalogDisplayFormat: StateFlow<BoxDisplayFormat> = _catalogDisplayFormat.asStateFlow()
+
+    private fun resolveActiveDisplayFormat(
+        grouping: BoxGroupingMode = _groupingMode.value,
+        boxId: String? = _currentBoxId.value
+    ): BoxDisplayFormat {
+        return if (grouping == BoxGroupingMode.OBJETOS && boxId == null) {
+            _catalogDisplayFormat.value
+        } else {
+            _boxDisplayFormat.value
+        }
+    }
+
+    private val _displayFormat = MutableStateFlow(
+        if (_groupingMode.value == BoxGroupingMode.OBJETOS) {
+            _catalogDisplayFormat.value
+        } else {
+            _boxDisplayFormat.value
+        }
+    )
     val displayFormat: StateFlow<BoxDisplayFormat> = _displayFormat.asStateFlow()
 
+    fun setGroupingMode(mode: BoxGroupingMode) {
+        _groupingMode.value = mode
+        _displayFormat.value = resolveActiveDisplayFormat(grouping = mode, boxId = _currentBoxId.value)
+        prefs.edit().putString("box_grouping_mode", mode.name).apply()
+    }
+
     fun setDisplayFormat(format: BoxDisplayFormat) {
-        _displayFormat.value = format
+        if (_groupingMode.value == BoxGroupingMode.OBJETOS && _currentBoxId.value == null) {
+            setCatalogDisplayFormat(format)
+        } else {
+            setBoxDisplayFormat(format)
+        }
+    }
+
+    fun setBoxDisplayFormat(format: BoxDisplayFormat) {
+        _boxDisplayFormat.value = format
+        if (_groupingMode.value != BoxGroupingMode.OBJETOS || _currentBoxId.value != null) {
+            _displayFormat.value = format
+        }
         prefs.edit()
             .putString("box_display_format", format.name)
             .putString("box_view_mode", format.legacySettingsKey)
+            .apply()
+    }
+
+    fun setCatalogDisplayFormat(format: BoxDisplayFormat) {
+        _catalogDisplayFormat.value = format
+        if (_groupingMode.value == BoxGroupingMode.OBJETOS && _currentBoxId.value == null) {
+            _displayFormat.value = format
+        }
+        prefs.edit()
+            .putString("catalog_display_format", format.name)
             .apply()
     }
 
@@ -112,17 +161,17 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
         prefs.edit().putInt("grid_columns", sanitized).apply()
     }
 
-    // Derived compatibility bridges for legacy callers/tests
+    // Derived compatibility bridges for legacy callers/tests & Settings ("Vista predeterminada de cajas")
     val isGridView: StateFlow<Boolean> = _displayFormat
         .map { it != BoxDisplayFormat.LISTA_DENSA }
         .stateIn(viewModelScope, SharingStarted.Eagerly, _displayFormat.value != BoxDisplayFormat.LISTA_DENSA)
 
-    val boxViewMode: StateFlow<String> = _displayFormat
+    val boxViewMode: StateFlow<String> = _boxDisplayFormat
         .map { it.legacySettingsKey }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, _displayFormat.value.legacySettingsKey)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, _boxDisplayFormat.value.legacySettingsKey)
 
     fun setBoxViewMode(mode: String) {
-        setDisplayFormat(BoxDisplayFormat.fromStored(mode))
+        setBoxDisplayFormat(BoxDisplayFormat.fromStored(mode))
     }
 
     // Inventory sort preference (Fecha de creación, Nombre A-Z, Más recientes)
@@ -378,6 +427,7 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun openBox(boxId: String) {
         _currentBoxId.value = boxId
+        _displayFormat.value = resolveActiveDisplayFormat(boxId = boxId)
         _isSearchActive.value = false
     }
 
@@ -402,12 +452,14 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun navigateToRoot() {
         _currentBoxId.value = null
+        _displayFormat.value = resolveActiveDisplayFormat(boxId = null)
         _isSearchActive.value = false
     }
 
     fun selectZoneFilterForBoxes(zoneName: String?) {
         _activeZoneFilter.value = zoneName?.trim()?.takeIf { it.isNotBlank() }
         _currentBoxId.value = null
+        _displayFormat.value = resolveActiveDisplayFormat(boxId = null)
         _isSearchActive.value = false
         _isSearchOverlayOpen.value = false
     }

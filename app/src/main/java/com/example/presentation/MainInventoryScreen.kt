@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,7 @@ import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddBox
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
@@ -172,8 +174,10 @@ fun MainInventoryScreen(
     val context = LocalContext.current
     val groupingMode by viewModel.groupingMode.collectAsState()
     val displayFormat by viewModel.displayFormat.collectAsState()
+    val boxDisplayFormat by viewModel.boxDisplayFormat.collectAsState()
     val gridColumns by viewModel.gridColumns.collectAsState()
     val currentBoxId by viewModel.currentBoxId.collectAsState()
+    val activeDisplayFormat = if (currentBoxId != null) boxDisplayFormat else displayFormat
     val currentBox by viewModel.currentBox.collectAsState()
     val breadcrumbs by viewModel.breadcrumbs.collectAsState()
     val rootBoxesWithDetails by viewModel.currentBoxesWithDetails.collectAsState()
@@ -273,10 +277,31 @@ fun MainInventoryScreen(
     }
     val activeZonesCount = remember(zoneGroups) { zoneGroups.size }
 
-    // Map to cache box paths for search results and item badges
+    val catalogItems = remember(allInventoryItems, allBoxes, activeZoneFilter) {
+        val filter = activeZoneFilter?.trim()
+        if (filter.isNullOrBlank()) {
+            allInventoryItems
+        } else {
+            val matchingBoxIds = allBoxes
+                .filter { it.zone?.trim().equals(filter, ignoreCase = true) }
+                .map { it.id }
+                .toSet()
+            allInventoryItems.filter { it.boxId in matchingBoxIds }
+        }
+    }
+    val catalogItemsCount = catalogItems.size
+    val catalogUnitsCount = remember(catalogItems) {
+        catalogItems.sumOf { it.quantity.coerceAtLeast(0) }
+    }
+    val catalogDistinctBoxesCount = remember(catalogItems) {
+        catalogItems.map { it.boxId }.distinct().size
+    }
+
+    // Map to cache box paths for search results, item badges, and catalog detail sheets
     val boxPaths = remember { mutableStateMapOf<String, String>() }
-    LaunchedEffect(searchResultsItems, itemsInBox) {
-        val allVisibleItemBoxes = (searchResultsItems.map { it.boxId } + itemsInBox.map { it.boxId }).distinct()
+    LaunchedEffect(searchResultsItems, itemsInBox, allInventoryItems, groupingMode) {
+        val catalogIds = if (groupingMode == BoxGroupingMode.OBJETOS) allInventoryItems.map { it.boxId } else emptyList()
+        val allVisibleItemBoxes = (searchResultsItems.map { it.boxId } + itemsInBox.map { it.boxId } + catalogIds).distinct()
         for (boxId in allVisibleItemBoxes) {
             if (!boxPaths.containsKey(boxId)) {
                 boxPaths[boxId] = viewModel.getBoxBreadcrumbPath(boxId)
@@ -389,17 +414,46 @@ fun MainInventoryScreen(
                     AppBottomTab.ZONAS -> "Administrar Zonas"
                     AppBottomTab.PRESTAMOS -> "Gestión de Préstamos"
                     AppBottomTab.AJUSTES -> "Ajustes"
-                    AppBottomTab.CAJAS -> currentBox?.name ?: "Inventario de Cajas"
+                    AppBottomTab.CAJAS -> currentBox?.name ?: if (groupingMode == BoxGroupingMode.OBJETOS) {
+                        "Todos los Objetos"
+                    } else {
+                        "Inventario de Cajas"
+                    }
                 },
                 subtitle = when (currentBottomTab) {
                     AppBottomTab.ZONAS -> "${allZoneEntities.size} zonas · $totalBoxesCount cajas"
                     AppBottomTab.PRESTAMOS -> "$totalLoanedCount en préstamo"
                     AppBottomTab.AJUSTES -> "Preferencias y respaldos"
                     AppBottomTab.CAJAS -> if (currentBoxId == null) {
-                        "$totalBoxesCount cajas · $totalItemsCount objetos (${totalItemUnitsCount ?: 0} uds)"
+                        when (groupingMode) {
+                            BoxGroupingMode.POR_ZONAS -> {
+                                val zoneWord = if (activeZonesCount == 1) "zona" else "zonas"
+                                val boxWord = if (visibleRootBoxes.size == 1) "caja" else "cajas"
+                                "$activeZonesCount $zoneWord · ${visibleRootBoxes.size} $boxWord (${totalItemUnitsCount ?: 0} uds)"
+                            }
+                            BoxGroupingMode.TODAS_LAS_CAJAS -> {
+                                val boxWord = if (visibleRootBoxes.size == 1) "caja" else "cajas"
+                                val itemWord = if (totalItemsCount == 1) "objeto" else "objetos"
+                                "${visibleRootBoxes.size} $boxWord · $totalItemsCount $itemWord (${totalItemUnitsCount ?: 0} uds)"
+                            }
+                            BoxGroupingMode.OBJETOS -> {
+                                val itemWord = if (catalogItemsCount == 1) "objeto" else "objetos"
+                                val boxWord = if (catalogDistinctBoxesCount == 1) "caja" else "cajas"
+                                "$catalogItemsCount $itemWord · $catalogUnitsCount uds en $catalogDistinctBoxesCount $boxWord"
+                            }
+                        }
                     } else {
                         "${rootBoxesWithDetails.size} subcajas · ${itemsInBox.size} objetos"
                     }
+                },
+                brandIcon = if (currentBottomTab == AppBottomTab.CAJAS && currentBoxId == null) {
+                    when (groupingMode) {
+                        BoxGroupingMode.POR_ZONAS -> Icons.Default.LocationOn
+                        BoxGroupingMode.TODAS_LAS_CAJAS -> Icons.Default.Inventory2
+                        BoxGroupingMode.OBJETOS -> Icons.Default.Category
+                    }
+                } else {
+                    Icons.Default.Inventory2
                 },
                 showBackArrowAtRest = currentBoxId != null || currentBottomTab != AppBottomTab.CAJAS,
                 onBackAtRest = {
@@ -409,17 +463,25 @@ fun MainInventoryScreen(
                         viewModel.navigateBack()
                     }
                 },
-                displayFormat = displayFormat,
+                displayFormat = activeDisplayFormat,
                 groupingMode = groupingMode,
                 gridColumns = gridColumns,
                 activeZonesCount = activeZonesCount,
                 totalVisibleBoxesCount = visibleRootBoxes.size,
+                totalItemsCount = catalogItemsCount,
+                totalUnitsCount = catalogUnitsCount,
                 showGroupingSection = currentBoxId == null,
                 isViewPopoverOpen = isViewPopoverOpen,
                 onToggleViewPopover = { isViewPopoverOpen = !isViewPopoverOpen },
                 onDismissViewPopover = { isViewPopoverOpen = false },
                 onSelectGrouping = { viewModel.setGroupingMode(it) },
-                onSelectFormat = { viewModel.setDisplayFormat(it) },
+                onSelectFormat = { format ->
+                    if (currentBoxId != null) {
+                        viewModel.setBoxDisplayFormat(format)
+                    } else {
+                        viewModel.setDisplayFormat(format)
+                    }
+                },
                 onOpenQuickSearch = {
                     isViewPopoverOpen = false
                     viewModel.openQuickSearch()
@@ -823,10 +885,10 @@ fun MainInventoryScreen(
                         storageUsageMb = storageUsageMb,
                         onRefreshStorageStats = { viewModel.refreshStorageStats() },
                         boxViewMode = boxViewMode,
-                        displayFormat = displayFormat,
+                        displayFormat = boxDisplayFormat,
                         gridColumns = gridColumns,
                         onViewModeChange = { viewModel.setBoxViewMode(it) },
-                        onDisplayFormatChange = { viewModel.setDisplayFormat(it) },
+                        onDisplayFormatChange = { viewModel.setBoxDisplayFormat(it) },
                         onGridColumnsChange = { viewModel.setGridColumns(it) },
                         themeMode = themeMode,
                         onThemeModeChange = { viewModel.setThemeMode(it) },
@@ -903,10 +965,10 @@ fun MainInventoryScreen(
                                                     color = MaterialTheme.colorScheme.onBackground
                                                 )
                                             ) {
-                                                if (groupingMode == BoxGroupingMode.POR_ZONAS) {
-                                                    append("Por Zonas ($activeZonesCount)")
-                                                } else {
-                                                    append("Todas las Cajas (${visibleRootBoxes.size})")
+                                                when (groupingMode) {
+                                                    BoxGroupingMode.POR_ZONAS -> append("Por Zonas ($activeZonesCount)")
+                                                    BoxGroupingMode.TODAS_LAS_CAJAS -> append("Todas las Cajas (${visibleRootBoxes.size})")
+                                                    BoxGroupingMode.OBJETOS -> append("Objetos ($catalogItemsCount)")
                                                 }
                                             }
                                         }
@@ -999,8 +1061,103 @@ fun MainInventoryScreen(
                                 }
                             }
 
-                            // Estado vacío si no hay cajas (en POR_ZONAS solo cuando tampoco existen zonas visibles)
-                            if (visibleRootBoxes.isEmpty() && (groupingMode != BoxGroupingMode.POR_ZONAS || zoneGroups.isEmpty())) {
+                            // Estado vacío / rama de contenido principal según agrupación activa
+                            if (groupingMode == BoxGroupingMode.OBJETOS) {
+                                if (catalogItems.isEmpty()) {
+                                    item(key = "empty_items_catalog_state") {
+                                        Surface(
+                                            shape = RoundedCornerShape(20.dp),
+                                            color = MaterialTheme.colorScheme.surface,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp)
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(32.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Category,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
+                                                    modifier = Modifier.size(56.dp)
+                                                )
+                                                Spacer(modifier = Modifier.height(14.dp))
+                                                Text(
+                                                    text = if (activeZoneFilter != null) {
+                                                        "No hay objetos en «$activeZoneFilter»"
+                                                    } else {
+                                                        "No tienes objetos todavía"
+                                                    },
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Spacer(modifier = Modifier.height(6.dp))
+                                                Text(
+                                                    text = "Entra en una caja para añadir objetos al inventario.",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else if (activeDisplayFormat == BoxDisplayFormat.CUADRICULA) {
+                                    val safeCols = if (gridColumns == 3) 3 else 2
+                                    val chunkedCatalog = catalogItems.chunked(safeCols)
+                                    items(
+                                        count = chunkedCatalog.size,
+                                        key = { idx -> "catalog_row_${chunkedCatalog[idx].joinToString("_") { it.id }}" }
+                                    ) { rowIdx ->
+                                        val rowItems = chunkedCatalog[rowIdx]
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(if (safeCols == 3) 8.dp else 10.dp)
+                                        ) {
+                                            rowItems.forEach { item ->
+                                                val category = categories.find { it.id == item.categoryId }
+                                                Box(modifier = Modifier.weight(1f)) {
+                                                    ItemGridCard(
+                                                        item = item,
+                                                        category = category,
+                                                        onQuantityChange = { delta -> viewModel.adjustItemQuantity(item, delta) },
+                                                        onMove = { viewModel.openMoveItemDialog(item) },
+                                                        onEdit = { viewModel.openEditItemDialog(item) },
+                                                        onDelete = { viewModel.requestDeleteItem(item) },
+                                                        onLoan = { viewModel.openLoanDialog(item) },
+                                                        onReturnLoan = { viewModel.returnItem(item) },
+                                                        onClick = { selectedItemForDetail = item }
+                                                    )
+                                                }
+                                            }
+                                            repeat(safeCols - rowItems.size) {
+                                                Spacer(modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    items(catalogItems, key = { "catalog_${it.id}" }) { item ->
+                                        val category = categories.find { it.id == item.categoryId }
+                                        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                            ItemCard(
+                                                item = item,
+                                                category = category,
+                                                onQuantityChange = { delta -> viewModel.adjustItemQuantity(item, delta) },
+                                                onMove = { viewModel.openMoveItemDialog(item) },
+                                                onEdit = { viewModel.openEditItemDialog(item) },
+                                                onDelete = { viewModel.requestDeleteItem(item) },
+                                                onLoan = { viewModel.openLoanDialog(item) },
+                                                onReturnLoan = { viewModel.returnItem(item) },
+                                                onClick = { selectedItemForDetail = item }
+                                            )
+                                        }
+                                    }
+                                }
+                            } else if (visibleRootBoxes.isEmpty() && (groupingMode != BoxGroupingMode.POR_ZONAS || zoneGroups.isEmpty())) {
                                 item(key = "empty_boxes_state") {
                                     Surface(
                                         shape = RoundedCornerShape(20.dp),
@@ -1049,7 +1206,7 @@ fun MainInventoryScreen(
                                 // Listado continuo respetando sortOption y displayFormat/gridColumns
                                 boxesFormatItems(
                                     boxes = visibleRootBoxes,
-                                    displayFormat = displayFormat,
+                                    displayFormat = activeDisplayFormat,
                                     gridColumns = gridColumns,
                                     loanedCountsByBox = loanedCountsByBox,
                                     showZoneInCards = true,
@@ -1096,7 +1253,7 @@ fun MainInventoryScreen(
                                                 exit = fadeOut()
                                             ) {
                                                 val targetZone = if (zoneName == "Cajas sin zona asignada" || zoneName == "Sin estancia asignada") null else zoneName
-                                                if (displayBoxes.isEmpty() && displayFormat == BoxDisplayFormat.DOSSIER) {
+                                                if (displayBoxes.isEmpty() && activeDisplayFormat == BoxDisplayFormat.DOSSIER) {
                                                     Text(
                                                         text = "Sin cajas en esta zona",
                                                         style = MaterialTheme.typography.bodySmall,
@@ -1109,7 +1266,7 @@ fun MainInventoryScreen(
                                                 } else {
                                                     BoxesFormatSection(
                                                         boxes = displayBoxes,
-                                                        displayFormat = displayFormat,
+                                                        displayFormat = activeDisplayFormat,
                                                         gridColumns = gridColumns,
                                                         loanedCountsByBox = loanedCountsByBox,
                                                         showZoneInCards = false,
@@ -1355,7 +1512,7 @@ fun MainInventoryScreen(
 
                                     boxesFormatItems(
                                         boxes = rootBoxesWithDetails,
-                                        displayFormat = displayFormat,
+                                        displayFormat = activeDisplayFormat,
                                         gridColumns = gridColumns,
                                         loanedCountsByBox = loanedCountsByBox,
                                         showZoneInCards = false,
@@ -1380,7 +1537,7 @@ fun MainInventoryScreen(
                                         )
                                     }
 
-                                    if (displayFormat == BoxDisplayFormat.LISTA_DENSA) {
+                                    if (activeDisplayFormat == BoxDisplayFormat.LISTA_DENSA) {
                                         items(itemsInBox, key = { it.id }) { item ->
                                             val category = categories.find { it.id == item.categoryId }
                                             ItemCard(
@@ -1466,6 +1623,25 @@ fun MainInventoryScreen(
                             }
                         }
                     }
+
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = isViewPopoverOpen && !isSearchAndFilterOpen,
+                            enter = fadeIn(tween(150)),
+                            exit = fadeOut(tween(150)),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = 0.58f))
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = { isViewPopoverOpen = false }
+                                    )
+                                    .testTag("view_popover_scrim")
+                            )
+                        }
 
                         androidx.compose.animation.AnimatedVisibility(
                             visible = isSearchAndFilterOpen,

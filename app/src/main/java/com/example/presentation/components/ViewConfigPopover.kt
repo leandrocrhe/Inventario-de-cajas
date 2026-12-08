@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GridView
@@ -63,6 +64,39 @@ fun displayFormatIcon(format: BoxDisplayFormat): ImageVector {
     }
 }
 
+internal fun formatSubtitleForPopover(
+    format: BoxDisplayFormat,
+    groupingMode: BoxGroupingMode,
+    gridColumns: Int,
+    showGroupingSection: Boolean
+): String {
+    val safeCols = if (gridColumns == 3) 3 else 2
+    if (!showGroupingSection) {
+        return when (format) {
+            BoxDisplayFormat.DOSSIER -> "Tarjetas expandidas con contenido"
+            BoxDisplayFormat.CUADRICULA -> "$safeCols columnas con foto y etiquetas"
+            BoxDisplayFormat.LISTA_DENSA -> format.description
+        }
+    }
+    return when (groupingMode) {
+        BoxGroupingMode.POR_ZONAS -> when (format) {
+            BoxDisplayFormat.DOSSIER -> "Tarjetas expandidas por zona"
+            BoxDisplayFormat.CUADRICULA -> "$safeCols columnas con foto de portada"
+            BoxDisplayFormat.LISTA_DENSA -> "Escaneo rápido por zona y caja"
+        }
+        BoxGroupingMode.TODAS_LAS_CAJAS -> when (format) {
+            BoxDisplayFormat.DOSSIER -> "Tarjetas expandidas con contenido"
+            BoxDisplayFormat.CUADRICULA -> "$safeCols columnas con foto y etiquetas"
+            BoxDisplayFormat.LISTA_DENSA -> "Escaneo rápido y compacto"
+        }
+        BoxGroupingMode.OBJETOS -> when (format) {
+            BoxDisplayFormat.DOSSIER -> "Tarjetas con ruta de caja y estado"
+            BoxDisplayFormat.CUADRICULA -> "$safeCols columnas con foto, caja y uds"
+            BoxDisplayFormat.LISTA_DENSA -> "Escaneo rápido por nombre y caja"
+        }
+    }
+}
+
 @Composable
 fun ViewSettingsPopover(
     expanded: Boolean,
@@ -74,7 +108,9 @@ fun ViewSettingsPopover(
     showGroupingSection: Boolean,
     onSelectGrouping: (BoxGroupingMode) -> Unit,
     onSelectFormat: (BoxDisplayFormat) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    totalItemsCount: Int = 0,
+    totalUnitsCount: Int = 0
 ) {
     if (!expanded) return
 
@@ -91,7 +127,7 @@ fun ViewSettingsPopover(
             shadowElevation = 14.dp,
             tonalElevation = 6.dp,
             modifier = Modifier
-                .widthIn(min = 296.dp, max = 336.dp)
+                .widthIn(min = 308.dp, max = 348.dp)
                 .padding(end = 4.dp)
                 .testTag("view_settings_popover")
         ) {
@@ -143,7 +179,7 @@ fun ViewSettingsPopover(
                     }
                 }
 
-                // Sección 1: Agrupación (visible en raíz Cajas)
+                // Sección 1: Agrupación de 3 vías (Zonas, Cajas, Objetos)
                 if (showGroupingSection) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
@@ -159,10 +195,11 @@ fun ViewSettingsPopover(
                                 letterSpacing = 0.5.sp
                             )
                             Text(
-                                text = "Activa: ${groupingMode.label}",
+                                text = groupingMode.activeStatusLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.testTag("popover_grouping_active_label")
                             )
                         }
 
@@ -179,7 +216,7 @@ fun ViewSettingsPopover(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 GroupingSegmentButton(
-                                    label = "Por Zonas ($activeZonesCount)",
+                                    label = "Zonas ($activeZonesCount)",
                                     icon = Icons.Default.LocationOn,
                                     selected = groupingMode == BoxGroupingMode.POR_ZONAS,
                                     onClick = {
@@ -191,7 +228,7 @@ fun ViewSettingsPopover(
                                         .testTag("popover_grouping_por_zonas")
                                 )
                                 GroupingSegmentButton(
-                                    label = "Todas ($totalBoxesCount)",
+                                    label = "Cajas ($totalBoxesCount)",
                                     icon = Icons.Default.Inventory2,
                                     selected = groupingMode == BoxGroupingMode.TODAS_LAS_CAJAS,
                                     onClick = {
@@ -201,6 +238,18 @@ fun ViewSettingsPopover(
                                     modifier = Modifier
                                         .weight(1f)
                                         .testTag("popover_grouping_todas")
+                                )
+                                GroupingSegmentButton(
+                                    label = "Objetos ($totalItemsCount)",
+                                    icon = Icons.Default.Category,
+                                    selected = groupingMode == BoxGroupingMode.OBJETOS,
+                                    onClick = {
+                                        onSelectGrouping(BoxGroupingMode.OBJETOS)
+                                        onDismiss()
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("popover_grouping_objetos")
                                 )
                             }
                         }
@@ -214,27 +263,37 @@ fun ViewSettingsPopover(
 
                 // Sección 2: Formato Visual
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "FORMATO VISUAL",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        letterSpacing = 0.5.sp
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "FORMATO VISUAL",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            letterSpacing = 0.5.sp
+                        )
+                        Text(
+                            text = if (showGroupingSection) groupingMode.formatScopeBadge else "Vista de Subcajas",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 10.sp,
+                            modifier = Modifier.testTag("popover_format_scope_badge")
+                        )
+                    }
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         BoxDisplayFormat.entries.forEach { format ->
                             val isSelected = displayFormat == format
-                            val subtitle = when (format) {
-                                BoxDisplayFormat.DOSSIER ->
-                                    if (showGroupingSection && groupingMode == BoxGroupingMode.POR_ZONAS) {
-                                        "Tarjetas expandidas por zona"
-                                    } else {
-                                        "Tarjetas expandidas con contenido"
-                                    }
-                                BoxDisplayFormat.CUADRICULA -> "$gridColumns columnas con foto y etiquetas"
-                                BoxDisplayFormat.LISTA_DENSA -> format.description
-                            }
+                            val subtitle = formatSubtitleForPopover(
+                                format = format,
+                                groupingMode = groupingMode,
+                                gridColumns = gridColumns,
+                                showGroupingSection = showGroupingSection
+                            )
 
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
@@ -362,14 +421,23 @@ fun ViewSettingsPopover(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val footerText = if (!showGroupingSection) {
+                        "$totalBoxesCount subcajas"
+                    } else {
+                        when (groupingMode) {
+                            BoxGroupingMode.POR_ZONAS -> {
+                                val boxWord = if (totalBoxesCount == 1) "caja" else "cajas"
+                                "Zonas activas: $activeZonesCount · $totalBoxesCount $boxWord"
+                            }
+                            BoxGroupingMode.TODAS_LAS_CAJAS -> "Cajas activas: $totalBoxesCount"
+                            BoxGroupingMode.OBJETOS -> "Objetos activos: $totalItemsCount · $totalUnitsCount uds"
+                        }
+                    }
                     Text(
-                        text = if (showGroupingSection) {
-                            "$activeZonesCount Zonas · $totalBoxesCount Cajas"
-                        } else {
-                            "$totalBoxesCount subcajas"
-                        },
+                        text = footerText,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("popover_footer_count")
                     )
                     Text(
                         text = "Aplicación inmediata",
@@ -400,7 +468,7 @@ private fun GroupingSegmentButton(
             .clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -410,10 +478,11 @@ private fun GroupingSegmentButton(
                 tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(14.dp)
             )
-            Spacer(modifier = Modifier.width(5.dp))
+            Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
+                fontSize = 11.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,

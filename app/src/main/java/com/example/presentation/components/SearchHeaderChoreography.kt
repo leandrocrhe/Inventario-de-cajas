@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -263,7 +264,10 @@ fun UnifiedInventoryTopBar(
     showBreadcrumbs: Boolean,
     onRootBreadcrumbClick: () -> Unit,
     onBreadcrumbClick: (BoxEntity) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    brandIcon: ImageVector = Icons.Default.Inventory2,
+    totalItemsCount: Int = 0,
+    totalUnitsCount: Int = 0
 ) {
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val searchFocusRequester = remember { FocusRequester() }
@@ -473,10 +477,12 @@ fun UnifiedInventoryTopBar(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Inventory2,
+                                    imageVector = brandIcon,
                                     contentDescription = "Logo",
                                     tint = if (isDarkTheme) Color(0xFFFFB77C) else MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .testTag("header_brand_icon")
                                 )
                             }
                             Spacer(modifier = Modifier.width(12.dp))
@@ -489,14 +495,16 @@ fun UnifiedInventoryTopBar(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onBackground,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("header_title")
                             )
                             Text(
                                 text = subtitle,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("header_summary")
                             )
                         }
                     }
@@ -555,7 +563,9 @@ fun UnifiedInventoryTopBar(
                                 showGroupingSection = showGroupingSection,
                                 onSelectGrouping = onSelectGrouping,
                                 onSelectFormat = onSelectFormat,
-                                onDismiss = onDismissViewPopover
+                                onDismiss = onDismissViewPopover,
+                                totalItemsCount = totalItemsCount,
+                                totalUnitsCount = totalUnitsCount
                             )
                         }
                     }

@@ -1,12 +1,44 @@
 package com.example.domain.model
 
-enum class BoxGroupingMode(val label: String) {
-    POR_ZONAS("Por Zonas"),
-    TODAS_LAS_CAJAS("Todas las Cajas");
+enum class BoxGroupingMode(
+    val label: String,
+    val activeStatusLabel: String,
+    val formatScopeBadge: String,
+    val segmentShortLabel: String
+) {
+    POR_ZONAS(
+        label = "Por Zonas",
+        activeStatusLabel = "Activa: Zonas",
+        formatScopeBadge = "Vista por Zonas",
+        segmentShortLabel = "Zonas"
+    ),
+    TODAS_LAS_CAJAS(
+        label = "Todas las Cajas",
+        activeStatusLabel = "Activa: Cajas",
+        formatScopeBadge = "Vista de Cajas",
+        segmentShortLabel = "Cajas"
+    ),
+    OBJETOS(
+        label = "Objetos",
+        activeStatusLabel = "Activa: Catálogo",
+        formatScopeBadge = "Vista de Objetos",
+        segmentShortLabel = "Objetos"
+    );
+
+    val isCatalogMode: Boolean
+        get() = this == OBJETOS
 
     companion object {
         fun fromStored(value: String?): BoxGroupingMode {
-            return entries.find { it.name.equals(value?.trim(), ignoreCase = true) } ?: POR_ZONAS
+            val clean = value?.trim().orEmpty()
+            return when {
+                clean.equals("OBJETOS", ignoreCase = true) ||
+                    clean.equals("POR_OBJETOS", ignoreCase = true) ||
+                    clean.equals("CATALOGO", ignoreCase = true) -> OBJETOS
+                clean.equals("TODAS_LAS_CAJAS", ignoreCase = true) ||
+                    clean.equals("CAJAS", ignoreCase = true) -> TODAS_LAS_CAJAS
+                else -> POR_ZONAS
+            }
         }
     }
 }

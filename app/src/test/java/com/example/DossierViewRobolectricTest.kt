@@ -585,11 +585,11 @@ class DossierViewRobolectricTest {
             composeTestRule.onNodeWithTag("zone_group_header_Estudio Norte", useUnmergedTree = true).assertExists()
             composeTestRule.onNodeWithTag("zone_group_header_Dormitorio", useUnmergedTree = true).assertExists()
 
-            // Popover shows matching "Por Zonas (2)"
+            // Popover shows matching "Zonas (2)" alongside "Cajas" and "Objetos"
             composeTestRule.onNodeWithTag("toggle_view_mode_button", useUnmergedTree = true).performClick()
             composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag("popover_grouping_por_zonas", useUnmergedTree = true).assertExists()
-            composeTestRule.onNodeWithText("Por Zonas (2)", useUnmergedTree = true).assertExists()
+            composeTestRule.onNodeWithText("Zonas (2)", useUnmergedTree = true).assertExists()
             composeTestRule.onNodeWithTag("popover_close_button", useUnmergedTree = true).performClick()
             composeTestRule.waitForIdle()
 
