@@ -15,7 +15,6 @@ Este documento formaliza el protocolo oficial de trabajo para el proyecto **Inve
 | **Google AI Studio (ejecutor B)** | Entorno principal de implementación y compilación Android. Recibe prompts preparados por ChatGPT; el usuario transfiere los cambios a una rama GitHub y aporta evidencia de validación. |
 | **GitHub** | Fuente única de verdad para código, documentación, Issues, comentarios, etiquetas, ramas, commits y PRs. |
 | **Google Stitch** | Fuente oficial de diseños UX/UI, consultada directamente por ChatGPT mediante Composio o por Antigravity mediante Stitch MCP (`Project ID: 14154800806258401003`). |
-| **Usuario** | Define prioridades, autoriza tareas, transfiere prompts/resultados cuando sea necesario y aprueba explícitamente las fusiones. |
 
 ---
 
@@ -37,7 +36,7 @@ Este documento formaliza el protocolo oficial de trabajo para el proyecto **Inve
 5. **Seguimiento**: El ejecutor informa avances y bloqueos (`status:blocked`). En el Flujo B, ChatGPT mantiene el registro de decisiones, prompts, entregas y pendientes de validación.
 6. **Entrega (`status:in-review`)**: Los cambios se publican en una rama de tarea y se abre un Pull Request hacia `development`, enlazando el Issue. En el Flujo B, AI Studio no sustituye GitHub: el código generado debe transferirse a la rama y quedar disponible para inspección antes de considerar la entrega completa.
 7. **Revisión**: ChatGPT revisa el diff y las evidencias, independientemente del ejecutor. Las correcciones se realizan en la misma rama.
-7. **Aprobación e integración (`status:completed`)**: La fusión a `development` requiere obligatoriamente la aprobación explícita del usuario, independientemente del resultado de Codex Review. `status:completed` solo se aplica después de que el PR haya sido fusionado y el resultado haya sido verificado. `main` queda fuera del ciclo ordinario salvo autorización expresa.
+8. **Aprobación e integración (`status:completed`)**: La fusión a `development` requiere obligatoriamente la aprobación explícita del usuario, independientemente del resultado de Codex Review. `status:completed` solo se aplica después de que el PR haya sido fusionado y el resultado haya sido verificado. `main` queda fuera del ciclo ordinario salvo autorización expresa.
 
 ### Etiquetas de estado oficiales
 
