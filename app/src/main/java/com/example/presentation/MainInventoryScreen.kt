@@ -7,8 +7,12 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,6 +22,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -55,11 +61,13 @@ import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PostAdd
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
@@ -69,6 +77,7 @@ import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -78,16 +87,19 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -147,6 +159,7 @@ import com.example.presentation.components.SettingsScreen
 import com.example.presentation.components.StatsDashboardDialog
 import com.example.presentation.components.TagManagementBottomSheet
 import com.example.presentation.components.UnifiedInventoryTopBar
+import com.example.presentation.components.ZoneEditorSheet
 import com.example.presentation.components.ZonesView
 import com.example.presentation.components.boxesFormatItems
 import com.example.presentation.components.computeActiveSearchTags
@@ -212,6 +225,8 @@ fun MainInventoryScreen(
     val boxToEdit by viewModel.boxToEdit.collectAsState()
     val isItemDialogOpen by viewModel.isItemDialogOpen.collectAsState()
     val itemToEdit by viewModel.itemToEdit.collectAsState()
+    val prefilledItemZone by viewModel.prefilledItemZone.collectAsState()
+    val prefilledItemBoxId by viewModel.prefilledItemBoxId.collectAsState()
 
     val boxToMove by viewModel.boxToMove.collectAsState()
     val itemToMove by viewModel.itemToMove.collectAsState()
@@ -249,10 +264,15 @@ fun MainInventoryScreen(
     var isViewPopoverOpen by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableIntStateOf(0) } // 0: Todo, 1: Subcajas, 2: Objetos
     var fabMenuExpanded by remember { mutableStateOf(false) }
+    var rootAddMenuExpanded by remember { mutableStateOf(false) }
 
     // Map of collapsed state per zone name
     val collapsedZones = remember { mutableStateMapOf<String, Boolean>() }
     var createBoxInitialZone by remember { mutableStateOf<String?>(null) }
+    var openZonesTabInReorderMode by remember { mutableStateOf(false) }
+    var zoneToEditInMain by remember { mutableStateOf<ZoneEntity?>(null) }
+    var zoneToEditIsNewFallback by remember { mutableStateOf(false) }
+    var zoneToDeleteFromMain by remember { mutableStateOf<String?>(null) }
 
     // Selected item for rich Object Detail Sheet (Stitch AI Modal 2)
     var selectedItemForDetail by remember { mutableStateOf<ItemEntity?>(null) }
@@ -266,13 +286,22 @@ fun MainInventoryScreen(
         }
     }
 
+    val looseInventoryItems = remember(allInventoryItems) {
+        allInventoryItems.filter { it.boxId == null }
+    }
+
+    val boxItemCounts = remember(allInventoryItems) {
+        allInventoryItems.mapNotNull { it.boxId }.groupingBy { it }.eachCount()
+    }
+
     // Zone grouping computed in strict manual ZoneEntity.sortOrder (independent of InventorySortOption)
-    val zoneGroups = remember(currentBoxId, visibleRootBoxes, allZoneEntities, activeZoneFilter) {
+    val zoneGroups = remember(currentBoxId, visibleRootBoxes, allZoneEntities, activeZoneFilter, looseInventoryItems) {
         buildZoneGroups(
             currentBoxId = currentBoxId,
             visibleRootBoxes = visibleRootBoxes,
             allZoneEntities = allZoneEntities,
-            activeZoneFilter = activeZoneFilter
+            activeZoneFilter = activeZoneFilter,
+            looseItems = looseInventoryItems
         )
     }
     val activeZonesCount = remember(zoneGroups) { zoneGroups.size }
@@ -286,7 +315,14 @@ fun MainInventoryScreen(
                 .filter { it.zone?.trim().equals(filter, ignoreCase = true) }
                 .map { it.id }
                 .toSet()
-            allInventoryItems.filter { it.boxId in matchingBoxIds }
+            allInventoryItems.filter { item ->
+                val bId = item.boxId
+                if (bId != null) {
+                    bId in matchingBoxIds
+                } else {
+                    item.zone?.trim().equals(filter, ignoreCase = true)
+                }
+            }
         }
     }
     val catalogItemsCount = catalogItems.size
@@ -294,24 +330,33 @@ fun MainInventoryScreen(
         catalogItems.sumOf { it.quantity.coerceAtLeast(0) }
     }
     val catalogDistinctBoxesCount = remember(catalogItems) {
-        catalogItems.map { it.boxId }.distinct().size
+        catalogItems.mapNotNull { it.boxId }.distinct().size
     }
 
     // Map to cache box paths for search results, item badges, and catalog detail sheets
     val boxPaths = remember { mutableStateMapOf<String, String>() }
-    LaunchedEffect(searchResultsItems, itemsInBox, allInventoryItems, groupingMode) {
-        val catalogIds = if (groupingMode == BoxGroupingMode.OBJETOS) allInventoryItems.map { it.boxId } else emptyList()
-        val allVisibleItemBoxes = (searchResultsItems.map { it.boxId } + itemsInBox.map { it.boxId } + catalogIds).distinct()
+    LaunchedEffect(allBoxes, searchResultsItems, itemsInBox, allInventoryItems, groupingMode) {
+        val catalogIds = if (groupingMode == BoxGroupingMode.OBJETOS) {
+            allInventoryItems.mapNotNull { it.boxId }
+        } else {
+            emptyList()
+        }
+        val allVisibleItemBoxes = (
+            searchResultsItems.mapNotNull { it.boxId } +
+                itemsInBox.mapNotNull { it.boxId } +
+                catalogIds
+            ).distinct()
         for (boxId in allVisibleItemBoxes) {
-            if (!boxPaths.containsKey(boxId)) {
-                boxPaths[boxId] = viewModel.getBoxBreadcrumbPath(boxId)
-            }
+            boxPaths[boxId] = viewModel.getBoxBreadcrumbPath(boxId)
         }
     }
 
     // Intercept back button for nested navigation, tabs, popover, search, zone filter, and detail modal
-    BackHandler(enabled = isViewPopoverOpen || isTagManagementOpen || isCategoryManagementOpen || selectedItemForDetail != null || isSearchAndFilterOpen || isSearchActive || searchQuery.isNotBlank() || currentBottomTab != AppBottomTab.CAJAS || currentBoxId != null || activeZoneFilter != null) {
+    BackHandler(enabled = rootAddMenuExpanded || isViewPopoverOpen || isTagManagementOpen || isCategoryManagementOpen || selectedItemForDetail != null || isSearchAndFilterOpen || isSearchActive || searchQuery.isNotBlank() || currentBottomTab != AppBottomTab.CAJAS || currentBoxId != null || activeZoneFilter != null) {
         when {
+            rootAddMenuExpanded -> {
+                rootAddMenuExpanded = false
+            }
             isViewPopoverOpen -> {
                 isViewPopoverOpen = false
             }
@@ -354,6 +399,18 @@ fun MainInventoryScreen(
     }
 
     val isFiltering = searchQuery.isNotBlank() || isSearchActive || selectedCategoryFilter != null
+
+    LaunchedEffect(currentBottomTab, currentBoxId, isSearchAndFilterOpen, isFiltering, groupingMode, isViewPopoverOpen) {
+        if (currentBottomTab != AppBottomTab.CAJAS ||
+            currentBoxId != null ||
+            isSearchAndFilterOpen ||
+            isFiltering ||
+            groupingMode == BoxGroupingMode.OBJETOS ||
+            isViewPopoverOpen
+        ) {
+            rootAddMenuExpanded = false
+        }
+    }
 
     val effectiveSearchTags = remember(searchFilterTags, allInventoryItems, isSearchAndFilterOpen) {
         if (!isSearchAndFilterOpen) emptySet()
@@ -758,21 +815,139 @@ fun MainInventoryScreen(
             if (currentBottomTab == AppBottomTab.CAJAS && !isSearchAndFilterOpen) {
                 Box {
                     if (currentBoxId == null && !isFiltering) {
-                        Button(
-                            onClick = { viewModel.openCreateBoxDialog(initialZone = activeZoneFilter) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            ),
-                            shape = RoundedCornerShape(16.dp),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp),
-                            modifier = Modifier
-                                .height(52.dp)
-                                .testTag("add_root_box_fab")
-                        ) {
-                            Icon(Icons.Default.AddBox, contentDescription = null, modifier = Modifier.size(22.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Nueva Caja", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        if (groupingMode == BoxGroupingMode.OBJETOS) {
+                            Button(
+                                onClick = { viewModel.openCreateItemDialog(initialZone = activeZoneFilter) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                ),
+                                shape = RoundedCornerShape(16.dp),
+                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp),
+                                modifier = Modifier
+                                    .height(52.dp)
+                                    .testTag("add_catalog_item_fab")
+                            ) {
+                                Icon(Icons.Default.PostAdd, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Nuevo Objeto", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            }
+                        } else {
+                            val addIconRotation by animateFloatAsState(
+                                targetValue = if (rootAddMenuExpanded) 45f else 0f,
+                                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                label = "rootAddIconRotation"
+                            )
+                            Column(
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                AnimatedVisibility(
+                                    visible = rootAddMenuExpanded,
+                                    enter = fadeIn(tween(180)) +
+                                        expandVertically(expandFrom = Alignment.Bottom, animationSpec = tween(220)) +
+                                        slideInVertically(initialOffsetY = { it / 3 }, animationSpec = tween(220)),
+                                    exit = fadeOut(tween(140)) +
+                                        shrinkVertically(shrinkTowards = Alignment.Bottom, animationSpec = tween(180)) +
+                                        slideOutVertically(targetOffsetY = { it / 3 }, animationSpec = tween(180))
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.End,
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Button(
+                                            onClick = {
+                                                rootAddMenuExpanded = false
+                                                viewModel.openCreateItemDialog(initialZone = activeZoneFilter)
+                                            },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = MaterialTheme.colorScheme.surface,
+                                                contentColor = MaterialTheme.colorScheme.primary
+                                            ),
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                                            shape = RoundedCornerShape(16.dp),
+                                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 6.dp),
+                                            modifier = Modifier
+                                                .defaultMinSize(minHeight = 48.dp)
+                                                .height(52.dp)
+                                                .testTag("add_root_item_fab")
+                                        ) {
+                                            Icon(Icons.Default.PostAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Objeto", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        }
+
+                                        Button(
+                                            onClick = {
+                                                rootAddMenuExpanded = false
+                                                viewModel.openCreateBoxDialog(initialZone = activeZoneFilter)
+                                            },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = MaterialTheme.colorScheme.primary,
+                                                contentColor = MaterialTheme.colorScheme.onPrimary
+                                            ),
+                                            shape = RoundedCornerShape(16.dp),
+                                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp),
+                                            modifier = Modifier
+                                                .defaultMinSize(minHeight = 48.dp)
+                                                .height(52.dp)
+                                                .testTag("add_root_box_fab")
+                                        ) {
+                                            Icon(Icons.Default.AddBox, contentDescription = null, modifier = Modifier.size(22.dp))
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text("Nueva Caja", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                        }
+                                    }
+                                }
+
+                                Button(
+                                    onClick = {
+                                        isViewPopoverOpen = false
+                                        rootAddMenuExpanded = !rootAddMenuExpanded
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (rootAddMenuExpanded) {
+                                            MaterialTheme.colorScheme.surfaceVariant
+                                        } else {
+                                            MaterialTheme.colorScheme.primary
+                                        },
+                                        contentColor = if (rootAddMenuExpanded) {
+                                            MaterialTheme.colorScheme.onSurface
+                                        } else {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        }
+                                    ),
+                                    border = if (rootAddMenuExpanded) {
+                                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    } else {
+                                        null
+                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp),
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .height(52.dp)
+                                        .testTag("add_root_new_fab")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = if (rootAddMenuExpanded) {
+                                            "Cerrar menú de creación"
+                                        } else {
+                                            "Crear nuevo elemento"
+                                        },
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .rotate(addIconRotation)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = if (rootAddMenuExpanded) "Cerrar" else "Nuevo",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp
+                                    )
+                                }
+                            }
                         }
                     } else {
                         FloatingActionButton(
@@ -818,11 +993,12 @@ fun MainInventoryScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         modifier = Modifier.fillMaxSize()
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
             when (currentBottomTab) {
                 // =============================================================
                 // TAB 1: ZONAS
@@ -854,6 +1030,13 @@ fun MainInventoryScreen(
                         },
                         onReorderZones = { orderedZoneNames ->
                             viewModel.reorderZones(orderedZoneNames)
+                        },
+                        onAddItem = { zoneName ->
+                            viewModel.openCreateItemDialog(initialZone = zoneName)
+                        },
+                        startInReorderMode = openZonesTabInReorderMode,
+                        onStartInReorderModeConsumed = {
+                            openZonesTabInReorderMode = false
                         }
                     )
                 }
@@ -1096,11 +1279,21 @@ fun MainInventoryScreen(
                                                 )
                                                 Spacer(modifier = Modifier.height(6.dp))
                                                 Text(
-                                                    text = "Entra en una caja para añadir objetos al inventario.",
+                                                    text = "Pulsa «Nuevo Objeto» para registrarlo directamente en una zona o dentro de una caja.",
                                                     style = MaterialTheme.typography.bodyMedium,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                                 )
+                                                Spacer(modifier = Modifier.height(14.dp))
+                                                Button(
+                                                    onClick = { viewModel.openCreateItemDialog(initialZone = activeZoneFilter) },
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    modifier = Modifier.testTag("empty_catalog_add_item_btn")
+                                                ) {
+                                                    Icon(Icons.Default.PostAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text("Nuevo Objeto", fontWeight = FontWeight.Bold)
+                                                }
                                             }
                                         }
                                     }
@@ -1120,10 +1313,22 @@ fun MainInventoryScreen(
                                         ) {
                                             rowItems.forEach { item ->
                                                 val category = categories.find { it.id == item.categoryId }
+                                                val locLabel = remember(item.boxId, item.zone, allBoxes) {
+                                                    item.boxId?.let { bId ->
+                                                        allBoxes.find { it.id == bId }?.let { b ->
+                                                            val z = b.zone?.takeIf { it.isNotBlank() }
+                                                            if (z != null) "$z › ${b.name}" else b.name
+                                                        }
+                                                    } ?: run {
+                                                        val z = item.zone?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+                                                        if (z != null) "$z · Sin caja" else "Sin caja"
+                                                    }
+                                                }
                                                 Box(modifier = Modifier.weight(1f)) {
                                                     ItemGridCard(
                                                         item = item,
                                                         category = category,
+                                                        locationLabel = locLabel,
                                                         onQuantityChange = { delta -> viewModel.adjustItemQuantity(item, delta) },
                                                         onMove = { viewModel.openMoveItemDialog(item) },
                                                         onEdit = { viewModel.openEditItemDialog(item) },
@@ -1142,10 +1347,22 @@ fun MainInventoryScreen(
                                 } else {
                                     items(catalogItems, key = { "catalog_${it.id}" }) { item ->
                                         val category = categories.find { it.id == item.categoryId }
+                                        val locLabel = remember(item.boxId, item.zone, allBoxes) {
+                                            item.boxId?.let { bId ->
+                                                allBoxes.find { it.id == bId }?.let { b ->
+                                                    val z = b.zone?.takeIf { it.isNotBlank() }
+                                                    if (z != null) "$z › ${b.name}" else b.name
+                                                }
+                                            } ?: run {
+                                                val z = item.zone?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+                                                if (z != null) "$z · Sin caja" else "Sin caja"
+                                            }
+                                        }
                                         Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                                             ItemCard(
                                                 item = item,
                                                 category = category,
+                                                locationLabel = locLabel,
                                                 onQuantityChange = { delta -> viewModel.adjustItemQuantity(item, delta) },
                                                 onMove = { viewModel.openMoveItemDialog(item) },
                                                 onEdit = { viewModel.openEditItemDialog(item) },
@@ -1231,6 +1448,17 @@ fun MainInventoryScreen(
                                         val zoneColorIndex = kotlin.math.abs(zoneName.hashCode()) % zonePalette.size
                                         val zoneTagColor = zoneEntity?.colorHex?.let { parseColorSafe(it) }
                                             ?: zonePalette[zoneColorIndex]
+                                        val isUnassignedGroup = zoneName == "Cajas sin zona asignada" || zoneName == "Sin estancia asignada"
+                                        val targetZone = if (isUnassignedGroup) null else zoneName
+                                        val looseItemsInZone = remember(looseInventoryItems, zoneName, isUnassignedGroup) {
+                                            if (isUnassignedGroup) {
+                                                looseInventoryItems.filter { it.zone.isNullOrBlank() || it.zone.equals("null", ignoreCase = true) }
+                                            } else {
+                                                looseInventoryItems.filter {
+                                                    it.zone?.trim().equals(zoneName.trim(), ignoreCase = true)
+                                                }
+                                            }
+                                        }
 
                                         Column(
                                             modifier = Modifier.fillMaxWidth(),
@@ -1244,6 +1472,46 @@ fun MainInventoryScreen(
                                                 isCollapsed = isCollapsed,
                                                 onToggleExpand = {
                                                     collapsedZones[zoneName] = !isCollapsed
+                                                },
+                                                looseItemsCount = looseItemsInZone.size,
+                                                onAddBoxHere = if (!isUnassignedGroup && targetZone != null) {
+                                                    {
+                                                        createBoxInitialZone = targetZone
+                                                        viewModel.openCreateBoxDialog(initialZone = targetZone)
+                                                    }
+                                                } else {
+                                                    null
+                                                },
+                                                onEditZone = if (!isUnassignedGroup) {
+                                                    {
+                                                        zoneToEditInMain = zoneEntity ?: ZoneEntity(name = zoneName)
+                                                        zoneToEditIsNewFallback = (zoneEntity == null)
+                                                    }
+                                                } else {
+                                                    null
+                                                },
+                                                onReorderZones = if (!isUnassignedGroup) {
+                                                    {
+                                                        openZonesTabInReorderMode = allZoneEntities.size > 1
+                                                        currentBottomTab = AppBottomTab.ZONAS
+                                                    }
+                                                } else {
+                                                    null
+                                                },
+                                                onManageAllZones = if (!isUnassignedGroup) {
+                                                    {
+                                                        openZonesTabInReorderMode = false
+                                                        currentBottomTab = AppBottomTab.ZONAS
+                                                    }
+                                                } else {
+                                                    null
+                                                },
+                                                onDeleteZone = if (!isUnassignedGroup) {
+                                                    {
+                                                        zoneToDeleteFromMain = zoneName
+                                                    }
+                                                } else {
+                                                    null
                                                 }
                                             )
 
@@ -1252,43 +1520,209 @@ fun MainInventoryScreen(
                                                 enter = fadeIn(),
                                                 exit = fadeOut()
                                             ) {
-                                                val targetZone = if (zoneName == "Cajas sin zona asignada" || zoneName == "Sin estancia asignada") null else zoneName
-                                                if (displayBoxes.isEmpty() && activeDisplayFormat == BoxDisplayFormat.DOSSIER) {
-                                                    Text(
-                                                        text = "Sin cajas en esta zona",
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .padding(horizontal = 16.dp, vertical = 2.dp)
-                                                            .testTag("empty_zone_label_$zoneName")
-                                                    )
-                                                } else {
-                                                    BoxesFormatSection(
-                                                        boxes = displayBoxes,
-                                                        displayFormat = activeDisplayFormat,
-                                                        gridColumns = gridColumns,
-                                                        loanedCountsByBox = loanedCountsByBox,
-                                                        showZoneInCards = false,
-                                                        showZoneInGridCards = false,
-                                                        groupingMode = BoxGroupingMode.POR_ZONAS,
-                                                        onBoxClick = { viewModel.openBox(it) },
-                                                        onMoveBox = { viewModel.openMoveBoxDialog(it) },
-                                                        onEditBox = { viewModel.openEditBoxDialog(it) },
-                                                        onDeleteBox = { viewModel.requestDeleteBox(it) },
-                                                        zoneNameForAddAction = zoneName,
-                                                        onAddBoxToZone = {
-                                                            createBoxInitialZone = targetZone
-                                                            viewModel.openCreateBoxDialog(initialZone = targetZone)
-                                                        },
-                                                        zoneEntities = zoneEntityMap,
-                                                        modifier = Modifier.padding(horizontal = 16.dp)
-                                                    )
+                                                val isEmptyDossierOrList = displayBoxes.isEmpty() &&
+                                                    (activeDisplayFormat == BoxDisplayFormat.DOSSIER || activeDisplayFormat == BoxDisplayFormat.LISTA_DENSA)
+                                                val willRenderSideBySideLooseButton = targetZone != null &&
+                                                    looseItemsInZone.isEmpty() &&
+                                                    activeDisplayFormat == BoxDisplayFormat.CUADRICULA
+                                                Column(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                                ) {
+                                                    if (isEmptyDossierOrList) {
+                                                        Text(
+                                                            text = "Sin cajas en esta zona",
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .padding(horizontal = 16.dp, vertical = 2.dp)
+                                                                .testTag("empty_zone_label_$zoneName")
+                                                        )
+                                                    } else {
+                                                        BoxesFormatSection(
+                                                            boxes = displayBoxes,
+                                                            displayFormat = activeDisplayFormat,
+                                                            gridColumns = gridColumns,
+                                                            loanedCountsByBox = loanedCountsByBox,
+                                                            showZoneInCards = false,
+                                                            showZoneInGridCards = false,
+                                                            groupingMode = BoxGroupingMode.POR_ZONAS,
+                                                            onBoxClick = { viewModel.openBox(it) },
+                                                            onMoveBox = { viewModel.openMoveBoxDialog(it) },
+                                                            onEditBox = { viewModel.openEditBoxDialog(it) },
+                                                            onDeleteBox = { viewModel.requestDeleteBox(it) },
+                                                            zoneNameForAddAction = zoneName,
+                                                            onAddBoxToZone = {
+                                                                createBoxInitialZone = targetZone
+                                                                viewModel.openCreateBoxDialog(initialZone = targetZone)
+                                                            },
+                                                            onAddLooseItemToZone = if (willRenderSideBySideLooseButton) {
+                                                                { viewModel.openCreateItemDialog(initialZone = targetZone) }
+                                                            } else {
+                                                                null
+                                                            },
+                                                            zoneEntities = zoneEntityMap,
+                                                            modifier = Modifier.padding(horizontal = 16.dp)
+                                                        )
+                                                    }
+
+                                                    // Objetos sin caja dentro de esta zona (debajo de las cajas)
+                                                    if (looseItemsInZone.isNotEmpty()) {
+                                                        Row(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .padding(horizontal = 16.dp)
+                                                                .padding(top = 4.dp)
+                                                                .testTag("zone_loose_items_header_$zoneName"),
+                                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            Row(
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = Icons.Default.LocationOn,
+                                                                    contentDescription = null,
+                                                                    tint = zoneTagColor,
+                                                                    modifier = Modifier.size(15.dp)
+                                                                )
+                                                                Text(
+                                                                    text = "Objetos sin caja (${looseItemsInZone.size})",
+                                                                    style = MaterialTheme.typography.labelLarge,
+                                                                    fontWeight = FontWeight.Bold,
+                                                                    color = MaterialTheme.colorScheme.onSurface
+                                                                )
+                                                            }
+                                                            if (targetZone != null) {
+                                                                Surface(
+                                                                    shape = RoundedCornerShape(8.dp),
+                                                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                                                                    modifier = Modifier
+                                                                        .minimumInteractiveComponentSize()
+                                                                        .clip(RoundedCornerShape(8.dp))
+                                                                        .clickable { viewModel.openCreateItemDialog(initialZone = targetZone) }
+                                                                        .testTag("zone_add_loose_item_$zoneName")
+                                                                ) {
+                                                                    Row(
+                                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                                        verticalAlignment = Alignment.CenterVertically,
+                                                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                                    ) {
+                                                                        Icon(
+                                                                            imageVector = Icons.Default.Add,
+                                                                            contentDescription = null,
+                                                                            tint = MaterialTheme.colorScheme.primary,
+                                                                            modifier = Modifier.size(13.dp)
+                                                                        )
+                                                                        Text(
+                                                                            text = "Objeto",
+                                                                            style = MaterialTheme.typography.labelSmall,
+                                                                            fontWeight = FontWeight.Bold,
+                                                                            color = MaterialTheme.colorScheme.primary
+                                                                        )
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+
+                                                        if (activeDisplayFormat == BoxDisplayFormat.CUADRICULA) {
+                                                            val safeCols = if (gridColumns == 3) 3 else 2
+                                                            looseItemsInZone.chunked(safeCols).forEach { rowItems ->
+                                                                Row(
+                                                                    modifier = Modifier
+                                                                        .fillMaxWidth()
+                                                                        .padding(horizontal = 16.dp),
+                                                                    horizontalArrangement = Arrangement.spacedBy(if (safeCols == 3) 8.dp else 10.dp)
+                                                                ) {
+                                                                    rowItems.forEach { looseItem ->
+                                                                        val category = categories.find { it.id == looseItem.categoryId }
+                                                                        Box(modifier = Modifier.weight(1f)) {
+                                                                            ItemGridCard(
+                                                                                item = looseItem,
+                                                                                category = category,
+                                                                                locationLabel = "Directo en zona",
+                                                                                onQuantityChange = { delta -> viewModel.adjustItemQuantity(looseItem, delta) },
+                                                                                onMove = { viewModel.openMoveItemDialog(looseItem) },
+                                                                                onEdit = { viewModel.openEditItemDialog(looseItem) },
+                                                                                onDelete = { viewModel.requestDeleteItem(looseItem) },
+                                                                                onLoan = { viewModel.openLoanDialog(looseItem) },
+                                                                                onReturnLoan = { viewModel.returnItem(looseItem) },
+                                                                                onClick = { selectedItemForDetail = looseItem }
+                                                                            )
+                                                                        }
+                                                                    }
+                                                                    repeat(safeCols - rowItems.size) {
+                                                                        Spacer(modifier = Modifier.weight(1f))
+                                                                    }
+                                                                }
+                                                            }
+                                                        } else {
+                                                            looseItemsInZone.forEach { looseItem ->
+                                                                val category = categories.find { it.id == looseItem.categoryId }
+                                                                ItemCard(
+                                                                    item = looseItem,
+                                                                    category = category,
+                                                                    locationLabel = "Directo en zona · Sin caja",
+                                                                    onQuantityChange = { delta -> viewModel.adjustItemQuantity(looseItem, delta) },
+                                                                    onMove = { viewModel.openMoveItemDialog(looseItem) },
+                                                                    onEdit = { viewModel.openEditItemDialog(looseItem) },
+                                                                    onDelete = { viewModel.requestDeleteItem(looseItem) },
+                                                                    onLoan = { viewModel.openLoanDialog(looseItem) },
+                                                                    onReturnLoan = { viewModel.returnItem(looseItem) },
+                                                                    onClick = { selectedItemForDetail = looseItem },
+                                                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                                                )
+                                                            }
+                                                        }
+                                                    } else if (targetZone != null && activeDisplayFormat == BoxDisplayFormat.CUADRICULA && !willRenderSideBySideLooseButton) {
+                                                        Row(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .padding(horizontal = 16.dp),
+                                                            horizontalArrangement = Arrangement.End
+                                                        ) {
+                                                            Surface(
+                                                                shape = RoundedCornerShape(8.dp),
+                                                                color = MaterialTheme.colorScheme.surface,
+                                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                                                modifier = Modifier
+                                                                    .minimumInteractiveComponentSize()
+                                                                    .clip(RoundedCornerShape(8.dp))
+                                                                    .clickable { viewModel.openCreateItemDialog(initialZone = targetZone) }
+                                                                    .testTag("zone_add_loose_item_$zoneName")
+                                                            ) {
+                                                                Row(
+                                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                                    verticalAlignment = Alignment.CenterVertically,
+                                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                                ) {
+                                                                    Icon(
+                                                                        imageVector = Icons.Default.PostAdd,
+                                                                        contentDescription = null,
+                                                                        tint = MaterialTheme.colorScheme.primary,
+                                                                        modifier = Modifier.size(14.dp)
+                                                                    )
+                                                                    Text(
+                                                                        text = "+ Objeto suelto en $zoneName",
+                                                                        style = MaterialTheme.typography.labelSmall,
+                                                                        fontWeight = FontWeight.SemiBold,
+                                                                        color = MaterialTheme.colorScheme.primary
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
                                     }
                                 }
+                            }
+                            item(key = "root_inventory_bottom_spacer") {
+                                Spacer(modifier = Modifier.height(76.dp))
                             }
                         }
                     } else {
@@ -1711,13 +2145,42 @@ fun MainInventoryScreen(
                 }
             }
         }
+
+            AnimatedVisibility(
+                visible = rootAddMenuExpanded &&
+                    currentBottomTab == AppBottomTab.CAJAS &&
+                    !isSearchAndFilterOpen &&
+                    currentBoxId == null &&
+                    !isFiltering &&
+                    groupingMode != BoxGroupingMode.OBJETOS,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(140))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { rootAddMenuExpanded = false }
+                        )
+                        .testTag("root_add_menu_scrim")
+                )
+            }
+        }
     }
 
     // Modal 2: Ficha Detallada de Objeto (Stitch AI Modal)
     selectedItemForDetail?.let { selectedItem ->
         val liveItem = allInventoryItems.find { it.id == selectedItem.id } ?: selectedItem
         val cat = categories.find { it.id == liveItem.categoryId }
-        val locationPath = boxPaths[liveItem.boxId] ?: currentBox?.name ?: "Inventario"
+        val locationPath = liveItem.boxId?.let { bId ->
+            boxPaths[bId] ?: allBoxes.find { it.id == bId }?.name ?: currentBox?.name ?: "Caja"
+        } ?: run {
+            val z = liveItem.zone?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+            if (z != null) "$z · Sin caja" else "Sin caja"
+        }
         ObjectDetailSheet(
             item = liveItem,
             category = cat,
@@ -1757,12 +2220,25 @@ fun MainInventoryScreen(
             currentBox = currentBox,
             allBoxes = allBoxes,
             categories = categories,
+            allZones = allZoneEntities,
+            initialZone = prefilledItemZone ?: activeZoneFilter,
+            initialBoxId = prefilledItemBoxId,
+            boxItemCounts = boxItemCounts,
+            onQuickCreateZone = { zName, iconKey, colorHex, onCreated ->
+                viewModel.quickCreateZoneFromModal(
+                    name = zName,
+                    iconKey = iconKey,
+                    colorHex = colorHex
+                ) { res ->
+                    res.onSuccess(onCreated)
+                }
+            },
             onManageCategories = { viewModel.openCategoryManagement() },
             suggestedTags = suggestedTags,
             onManageTags = { viewModel.openTagManagement() },
             lastTagMutation = lastTagMutation,
-            onSave = { name, desc, qty, catId, tags, photo, targetBoxId ->
-                viewModel.saveItem(name, desc, qty, catId, tags, photo, targetBoxId)
+            onSave = { name, desc, qty, catId, tags, photo, targetBoxId, targetZone ->
+                viewModel.saveItem(name, desc, qty, catId, tags, photo, targetBoxId, targetZone)
             },
             onDismiss = { viewModel.dismissItemDialog() }
         )
@@ -1783,7 +2259,8 @@ fun MainInventoryScreen(
         MoveItemDialog(
             itemToMove = item,
             allBoxes = allBoxes,
-            onConfirm = { targetBoxId -> viewModel.executeMoveItem(item.id, targetBoxId) },
+            allZones = allZoneEntities,
+            onConfirm = { targetBoxId, targetZone -> viewModel.executeMoveItem(item.id, targetBoxId, targetZone) },
             onDismiss = { viewModel.dismissMoveItemDialog() }
         )
     }
@@ -1832,7 +2309,10 @@ fun MainInventoryScreen(
     deleteTarget?.let { target ->
         DeleteConfirmDialog(
             target = target,
+            allBoxes = allBoxes,
+            allZones = allZoneEntities,
             onConfirm = { viewModel.confirmDelete() },
+            onResolveBoxDeletion = { action -> viewModel.resolveBoxDeletion(action) },
             onDismiss = { viewModel.dismissDeleteDialog() }
         )
     }
@@ -1854,6 +2334,49 @@ fun MainInventoryScreen(
             onRenameTag = { oldTag, newTag -> viewModel.renameTagGlobally(oldTag, newTag) },
             onDeleteTag = { tagName -> viewModel.deleteTagGlobally(tagName) },
             onDismiss = { viewModel.closeTagManagement() }
+        )
+    }
+
+    zoneToEditInMain?.let { editZone ->
+        val boxesInZoneCount = allBoxes.count { it.zone.equals(editZone.name, ignoreCase = true) }
+        ZoneEditorSheet(
+            zoneToEdit = editZone,
+            existingZones = allZoneEntities,
+            boxesCountInZone = boxesInZoneCount,
+            onSave = { name, description, iconKey, colorHex ->
+                if (zoneToEditIsNewFallback) {
+                    viewModel.createZone(name, description, iconKey, colorHex)
+                } else {
+                    viewModel.updateZone(editZone.name, name, description, iconKey, colorHex)
+                }
+                zoneToEditInMain = null
+                zoneToEditIsNewFallback = false
+            },
+            onDismiss = {
+                zoneToEditInMain = null
+                zoneToEditIsNewFallback = false
+            }
+        )
+    }
+
+    zoneToDeleteFromMain?.let { targetZoneName ->
+        val boxesCountInZone = allBoxes.count { it.zone.equals(targetZoneName, ignoreCase = true) }
+        val looseItemsCountInZone = allInventoryItems.count {
+            it.boxId == null && it.zone.equals(targetZoneName, ignoreCase = true)
+        }
+        val otherZones = allZoneEntities.filter { !it.name.equals(targetZoneName, ignoreCase = true) }
+        DeleteZoneConfirmDialog(
+            zoneName = targetZoneName,
+            boxesCount = boxesCountInZone,
+            looseItemsCount = looseItemsCountInZone,
+            otherZones = otherZones,
+            onConfirmDelete = { reassignToZone ->
+                viewModel.deleteZone(targetZoneName, reassignToZone = reassignToZone)
+                zoneToDeleteFromMain = null
+            },
+            onDismiss = {
+                zoneToDeleteFromMain = null
+            }
         )
     }
 }
@@ -1957,8 +2480,8 @@ private fun InventorySortDropdownMenu(
 
 /**
  * Encabezado de grupo de zona en una sola línea limpia para la vista agrupada "Por Zonas":
- * icono relleno directo de 20.dp, título en negrita (16.sp), píldora de conteo y botón
- * explícito "Contraer" / "Expandir" en ámbar con chevron animable (0f / 90f).
+ * icono relleno directo de 20.dp, título en negrita (16.sp), píldora de conteo, botón de
+ * menú contextual de 3 puntos verticales a la izquierda y flecha acordeón a la derecha.
  */
 @Composable
 fun ZoneGroupHeader(
@@ -1968,9 +2491,15 @@ fun ZoneGroupHeader(
     zoneColor: Color,
     isCollapsed: Boolean,
     onToggleExpand: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    looseItemsCount: Int = 0,
+    onAddBoxHere: (() -> Unit)? = null,
+    onEditZone: (() -> Unit)? = null,
+    onReorderZones: (() -> Unit)? = null,
+    onManageAllZones: (() -> Unit)? = null,
+    onDeleteZone: (() -> Unit)? = null
 ) {
-    val isUnassignedGroup = zoneName == "Cajas sin zona asignada"
+    val isUnassignedGroup = zoneName == "Cajas sin zona asignada" || zoneName == "Sin estancia asignada"
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
     val iconTintColor = if (isUnassignedGroup) {
@@ -1984,6 +2513,15 @@ fun ZoneGroupHeader(
         label = "zone_chevron_rotation"
     )
 
+    val hasOverflowMenu = !isUnassignedGroup && (
+        onAddBoxHere != null ||
+            onEditZone != null ||
+            onReorderZones != null ||
+            onManageAllZones != null ||
+            onDeleteZone != null
+        )
+    var menuExpanded by remember { mutableStateOf(false) }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -1992,9 +2530,9 @@ fun ZoneGroupHeader(
                 role = Role.Button,
                 onClick = onToggleExpand
             )
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 2.dp)
             .testTag("zone_group_header_$zoneName"),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
@@ -2034,8 +2572,13 @@ fun ZoneGroupHeader(
                     if (isDarkTheme) Color(0xFF2A2A2A) else MaterialTheme.colorScheme.outlineVariant
                 )
             ) {
+                val countSummary = if (looseItemsCount > 0) {
+                    "$boxesCount ${if (boxesCount == 1) "caja" else "cajas"} · $looseItemsCount sueltos"
+                } else {
+                    "$boxesCount ${if (boxesCount == 1) "caja" else "cajas"}"
+                }
                 Text(
-                    text = "$boxesCount ${if (boxesCount == 1) "caja" else "cajas"}",
+                    text = countSummary,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2046,37 +2589,331 @@ fun ZoneGroupHeader(
             }
         }
 
-        Spacer(modifier = Modifier.width(8.dp))
-
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier.testTag("zone_toggle_button_$zoneName")
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                text = if (isCollapsed) "Expandir" else "Contraer",
-                style = MaterialTheme.typography.labelSmall,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = if (isCollapsed) "Expandir" else "Contraer",
-                tint = MaterialTheme.colorScheme.primary,
+            if (hasOverflowMenu) {
+                Box {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = "Opciones de la zona $zoneName",
+                                onClick = { menuExpanded = true }
+                            )
+                            .testTag("zone_menu_button_$zoneName"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Opciones de la zona $zoneName",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ) {
+                        if (onAddBoxHere != null) {
+                            DropdownMenuItem(
+                                text = { Text("Añadir caja aquí") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.AddBox,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onAddBoxHere()
+                                },
+                                modifier = Modifier.testTag("zone_menu_add_box_$zoneName")
+                            )
+                        }
+                        if (onEditZone != null) {
+                            DropdownMenuItem(
+                                text = { Text("Editar zona") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onEditZone()
+                                },
+                                modifier = Modifier.testTag("zone_menu_edit_$zoneName")
+                            )
+                        }
+                        if (onReorderZones != null) {
+                            DropdownMenuItem(
+                                text = { Text("Reordenar zonas") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.SwapVert,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onReorderZones()
+                                },
+                                modifier = Modifier.testTag("zone_menu_reorder_$zoneName")
+                            )
+                        }
+                        if (onManageAllZones != null) {
+                            DropdownMenuItem(
+                                text = { Text("Administrar todas las zonas") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.GridView,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onManageAllZones()
+                                },
+                                modifier = Modifier.testTag("zone_menu_manage_all_$zoneName")
+                            )
+                        }
+                        if (onDeleteZone != null) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = "Eliminar zona",
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.DeleteOutline,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onDeleteZone()
+                                },
+                                modifier = Modifier.testTag("zone_menu_delete_$zoneName")
+                            )
+                        }
+                    }
+                }
+            }
+
+            Box(
                 modifier = Modifier
-                    .size(16.dp)
-                    .rotate(chevronRotation)
-            )
+                    .size(20.dp)
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = if (isCollapsed) "Expandir" else "Contraer",
+                        onClick = onToggleExpand
+                    )
+                    .testTag("zone_toggle_button_$zoneName"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = if (isCollapsed) "Expandir" else "Contraer",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .rotate(chevronRotation)
+                )
+            }
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DeleteZoneConfirmDialog(
+    zoneName: String,
+    boxesCount: Int,
+    looseItemsCount: Int,
+    otherZones: List<ZoneEntity>,
+    onConfirmDelete: (reassignToZone: String?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val hasContent = boxesCount > 0 || looseItemsCount > 0
+    var reassignBoxes by remember(zoneName) { mutableStateOf(false) }
+    var selectedTargetZone by remember(zoneName, otherZones) {
+        mutableStateOf(otherZones.firstOrNull()?.name)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "¿Eliminar zona «$zoneName»?",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (!hasContent) {
+                    Text(
+                        text = "Esta zona está vacía y se quitará de la lista.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    val contentSummary = buildString {
+                        if (boxesCount > 0) {
+                            append("$boxesCount ${if (boxesCount == 1) "caja" else "cajas"}")
+                        }
+                        if (looseItemsCount > 0) {
+                            if (boxesCount > 0) append(" y ")
+                            append("$looseItemsCount ${if (looseItemsCount == 1) "objeto suelto" else "objetos sueltos"}")
+                        }
+                    }
+                    Text(
+                        text = "Esta zona todavía contiene $contentSummary. Elige qué hacer con su ubicación:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { reassignBoxes = false }
+                            .padding(vertical = 4.dp)
+                            .testTag("delete_zone_option_unassigned")
+                    ) {
+                        RadioButton(
+                            selected = !reassignBoxes,
+                            onClick = { reassignBoxes = false }
+                        )
+                        Text(
+                            text = "Dejar sin zona asignada",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    if (otherZones.isNotEmpty()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { reassignBoxes = true }
+                                .padding(vertical = 4.dp)
+                                .testTag("delete_zone_option_reassign")
+                        ) {
+                            RadioButton(
+                                selected = reassignBoxes,
+                                onClick = { reassignBoxes = true }
+                            )
+                            Text(
+                                text = "Reubicar a otra zona",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+
+                        if (reassignBoxes) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(start = 12.dp)
+                            ) {
+                                otherZones.forEach { candidate ->
+                                    val isSelected = selectedTargetZone.equals(candidate.name, ignoreCase = true)
+                                    val zColor = parseColorSafe(candidate.colorHex)
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (isSelected) zColor.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (isSelected) zColor else MaterialTheme.colorScheme.outlineVariant
+                                        ),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable { selectedTargetZone = candidate.name }
+                                            .testTag("delete_zone_target_${candidate.name}")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = IconMapper.getZoneIcon(candidate.iconKey),
+                                                contentDescription = null,
+                                                tint = zColor,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = candidate.name,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val target = if (hasContent && reassignBoxes) selectedTargetZone else null
+                    onConfirmDelete(target)
+                },
+                enabled = !hasContent || !reassignBoxes || selectedTargetZone != null,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.testTag("confirm_delete_zone_button")
+            ) {
+                Text(if (hasContent && reassignBoxes) "Reubicar y Eliminar" else "Eliminar Zona")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        }
+    )
 }
 
 internal fun buildZoneGroups(
     currentBoxId: String?,
     visibleRootBoxes: List<BoxWithDetails>,
     allZoneEntities: List<ZoneEntity>,
-    activeZoneFilter: String?
+    activeZoneFilter: String?,
+    looseItems: List<ItemEntity> = emptyList()
 ): List<Pair<String, List<BoxWithDetails>>> {
     if (currentBoxId != null) return emptyList()
 
@@ -2095,6 +2932,19 @@ internal fun buildZoneGroups(
             }
         } else {
             unassigned.add(bwd)
+        }
+    }
+
+    var hasUnzonedLooseItems = false
+    looseItems.forEach { item ->
+        val rawZone = item.zone?.trim()
+        if (!rawZone.isNullOrBlank() && !rawZone.equals("null", ignoreCase = true)) {
+            val key = rawZone.lowercase()
+            if (!groupedByLower.containsKey(key)) {
+                groupedByLower[key] = rawZone to mutableListOf()
+            }
+        } else {
+            hasUnzonedLooseItems = true
         }
     }
 
@@ -2118,7 +2968,7 @@ internal fun buildZoneGroups(
             }
         }
 
-    if (filterLower == null && unassigned.isNotEmpty()) {
+    if (filterLower == null && (unassigned.isNotEmpty() || hasUnzonedLooseItems)) {
         result.add("Cajas sin zona asignada" to unassigned)
     }
     return result.toList()

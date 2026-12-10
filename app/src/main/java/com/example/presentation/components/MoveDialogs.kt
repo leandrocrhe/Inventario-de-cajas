@@ -328,10 +328,37 @@ fun MoveBoxDialog(
 fun MoveItemDialog(
     itemToMove: ItemEntity,
     allBoxes: List<BoxEntity>,
-    onConfirm: (targetBoxId: String) -> Unit,
+    allZones: List<com.example.data.local.entity.ZoneEntity> = emptyList(),
+    onConfirm: (targetBoxId: String?, targetZone: String?) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val zoneNames = remember(allZones, allBoxes, itemToMove.zone) {
+        val list = mutableListOf<String>()
+        val seen = mutableSetOf<String>()
+        allZones.forEach { z ->
+            val clean = z.name.trim()
+            if (clean.isNotBlank() && seen.add(clean.lowercase())) list.add(clean)
+        }
+        (allBoxes.mapNotNull { it.zone } + listOfNotNull(itemToMove.zone)).forEach { z ->
+            val clean = z.trim()
+            if (clean.isNotBlank() && seen.add(clean.lowercase())) list.add(clean)
+        }
+        list
+    }
+
     var selectedBoxId by remember { mutableStateOf(itemToMove.boxId) }
+    var moveLooseToZone by remember { mutableStateOf(itemToMove.boxId == null) }
+    var selectedZone by remember {
+        mutableStateOf(
+            itemToMove.zone?.takeIf { it.isNotBlank() } ?: zoneNames.firstOrNull()
+        )
+    }
+
+    val hasChanged = if (moveLooseToZone) {
+        itemToMove.boxId != null || selectedZone != itemToMove.zone
+    } else {
+        selectedBoxId != null && selectedBoxId != itemToMove.boxId
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -345,7 +372,7 @@ fun MoveItemDialog(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Elige la caja donde guardar «${itemToMove.name}»",
+                    text = "Elige una caja o déjalo directo en una zona para «${itemToMove.name}»",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -353,85 +380,204 @@ fun MoveItemDialog(
         },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                LazyColumn(
+                // Direct-to-zone (Sin caja) option card
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (moveLooseToZone) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        }
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (moveLooseToZone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 350.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(bottom = 10.dp)
+                        .clickable {
+                            moveLooseToZone = true
+                            selectedBoxId = null
+                            if (selectedZone == null) selectedZone = zoneNames.firstOrNull()
+                        }
+                        .testTag("move_item_no_box_option")
                 ) {
-                    items(allBoxes) { box ->
-                        val isCurrent = itemToMove.boxId == box.id
-                        val isSelected = selectedBoxId == box.id
-                        val targetBoxColor = parseColorSafe(box.colorHex)
-                        val targetBoxIcon = IconMapper.getBoxIconOption(box.iconName)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Home,
+                            contentDescription = null,
+                            tint = if (moveLooseToZone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Sin caja (directo en la zona)",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (moveLooseToZone) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = selectedZone?.let { "Zona: $it" } ?: "Elige una zona debajo",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (moveLooseToZone) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "Seleccionado",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
 
-                        Card(
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isSelected) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant
-                                }
-                            ),
-                            border = BorderStroke(
-                                1.dp,
-                                if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { selectedBoxId = box.id }
-                                .testTag("move_item_target_${box.id}")
-                        ) {
-                            Row(
+                if (moveLooseToZone && zoneNames.isNotEmpty()) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 260.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(zoneNames) { zoneName ->
+                            val isSelected = selectedZone?.equals(zoneName, ignoreCase = true) == true
+                            Card(
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (isSelected) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    }
+                                ),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .clickable { selectedZone = zoneName }
+                                    .testTag("move_item_zone_$zoneName")
                             ) {
-                                Box(
+                                Row(
                                     modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(targetBoxColor.copy(alpha = 0.18f))
-                                        .border(1.dp, targetBoxColor.copy(alpha = 0.4f), RoundedCornerShape(10.dp)),
-                                    contentAlignment = Alignment.Center
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = targetBoxIcon.vector,
-                                        contentDescription = targetBoxIcon.label,
-                                        tint = targetBoxColor,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = box.name,
+                                        text = zoneName,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f)
                                     )
-                                    if (isCurrent) {
-                                        Text(
-                                            text = "(Caja actual)",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    } else if (!box.description.isNullOrBlank()) {
-                                        Text(
-                                            text = box.description,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = "Seleccionado",
+                                            tint = MaterialTheme.colorScheme.primary
                                         )
                                     }
                                 }
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = "Seleccionado",
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 320.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(allBoxes) { box ->
+                            val isCurrent = itemToMove.boxId == box.id
+                            val isSelected = !moveLooseToZone && selectedBoxId == box.id
+                            val targetBoxColor = parseColorSafe(box.colorHex)
+                            val targetBoxIcon = IconMapper.getBoxIconOption(box.iconName)
+
+                            Card(
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (isSelected) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    }
+                                ),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        moveLooseToZone = false
+                                        selectedBoxId = box.id
+                                    }
+                                    .testTag("move_item_target_${box.id}")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(targetBoxColor.copy(alpha = 0.18f))
+                                            .border(1.dp, targetBoxColor.copy(alpha = 0.4f), RoundedCornerShape(10.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = targetBoxIcon.vector,
+                                            contentDescription = targetBoxIcon.label,
+                                            tint = targetBoxColor,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${formatBoxCode(box.id)} · ${box.name}",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        if (isCurrent) {
+                                            Text(
+                                                text = "(Caja actual)",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        } else {
+                                            val subtitle = box.zone?.takeIf { it.isNotBlank() } ?: box.description
+                                            if (!subtitle.isNullOrBlank()) {
+                                                Text(
+                                                    text = subtitle,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = "Seleccionado",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -441,8 +587,15 @@ fun MoveItemDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onConfirm(selectedBoxId) },
-                enabled = selectedBoxId != itemToMove.boxId,
+                onClick = {
+                    if (moveLooseToZone) {
+                        onConfirm(null, selectedZone)
+                    } else {
+                        val destBox = allBoxes.find { it.id == selectedBoxId }
+                        onConfirm(selectedBoxId, destBox?.zone)
+                    }
+                },
+                enabled = hasChanged && (!moveLooseToZone || !selectedZone.isNullOrBlank()),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.testTag("confirm_move_item_button")
             ) {

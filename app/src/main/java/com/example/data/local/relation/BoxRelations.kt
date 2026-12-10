@@ -65,5 +65,5 @@ data class ItemWithBox(
         parentColumn = "box_id",
         entityColumn = "id"
     )
-    val box: BoxEntity
+    val box: BoxEntity?
 )

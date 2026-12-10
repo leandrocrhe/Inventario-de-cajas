@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -39,7 +41,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -74,6 +75,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.data.local.entity.BoxEntity
 import com.example.data.local.entity.ZoneEntity
 import com.example.ui.theme.AmoledBlack
@@ -217,61 +220,87 @@ fun EditBoxDialog(
         }
     }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(selectedColorValue.copy(alpha = 0.2f))
-                        .border(1.dp, selectedColorValue.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = selectedIconOption.vector,
-                        contentDescription = null,
-                        tint = selectedColorValue,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (boxToEdit == null) "Nueva Caja" else "Editar Caja",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = if (boxToEdit == null) {
-                            "Añade un contenedor para organizar tus objetos"
-                        } else {
-                            "Actualiza los detalles y apariencia de tu caja"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (boxToEdit == null && currentParentBox != null) {
-                        Text(
-                            text = "Dentro de: ${currentParentBox.name}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 2.dp)
-                        )
-                    }
-                }
-            }
-        },
-        text = {
-            Column(
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            val modalMaxHeight = (maxHeight * 0.92f).coerceAtLeast(320.dp)
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                tonalElevation = 6.dp,
                 modifier = Modifier
+                    .widthIn(min = 280.dp, max = 560.dp)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .heightIn(max = modalMaxHeight)
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(selectedColorValue.copy(alpha = 0.2f))
+                                .border(1.dp, selectedColorValue.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = selectedIconOption.vector,
+                                contentDescription = null,
+                                tint = selectedColorValue,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (boxToEdit == null) "Nueva Caja" else "Editar Caja",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (boxToEdit == null) {
+                                    "Añade un contenedor para organizar tus objetos"
+                                } else {
+                                    "Actualiza los detalles y apariencia de tu caja"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (boxToEdit == null && currentParentBox != null) {
+                                Text(
+                                    text = "Dentro de: ${currentParentBox.name}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
                 // Name
                 OutlinedTextField(
                     value = name,
@@ -452,6 +481,7 @@ fun EditBoxDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .height(64.dp)
                                 .testTag("semantic_color_lazy_row")
                         ) {
                             items(
@@ -562,40 +592,45 @@ fun EditBoxDialog(
                     isAmoledDark = isAmoledDark,
                     onCheckedChange = { isFragile = it }
                 )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val cleanZ = zone.trim().takeIf {
-                        it.isNotBlank() && !it.equals("null", ignoreCase = true) && !it.equals("cajas sin zona asignada", ignoreCase = true)
                     }
-                    onSave(
-                        name.trim(),
-                        description.trim().takeIf { it.isNotBlank() },
-                        selectedColor,
-                        photoUri,
-                        cleanZ,
-                        selectedIcon,
-                        isFragile
-                    )
-                },
-                enabled = name.isNotBlank(),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.testTag("save_box_button")
-            ) {
-                Text(
-                    text = if (boxToEdit == null) "Crear Caja" else "Guardar Cambios",
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancelar")
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = onDismiss) {
+                            Text("Cancelar")
+                        }
+                        Button(
+                            onClick = {
+                                val cleanZ = zone.trim().takeIf {
+                                    it.isNotBlank() && !it.equals("null", ignoreCase = true) && !it.equals("cajas sin zona asignada", ignoreCase = true)
+                                }
+                                onSave(
+                                    name.trim(),
+                                    description.trim().takeIf { it.isNotBlank() },
+                                    selectedColor,
+                                    photoUri,
+                                    cleanZ,
+                                    selectedIcon,
+                                    isFragile
+                                )
+                            },
+                            enabled = name.isNotBlank(),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.testTag("save_box_button")
+                        ) {
+                            Text(
+                                text = if (boxToEdit == null) "Crear Caja" else "Guardar Cambios",
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
             }
         }
-    )
+    }
 }
 
 @Composable

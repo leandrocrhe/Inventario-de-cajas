@@ -7,8 +7,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,6 +30,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.PostAdd
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ViewDay
 import androidx.compose.material3.HorizontalDivider
@@ -36,13 +41,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -510,6 +520,7 @@ fun BoxesFormatSection(
     groupingMode: BoxGroupingMode = BoxGroupingMode.POR_ZONAS,
     zoneNameForAddAction: String? = null,
     onAddBoxToZone: (() -> Unit)? = null,
+    onAddLooseItemToZone: (() -> Unit)? = null,
     zoneEntities: Map<String, ZoneEntity> = emptyMap(),
     showZoneInGridCards: Boolean = true,
     modifier: Modifier = Modifier
@@ -550,12 +561,6 @@ fun BoxesFormatSection(
                         onDelete = { onDeleteBox(bwd) }
                     )
                 }
-                if (onAddBoxToZone != null && zoneNameForAddAction != null) {
-                    ZoneWideAddBoxBar(
-                        zoneName = zoneNameForAddAction,
-                        onClick = onAddBoxToZone
-                    )
-                }
             }
 
             BoxDisplayFormat.CUADRICULA -> {
@@ -563,12 +568,36 @@ fun BoxesFormatSection(
                 chunkedBoxes.forEachIndexed { rowIndex, rowBoxes ->
                     val isLastRow = rowIndex == chunkedBoxes.lastIndex
                     val hasRemainder = rowBoxes.size < safeCols
+                    val usesFullHeightRow = isLastRow && hasRemainder && onAddBoxToZone != null && zoneNameForAddAction != null
+                    val rowCardHeights = remember(rowBoxes.map { it.box.id }) { mutableStateMapOf<Int, Int>() }
+                    val measuredRowHeightDp = with(LocalDensity.current) {
+                        (rowCardHeights.values.maxOrNull() ?: 0).toDp()
+                    }
+                    val slotHeightModifier = if (usesFullHeightRow && measuredRowHeightDp > 0.dp) {
+                        Modifier.height(measuredRowHeightDp)
+                    } else {
+                        Modifier
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(if (safeCols == 3) 8.dp else 10.dp)
                     ) {
-                        rowBoxes.forEach { bwd ->
-                            Box(modifier = Modifier.weight(1f)) {
+                        rowBoxes.forEachIndexed { cardIndex, bwd ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .then(
+                                        if (usesFullHeightRow) {
+                                            Modifier.onSizeChanged { size ->
+                                                if (size.height > 0 && rowCardHeights[cardIndex] != size.height) {
+                                                    rowCardHeights[cardIndex] = size.height
+                                                }
+                                            }
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                            ) {
                                 BoxGridCard(
                                     boxWithCounts = bwd.toBoxWithCounts(),
                                     itemPhotos = bwd.itemPhotoUris,
@@ -586,15 +615,71 @@ fun BoxesFormatSection(
 
                         if (hasRemainder) {
                             val remainingSlots = safeCols - rowBoxes.size
-                            if (isLastRow && onAddBoxToZone != null && zoneNameForAddAction != null) {
-                                ZoneGridAddBoxCard(
-                                    zoneName = zoneNameForAddAction,
-                                    compactMode = safeCols >= 3,
-                                    onClick = onAddBoxToZone,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                repeat(remainingSlots - 1) {
-                                    Spacer(modifier = Modifier.weight(1f))
+                            if (usesFullHeightRow) {
+                                val nonNullAddBox = onAddBoxToZone!!
+                                val nonNullZoneName = zoneNameForAddAction!!
+                                if (onAddLooseItemToZone != null && remainingSlots == 1) {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .then(slotHeightModifier)
+                                            .testTag("zone_grid_split_actions_$nonNullZoneName"),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        ZoneGridAddBoxCard(
+                                            zoneName = nonNullZoneName,
+                                            compactMode = safeCols >= 3,
+                                            stackedSplit = true,
+                                            onClick = nonNullAddBox,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxWidth()
+                                        )
+                                        ZoneGridAddLooseItemCard(
+                                            zoneName = nonNullZoneName,
+                                            compactMode = safeCols >= 3,
+                                            stackedSplit = true,
+                                            onClick = onAddLooseItemToZone,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxWidth()
+                                        )
+                                    }
+                                } else if (onAddLooseItemToZone != null && remainingSlots >= 2) {
+                                    ZoneGridAddBoxCard(
+                                        zoneName = nonNullZoneName,
+                                        compactMode = safeCols >= 3,
+                                        stackedSplit = false,
+                                        onClick = nonNullAddBox,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .then(slotHeightModifier)
+                                    )
+                                    ZoneGridAddLooseItemCard(
+                                        zoneName = nonNullZoneName,
+                                        compactMode = safeCols >= 3,
+                                        stackedSplit = false,
+                                        onClick = onAddLooseItemToZone,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .then(slotHeightModifier)
+                                    )
+                                    repeat(remainingSlots - 2) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                } else {
+                                    ZoneGridAddBoxCard(
+                                        zoneName = nonNullZoneName,
+                                        compactMode = safeCols >= 3,
+                                        stackedSplit = false,
+                                        onClick = nonNullAddBox,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .then(slotHeightModifier)
+                                    )
+                                    repeat(remainingSlots - 1) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
                                 }
                             } else {
                                 repeat(remainingSlots) {
@@ -606,9 +691,10 @@ fun BoxesFormatSection(
                 }
 
                 if (onAddBoxToZone != null && zoneNameForAddAction != null && boxes.size % safeCols == 0) {
-                    ZoneWideAddBoxBar(
+                    ZoneFooterAddActionsRow(
                         zoneName = zoneNameForAddAction,
-                        onClick = onAddBoxToZone
+                        onAddBoxToZone = onAddBoxToZone,
+                        onAddLooseItemToZone = onAddLooseItemToZone
                     )
                 }
             }
@@ -620,27 +706,39 @@ fun BoxesFormatSection(
 private fun ZoneGridAddBoxCard(
     zoneName: String,
     compactMode: Boolean,
+    stackedSplit: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val cornerRadius = if (compactMode || stackedSplit) 14.dp else 16.dp
     Surface(
-        shape = RoundedCornerShape(if (compactMode) 14.dp else 16.dp),
+        shape = RoundedCornerShape(cornerRadius),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
-            .clip(RoundedCornerShape(if (compactMode) 14.dp else 16.dp))
+            .defaultMinSize(minHeight = 48.dp)
+            .clip(RoundedCornerShape(cornerRadius))
             .clickable(onClick = onClick)
+            .testTag("zone_grid_add_box_$zoneName")
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(if (compactMode) 10.dp else 16.dp),
+                .fillMaxSize()
+                .padding(
+                    horizontal = if (compactMode || stackedSplit) 10.dp else 16.dp,
+                    vertical = if (stackedSplit) 8.dp else if (compactMode) 10.dp else 16.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
+            val circleSize = when {
+                stackedSplit -> 28.dp
+                compactMode -> 36.dp
+                else -> 46.dp
+            }
             Box(
                 modifier = Modifier
-                    .size(if (compactMode) 36.dp else 46.dp)
+                    .size(circleSize)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
@@ -650,16 +748,17 @@ private fun ZoneGridAddBoxCard(
                     imageVector = Icons.Default.Add,
                     contentDescription = "Asignar caja",
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(if (compactMode) 20.dp else 24.dp)
+                    modifier = Modifier.size(if (stackedSplit) 16.dp else if (compactMode) 20.dp else 24.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(if (stackedSplit) 4.dp else 8.dp))
             Text(
                 text = if (compactMode) "Asignar" else "Asignar Caja",
-                style = MaterialTheme.typography.titleSmall,
+                style = if (stackedSplit) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = if (compactMode) zoneName else "Añadir a $zoneName",
@@ -674,7 +773,159 @@ private fun ZoneGridAddBoxCard(
 }
 
 @Composable
+private fun ZoneGridAddLooseItemCard(
+    zoneName: String,
+    compactMode: Boolean,
+    stackedSplit: Boolean = false,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val cornerRadius = if (compactMode || stackedSplit) 14.dp else 16.dp
+    Surface(
+        shape = RoundedCornerShape(cornerRadius),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .clip(RoundedCornerShape(cornerRadius))
+            .clickable(onClick = onClick)
+            .testTag("zone_add_loose_item_$zoneName")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    horizontal = if (compactMode || stackedSplit) 10.dp else 16.dp,
+                    vertical = if (stackedSplit) 8.dp else if (compactMode) 10.dp else 16.dp
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            val circleSize = when {
+                stackedSplit -> 28.dp
+                compactMode -> 36.dp
+                else -> 46.dp
+            }
+            Box(
+                modifier = Modifier
+                    .size(circleSize)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PostAdd,
+                    contentDescription = "Añadir objeto suelto",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(if (stackedSplit) 16.dp else if (compactMode) 20.dp else 24.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(if (stackedSplit) 4.dp else 8.dp))
+            Text(
+                text = "+ Objeto suelto en $zoneName",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                lineHeight = 14.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun ZoneFooterAddActionsRow(
+    zoneName: String,
+    onAddBoxToZone: () -> Unit,
+    onAddLooseItemToZone: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    if (onAddLooseItemToZone == null) {
+        ZoneWideAddBoxBar(
+            zoneName = zoneName,
+            onClick = onAddBoxToZone,
+            compactSideBySide = false,
+            modifier = modifier.fillMaxWidth()
+        )
+    } else {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max)
+                .testTag("zone_footer_actions_row_$zoneName"),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ZoneWideAddBoxBar(
+                zoneName = zoneName,
+                onClick = onAddBoxToZone,
+                compactSideBySide = true,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+            ZoneWideAddLooseItemBar(
+                zoneName = zoneName,
+                onClick = onAddLooseItemToZone,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+        }
+    }
+}
+
+@Composable
 private fun ZoneWideAddBoxBar(
+    zoneName: String,
+    onClick: () -> Unit,
+    compactSideBySide: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .testTag("zone_add_box_$zoneName")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = if (compactSideBySide) 10.dp else 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(if (compactSideBySide) 16.dp else 18.dp)
+            )
+            Spacer(modifier = Modifier.width(if (compactSideBySide) 5.dp else 8.dp))
+            Text(
+                text = "Añadir caja a $zoneName",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = if (compactSideBySide) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = if (compactSideBySide) TextAlign.Center else TextAlign.Start,
+                lineHeight = 15.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun ZoneWideAddLooseItemBar(
     zoneName: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -684,30 +935,35 @@ private fun ZoneWideAddBoxBar(
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
-            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
             .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
+            .testTag("zone_add_loose_item_$zoneName")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 10.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.Default.Add,
+                imageVector = Icons.Default.PostAdd,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(16.dp)
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(5.dp))
             Text(
-                text = "Añadir caja a $zoneName",
+                text = "+ Objeto suelto en $zoneName",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                lineHeight = 15.sp
             )
         }
     }

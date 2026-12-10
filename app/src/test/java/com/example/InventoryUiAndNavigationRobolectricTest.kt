@@ -10,11 +10,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -37,6 +40,8 @@ import com.example.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -225,23 +230,26 @@ class InventoryUiAndNavigationRobolectricTest {
             attempts++
         }
 
-        // Muestra las 3 cabeceras y "Sin cajas en esta zona", NO el estado vacío global
+        // Muestra las 3 cabeceras y "Sin cajas en esta zona", sin texto Contraer/Expandir visible
         composeTestRule.onNodeWithText("Agrupación: Por Zonas (3)", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onNodeWithTag("zone_group_header_Estudio", useUnmergedTree = true).assertExists()
         composeTestRule.onNodeWithTag("zone_group_header_Taller", useUnmergedTree = true).assertExists()
         composeTestRule.onNodeWithTag("zone_group_header_Trastero", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("zone_menu_button_Estudio", useUnmergedTree = true).assertExists()
         composeTestRule.onNodeWithTag("empty_zone_label_Estudio", useUnmergedTree = true).assertExists()
         composeTestRule.onAllNodesWithText("Sin cajas en esta zona", useUnmergedTree = true).assertCountEquals(3)
         composeTestRule.onAllNodesWithText("No tienes cajas todavía", useUnmergedTree = true).assertCountEquals(0)
-        composeTestRule.onAllNodesWithText("Contraer", useUnmergedTree = true).assertCountEquals(3)
+        composeTestRule.onAllNodesWithText("Contraer", useUnmergedTree = true).assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Expandir", useUnmergedTree = true).assertCountEquals(0)
+        composeTestRule.onAllNodesWithContentDescription("Contraer", useUnmergedTree = true).assertCountEquals(3)
 
-        // Al pulsar la cabecera de Estudio se pliega: cambia a Expandir y oculta empty_zone_label_Estudio
+        // Al pulsar la cabecera de Estudio se pliega: cambia contentDescription a Expandir y oculta empty_zone_label_Estudio
         composeTestRule.onNodeWithTag("zone_group_header_Estudio", useUnmergedTree = true).performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onAllNodesWithTag("empty_zone_label_Estudio", useUnmergedTree = true).assertCountEquals(0)
-        composeTestRule.onAllNodesWithText("Expandir", useUnmergedTree = true).assertCountEquals(1)
-        composeTestRule.onAllNodesWithText("Contraer", useUnmergedTree = true).assertCountEquals(2)
+        composeTestRule.onAllNodesWithContentDescription("Expandir", useUnmergedTree = true).assertCountEquals(1)
+        composeTestRule.onAllNodesWithContentDescription("Contraer", useUnmergedTree = true).assertCountEquals(2)
         composeTestRule.onAllNodesWithText("Sin cajas en esta zona", useUnmergedTree = true).assertCountEquals(2)
 
         // Al pulsar de nuevo vuelve a expandirse
@@ -249,8 +257,8 @@ class InventoryUiAndNavigationRobolectricTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("empty_zone_label_Estudio", useUnmergedTree = true).assertExists()
-        composeTestRule.onAllNodesWithText("Expandir", useUnmergedTree = true).assertCountEquals(0)
-        composeTestRule.onAllNodesWithText("Contraer", useUnmergedTree = true).assertCountEquals(3)
+        composeTestRule.onAllNodesWithContentDescription("Expandir", useUnmergedTree = true).assertCountEquals(0)
+        composeTestRule.onAllNodesWithContentDescription("Contraer", useUnmergedTree = true).assertCountEquals(3)
     }
 
     @Test
@@ -282,19 +290,21 @@ class InventoryUiAndNavigationRobolectricTest {
         }
 
         composeTestRule.onNodeWithTag("box_dossier_box_fold_1", useUnmergedTree = true).assertIsDisplayed()
-        composeTestRule.onNodeWithText("Contraer", useUnmergedTree = true).assertExists()
+        composeTestRule.onAllNodesWithText("Contraer", useUnmergedTree = true).assertCountEquals(0)
+        composeTestRule.onNodeWithContentDescription("Contraer", useUnmergedTree = true).assertExists()
 
         composeTestRule.onNodeWithTag("zone_group_header_Taller", useUnmergedTree = true).performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onAllNodesWithTag("box_dossier_box_fold_1", useUnmergedTree = true).assertCountEquals(0)
-        composeTestRule.onNodeWithText("Expandir", useUnmergedTree = true).assertExists()
+        composeTestRule.onAllNodesWithText("Expandir", useUnmergedTree = true).assertCountEquals(0)
+        composeTestRule.onNodeWithContentDescription("Expandir", useUnmergedTree = true).assertExists()
 
         composeTestRule.onNodeWithTag("zone_group_header_Taller", useUnmergedTree = true).performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("box_dossier_box_fold_1", useUnmergedTree = true).assertIsDisplayed()
-        composeTestRule.onNodeWithText("Contraer", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithContentDescription("Contraer", useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -390,5 +400,171 @@ class InventoryUiAndNavigationRobolectricTest {
 
         composeTestRule.onNodeWithTag("test_photo_remove_button", useUnmergedTree = true).assertExists()
         composeTestRule.onNodeWithTag("box_card_broken_card", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun editBoxDialogStandaloneIdlesWithPrefilledZone() {
+        composeTestRule.setContent {
+            MyApplicationTheme(darkTheme = true) {
+                com.example.presentation.components.EditBoxDialog(
+                    boxToEdit = null,
+                    currentParentBox = null,
+                    existingZones = listOf("Taller", "Estudio"),
+                    existingZoneEntities = listOf(
+                        ZoneEntity(name = "Taller", iconKey = "build", colorHex = "#F59E0B", sortOrder = 0)
+                    ),
+                    initialZone = "Taller",
+                    onSave = { _, _, _, _, _, _, _ -> },
+                    onDismiss = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Nueva Caja", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("box_zone_input", useUnmergedTree = true).assertTextContains("Taller")
+    }
+
+    @Test
+    fun zoneHeaderThreeDotsMenuActionsWorkWithoutCollapsingAccordion(): Unit = runBlocking {
+        db.zoneDao().insertZones(
+            listOf(
+                ZoneEntity(name = "Taller", description = "Banco de trabajo", iconKey = "build", colorHex = "#F59E0B", sortOrder = 0),
+                ZoneEntity(name = "Estudio", description = "Mesa PC", iconKey = "desk", colorHex = "#3B82F6", sortOrder = 1)
+            )
+        )
+        db.boxDao().insertBox(BoxEntity(id = "box_menu_1", name = "Herramientas", zone = "Taller"))
+
+        val vm = InventoryViewModel(app)
+        vm.setGroupingMode(BoxGroupingMode.POR_ZONAS)
+        vm.setDisplayFormat(BoxDisplayFormat.DOSSIER)
+
+        composeTestRule.setContent {
+            MyApplicationTheme(darkTheme = true) {
+                MainInventoryScreen(viewModel = vm)
+            }
+        }
+
+        var attempts = 0
+        while (attempts < 80) {
+            ShadowLooper.idleMainLooper()
+            composeTestRule.waitForIdle()
+            if (composeTestRule.onAllNodesWithTag("box_dossier_box_menu_1", useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            ) {
+                break
+            }
+            delay(25)
+            attempts++
+        }
+
+        // 1) Abrir menú de 3 puntos NO colapsa la caja
+        composeTestRule.onNodeWithTag("zone_menu_button_Taller", useUnmergedTree = true).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("box_dossier_box_menu_1", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("zone_menu_add_box_Taller", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("zone_menu_edit_Taller", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("zone_menu_reorder_Taller", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("zone_menu_manage_all_Taller", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("zone_menu_delete_Taller", useUnmergedTree = true).assertExists()
+
+        // 2) "Añadir caja aquí" abre Nueva Caja preasignada a Taller
+        composeTestRule.onNodeWithTag("zone_menu_add_box_Taller", useUnmergedTree = true).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Nueva Caja", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("box_zone_input", useUnmergedTree = true).assertTextContains("Taller")
+        composeTestRule.onNodeWithText("Cancelar", useUnmergedTree = true).performClick()
+        composeTestRule.waitForIdle()
+
+        // 3) "Editar zona" abre ZoneEditorSheet para Taller
+        composeTestRule.onNodeWithTag("zone_menu_button_Taller", useUnmergedTree = true).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("zone_menu_edit_Taller", useUnmergedTree = true).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("zone_editor_sheet", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Editar Zona", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("close_zone_editor_button", useUnmergedTree = true).performClick()
+        composeTestRule.waitForIdle()
+
+        // 4) "Reordenar zonas" abre la pestaña Zonas directamente en modo Reordenación
+        composeTestRule.onNodeWithTag("zone_menu_button_Taller", useUnmergedTree = true).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("zone_menu_reorder_Taller", useUnmergedTree = true).performClick()
+        composeTestRule.waitForIdle()
+        ShadowLooper.idleMainLooper()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("zones_view", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("done_reorder_zones_fab", useUnmergedTree = true).assertIsDisplayed()
+
+        // Volver a Cajas -> Por Zonas -> "Administrar todas las zonas" abre Zonas en modo normal
+        composeTestRule.onNodeWithTag("bottom_nav_cajas", useUnmergedTree = true).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("zone_menu_button_Taller", useUnmergedTree = true).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("zone_menu_manage_all_Taller", useUnmergedTree = true).performClick()
+        composeTestRule.waitForIdle()
+        ShadowLooper.idleMainLooper()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("zones_view", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onAllNodesWithTag("done_reorder_zones_fab", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun zoneHeaderDeleteZoneMenuRelocatesBoxesAndRemovesZone(): Unit = runBlocking {
+        db.zoneDao().insertZones(
+            listOf(
+                ZoneEntity(name = "Taller", iconKey = "build", colorHex = "#F59E0B", sortOrder = 0),
+                ZoneEntity(name = "Estudio", iconKey = "desk", colorHex = "#3B82F6", sortOrder = 1)
+            )
+        )
+        db.boxDao().insertBox(BoxEntity(id = "box_del_1", name = "Taladro", zone = "Taller"))
+
+        val vm = InventoryViewModel(app)
+        vm.setGroupingMode(BoxGroupingMode.POR_ZONAS)
+        vm.setDisplayFormat(BoxDisplayFormat.DOSSIER)
+
+        composeTestRule.setContent {
+            MyApplicationTheme(darkTheme = true) {
+                MainInventoryScreen(viewModel = vm)
+            }
+        }
+
+        var attempts = 0
+        while (attempts < 80) {
+            ShadowLooper.idleMainLooper()
+            composeTestRule.waitForIdle()
+            if (composeTestRule.onAllNodesWithTag("zone_menu_button_Taller", useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            ) {
+                break
+            }
+            delay(25)
+            attempts++
+        }
+
+        composeTestRule.onNodeWithTag("zone_menu_button_Taller", useUnmergedTree = true).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("zone_menu_delete_Taller", useUnmergedTree = true).performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("delete_zone_option_unassigned", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("delete_zone_option_reassign", useUnmergedTree = true).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("delete_zone_target_Estudio", useUnmergedTree = true).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("confirm_delete_zone_button", useUnmergedTree = true).performClick()
+
+        var deletedAttempts = 0
+        while (deletedAttempts < 80) {
+            ShadowLooper.idleMainLooper()
+            composeTestRule.waitForIdle()
+            val stillExists = db.zoneDao().getAllZonesSync().any { it.name == "Taller" }
+            val boxZone = db.boxDao().getBoxById("box_del_1")?.zone
+            if (!stillExists && boxZone == "Estudio") break
+            delay(25)
+            deletedAttempts++
+        }
+
+        assertFalse(db.zoneDao().getAllZonesSync().any { it.name == "Taller" })
+        assertEquals("Estudio", db.boxDao().getBoxById("box_del_1")?.zone)
     }
 }

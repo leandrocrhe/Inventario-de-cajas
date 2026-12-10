@@ -349,7 +349,7 @@ fun LoansScreenContent(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Todo el inventario está localizado dentro de sus respectivas cajas.",
+                            text = "Todo el inventario está localizado en sus respectivas cajas y zonas.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -544,7 +544,10 @@ fun LoansScreenContent(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Marcar Devuelto a Caja", fontWeight = FontWeight.Bold)
+                            Text(
+                                text = if (item.boxId != null) "Marcar Devuelto a Caja" else "Marcar Devuelto a Zona",
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }

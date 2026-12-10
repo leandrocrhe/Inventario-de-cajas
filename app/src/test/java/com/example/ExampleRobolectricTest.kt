@@ -121,8 +121,8 @@ class ExampleRobolectricTest {
         assertEquals("parent_box_1", hierarchy.childBoxes[0].parentBoxId)
 
         assertEquals("item_1", itemWithBox.item.id)
-        assertEquals("child_box_1", itemWithBox.box.id)
-        assertEquals(itemWithBox.item.boxId, itemWithBox.box.id)
+        assertEquals("child_box_1", itemWithBox.box?.id)
+        assertEquals(itemWithBox.item.boxId, itemWithBox.box?.id)
 
         // Verify image persistence
         assertEquals(parentPhoto, hierarchy.box.primaryPhotoUri)
@@ -853,7 +853,8 @@ class ExampleRobolectricTest {
             .addMigrations(
                 com.example.data.local.AppDatabase.MIGRATION_5_6,
                 com.example.data.local.AppDatabase.MIGRATION_6_7,
-                com.example.data.local.AppDatabase.MIGRATION_7_8
+                com.example.data.local.AppDatabase.MIGRATION_7_8,
+                com.example.data.local.AppDatabase.MIGRATION_8_9
             )
             .allowMainThreadQueries()
             .build()
@@ -1009,7 +1010,8 @@ class ExampleRobolectricTest {
         )
             .addMigrations(
                 com.example.data.local.AppDatabase.MIGRATION_6_7,
-                com.example.data.local.AppDatabase.MIGRATION_7_8
+                com.example.data.local.AppDatabase.MIGRATION_7_8,
+                com.example.data.local.AppDatabase.MIGRATION_8_9
             )
             .allowMainThreadQueries()
             .build()
@@ -1485,7 +1487,8 @@ class ExampleRobolectricTest {
             .addMigrations(
                 com.example.data.local.AppDatabase.MIGRATION_5_6,
                 com.example.data.local.AppDatabase.MIGRATION_6_7,
-                com.example.data.local.AppDatabase.MIGRATION_7_8
+                com.example.data.local.AppDatabase.MIGRATION_7_8,
+                com.example.data.local.AppDatabase.MIGRATION_8_9
             )
             .allowMainThreadQueries()
             .build()

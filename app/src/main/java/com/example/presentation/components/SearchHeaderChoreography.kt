@@ -200,17 +200,34 @@ fun computeMatchingSearchItems(
     searchQuery: String,
     selectedCategories: Set<String>,
     effectiveSelectedTags: Set<String>,
-    itemsInInventory: List<ItemEntity>
+    itemsInInventory: List<ItemEntity>,
+    selectedZone: String? = null,
+    allBoxes: List<BoxEntity> = emptyList(),
+    selectedStatus: String? = null
 ): List<ItemEntity> {
     val query = searchQuery.trim().lowercase()
-    return if (query.isBlank() && selectedCategories.isEmpty() && effectiveSelectedTags.isEmpty()) {
+    return if (
+        query.isBlank() &&
+        selectedCategories.isEmpty() &&
+        effectiveSelectedTags.isEmpty() &&
+        selectedZone == null &&
+        selectedStatus == null
+    ) {
         emptyList()
     } else {
+        val boxesById = if (selectedZone != null || query.isNotBlank()) {
+            allBoxes.associateBy { it.id }
+        } else {
+            emptyMap()
+        }
         itemsInInventory.filter { item ->
+            val parentBox = item.boxId?.let { boxesById[it] }
+            val effectiveZone = parentBox?.zone ?: item.zone
             val matchesQuery = query.isBlank() ||
                 item.name.lowercase().contains(query) ||
                 (item.description?.lowercase()?.contains(query) == true) ||
-                item.tags.lowercase().contains(query)
+                item.tags.lowercase().contains(query) ||
+                (effectiveZone?.lowercase()?.contains(query) == true)
             val matchesCat = selectedCategories.isEmpty() || item.categoryId in selectedCategories
             val matchesTag = if (effectiveSelectedTags.isEmpty()) {
                 true
@@ -218,7 +235,16 @@ fun computeMatchingSearchItems(
                 val itemTagsLower = TagUtils.parseTags(item.tags).map { it.lowercase() }.toSet()
                 effectiveSelectedTags.any { it.lowercase() in itemTagsLower }
             }
-            matchesQuery && matchesCat && matchesTag
+            val matchesZone = when (selectedZone) {
+                null -> true
+                "Sin zona asignada" -> effectiveZone.isNullOrBlank() || effectiveZone.equals("null", ignoreCase = true)
+                else -> effectiveZone?.equals(selectedZone, ignoreCase = true) == true
+            }
+            val matchesStatus = when (selectedStatus) {
+                "En préstamo" -> item.isLoaned
+                else -> true
+            }
+            matchesQuery && matchesCat && matchesTag && matchesZone && matchesStatus
         }
     }
 }

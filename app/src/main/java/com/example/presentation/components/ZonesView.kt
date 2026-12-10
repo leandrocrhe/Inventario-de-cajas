@@ -95,6 +95,9 @@ fun ZonesView(
     onUpdateZone: (originalName: String, newName: String, description: String, iconKey: String, colorHex: String) -> Unit,
     onDeleteZone: (name: String) -> Unit,
     onReorderZones: (orderedZoneNames: List<String>) -> Unit = {},
+    onAddItem: ((zoneName: String) -> Unit)? = null,
+    startInReorderMode: Boolean = false,
+    onStartInReorderModeConsumed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var isEditorOpen by remember { mutableStateOf(false) }
@@ -108,6 +111,18 @@ fun ZonesView(
     val localOrderedZones = remember { mutableStateListOf<ZoneEntity>() }
     var draggingZoneName by remember { mutableStateOf<String?>(null) }
     var dragAccumulatedY by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(startInReorderMode, zones.size) {
+        if (startInReorderMode) {
+            if (zones.size > 1) {
+                filterHideEmpty = false
+                localOrderedZones.clear()
+                localOrderedZones.addAll(zones)
+                isReorderMode = true
+            }
+            onStartInReorderModeConsumed()
+        }
+    }
 
     LaunchedEffect(zones, isReorderMode) {
         if (!isReorderMode || localOrderedZones.size != zones.size) {
@@ -130,10 +145,13 @@ fun ZonesView(
         (allBoxes.size - unassignedBoxes.size).coerceAtLeast(0)
     }
 
-    val displayedZones = remember(zones, localOrderedZones.toList(), isReorderMode, filterHideEmpty, allBoxes) {
+    val displayedZones = remember(zones, localOrderedZones.toList(), isReorderMode, filterHideEmpty, allBoxes, allItems) {
         val baseList = if (isReorderMode) localOrderedZones.toList() else zones
         if (filterHideEmpty && !isReorderMode) {
-            baseList.filter { z -> allBoxes.any { it.zone.equals(z.name, ignoreCase = true) } }
+            baseList.filter { z ->
+                allBoxes.any { it.zone.equals(z.name, ignoreCase = true) } ||
+                    allItems.any { it.boxId == null && it.zone.equals(z.name, ignoreCase = true) }
+            }
         } else {
             baseList
         }
@@ -748,8 +766,14 @@ fun ZonesView(
                         allBoxes.filter { it.zone.equals(zone.name, ignoreCase = true) }
                     }
                     val boxIdsInZone = remember(boxesInZone) { boxesInZone.map { it.id }.toSet() }
-                    val itemsInZoneCount = remember(allItems, boxIdsInZone) {
-                        allItems.count { it.boxId in boxIdsInZone }
+                    val looseItemsInZoneCount = remember(allItems, zone.name) {
+                        allItems.count { it.boxId == null && it.zone?.equals(zone.name, ignoreCase = true) == true }
+                    }
+                    val itemsInZoneCount = remember(allItems, boxIdsInZone, looseItemsInZoneCount) {
+                        allItems.count { item ->
+                            val bId = item.boxId
+                            bId != null && bId in boxIdsInZone
+                        } + looseItemsInZoneCount
                     }
                     val zoneColor = remember(zone.colorHex) { parseColorSafe(zone.colorHex) }
                     val zoneIcon = remember(zone.iconKey) { IconMapper.getZoneIcon(zone.iconKey) }
@@ -947,6 +971,22 @@ fun ZonesView(
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                 )
                                             }
+                                            if (looseItemsInZoneCount > 0) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(6.dp),
+                                                    color = primaryColor.copy(alpha = 0.14f),
+                                                    border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.38f))
+                                                ) {
+                                                    Text(
+                                                        text = "$looseItemsInZoneCount sin caja",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = primaryColor,
+                                                        fontSize = 10.sp,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -1064,6 +1104,44 @@ fun ZonesView(
                                                     )
                                                 }
                                             }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (!isReorderMode && onAddItem != null) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = primaryColor.copy(alpha = 0.12f),
+                                        border = BorderStroke(1.dp, primaryColor.copy(alpha = 0.4f)),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable { onAddItem(zone.name) }
+                                            .testTag("zone_add_item_${zone.name}")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Add,
+                                                contentDescription = null,
+                                                tint = primaryColor,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = "+ Objeto",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = primaryColor
+                                            )
                                         }
                                     }
                                 }

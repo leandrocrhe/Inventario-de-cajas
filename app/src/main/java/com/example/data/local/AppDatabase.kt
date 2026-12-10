@@ -27,7 +27,7 @@ import com.example.data.local.entity.ZoneEntity
         SearchHistoryEntity::class,
         ZoneEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -103,6 +103,55 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS items_new (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        description TEXT,
+                        box_id TEXT,
+                        zone TEXT,
+                        category_id TEXT,
+                        primary_photo_uri TEXT,
+                        quantity INTEGER NOT NULL,
+                        tags TEXT NOT NULL,
+                        is_loaned INTEGER NOT NULL,
+                        loaned_to TEXT,
+                        loaned_at INTEGER,
+                        notes TEXT,
+                        created_at INTEGER NOT NULL,
+                        FOREIGN KEY(box_id) REFERENCES boxes(id) ON DELETE SET NULL,
+                        FOREIGN KEY(category_id) REFERENCES categories(id) ON DELETE SET NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO items_new (
+                        id, name, description, box_id, zone, category_id,
+                        primary_photo_uri, quantity, tags, is_loaned,
+                        loaned_to, loaned_at, notes, created_at
+                    )
+                    SELECT
+                        i.id, i.name, i.description, i.box_id,
+                        (SELECT b.zone FROM boxes b WHERE b.id = i.box_id),
+                        i.category_id, i.primary_photo_uri, i.quantity, i.tags,
+                        i.is_loaned, i.loaned_to, i.loaned_at, i.notes, i.created_at
+                    FROM items i
+                    """.trimIndent()
+                )
+                db.execSQL("DROP TABLE items")
+                db.execSQL("ALTER TABLE items_new RENAME TO items")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_items_box_id ON items(box_id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_items_zone ON items(zone)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_items_category_id ON items(category_id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_items_name ON items(name)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_items_is_loaned ON items(is_loaned)")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -110,7 +159,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "cajas_inventory.db"
                 )
-                .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
                 INSTANCE = instance

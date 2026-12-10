@@ -224,13 +224,24 @@ fun SearchScreen(
         )
     }
 
-    // Matching Items (if search query, categories, or tags are active)
-    val matchingItems = remember(searchQuery, selectedCategories, effectiveSelectedTags, itemsInInventory) {
+    // Matching Items (if search query, categories, tags, zone or status are active)
+    val matchingItems = remember(
+        searchQuery,
+        selectedCategories,
+        effectiveSelectedTags,
+        itemsInInventory,
+        selectedZone,
+        allBoxes,
+        selectedStatus
+    ) {
         computeMatchingSearchItems(
             searchQuery = searchQuery,
             selectedCategories = selectedCategories,
             effectiveSelectedTags = effectiveSelectedTags,
-            itemsInInventory = itemsInInventory
+            itemsInInventory = itemsInInventory,
+            selectedZone = selectedZone,
+            allBoxes = allBoxes,
+            selectedStatus = selectedStatus
         )
     }
 
@@ -1383,7 +1394,7 @@ fun SearchScreen(
 
                     items(matchingItems, key = { "item_${it.id}" }, span = { GridItemSpan(2) }) { item ->
                         val cat = categories.find { it.id == item.categoryId }
-                        val box = allBoxes.find { it.id == item.boxId }
+                        val box = item.boxId?.let { bId -> allBoxes.find { it.id == bId } }
 
                         Card(
                             shape = RoundedCornerShape(14.dp),
@@ -1437,6 +1448,42 @@ fun SearchScreen(
                                         }
                                         Text(
                                             text = "Ubicación: ${box.name}${if (!box.zone.isNullOrBlank()) " (${box.zone})" else ""}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                } else {
+                                    val looseZone = item.zone?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+                                    val zEntity = looseZone?.let { zoneEntityMap[it.trim().lowercase()] }
+                                    val zColor = zEntity?.colorHex?.let { parseColorSafe(it) } ?: MaterialTheme.colorScheme.primary
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.testTag("search_item_loose_location_${item.id}")
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(20.dp)
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(zColor.copy(alpha = 0.16f))
+                                                .border(1.dp, zColor.copy(alpha = 0.38f), RoundedCornerShape(6.dp)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.LocationOn,
+                                                contentDescription = null,
+                                                tint = zColor,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = if (looseZone != null) {
+                                                "Ubicación: $looseZone · Sin caja"
+                                            } else {
+                                                "Ubicación: Sin caja"
+                                            },
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontSize = 11.sp

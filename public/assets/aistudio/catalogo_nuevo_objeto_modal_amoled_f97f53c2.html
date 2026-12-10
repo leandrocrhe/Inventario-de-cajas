@@ -1,0 +1,748 @@
+<!DOCTYPE html><html class="dark" lang="es"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Nuevo / Editar Objeto — Inventario de Cajas AMOLED</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,0" rel="stylesheet">
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "bg-amoled": "#000000",
+            "surface-sheet": "#0B0A09",
+            "surface-card": "#121110",
+            "surface-nested": "#090808",
+            "border-hairline": "#23201E",
+            "amber-accent": "#FFB77C",
+            "amber-on": "#2F1500",
+            "warm-sand": "#ECE0DA",
+            "muted-sand": "#A89F95"
+          },
+          fontFamily: {
+            sans: ['"Roboto Flex"', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @layer base {
+      html, body {
+        margin: 0;
+        padding: 0;
+        background-color: #000000;
+        color: #ECE0DA;
+        font-family: 'Roboto Flex', sans-serif;
+        overscroll-behavior: none;
+      }
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+    .material-symbols-filled {
+      font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+  </style>
+</head>
+<body class="bg-[#000000] text-[#ECE0DA] min-h-[884px] antialiased flex flex-col items-center" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <!-- Contenedor móvil 411x915dp AMOLED -->
+  <div class="w-full max-w-[411px] min-h-[884px] bg-[#0B0A09] border-x border-[#23201E]/60 flex flex-col relative" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Cabecera fija (Sticky Top Header) -->
+    <header class="sticky top-0 z-20 bg-[#0B0A09]/95 backdrop-blur-md border-b border-[#23201E] px-4 pt-2 pb-3 flex flex-col gap-2">
+      <!-- Drag handle -->
+      <div class="w-10 h-1 rounded-full bg-[#23201E] mx-auto"></div>
+
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-11 h-11 rounded-xl bg-[#24180E] border border-[#FFB77C]/35 flex items-center justify-center shrink-0">
+            <span id="modal-header-icon" class="material-symbols-outlined material-symbols-filled text-[#FFB77C] text-[22px]">add_circle</span>
+          </div>
+          <div class="min-w-0">
+            <h1 id="modal-title" class="text-[17px] font-bold text-[#ECE0DA] leading-tight truncate">Nuevo Objeto</h1>
+            <p id="modal-subtitle" class="text-[12px] font-medium text-[#FFB77C] truncate mt-0.5">
+              Guardar en: Estudio Norte › Armario Estudio (#BX-042)
+            </p>
+          </div>
+        </div>
+        <button type="button" onclick="showToast(&#39;Modal cerrado&#39;)" aria-label="Cerrar modal" class="min-w-[48px] min-h-[48px] w-12 h-12 rounded-full bg-[#121110] border border-[#23201E] text-[#A89F95] hover:text-[#ECE0DA] flex items-center justify-center shrink-0 transition-colors">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Cuerpo del formulario (sin max-h para evitar recorte en canvas estático) -->
+    <main class="flex-1 p-4 space-y-3.5 bg-[#000000]">
+
+      <!-- BLOQUE 1: FOTO + IDENTIDAD -->
+      <section class="bg-[#121110] border border-[#23201E] rounded-2xl p-3.5 space-y-3">
+        <!-- Tarjeta de vista previa de foto -->
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-[#A89F95]">Foto e identidad</span>
+          <span class="text-[11px] text-[#34D399] font-medium flex items-center gap-1">
+            <span class="material-symbols-outlined text-[14px]">verified_user</span>
+            Local
+          </span>
+        </div>
+
+        <div id="photo-preview-box" class="relative h-36 w-full rounded-xl bg-[#090808] border border-[#23201E] overflow-hidden flex items-center justify-center">
+          <!-- Ilustración / vista previa local sin URL externa -->
+          <div id="photo-filled-state" class="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#1C1612] via-[#121110] to-[#090808] relative">
+            <svg id="photo-svg-mic" viewBox="0 0 240 120" class="w-44 h-24" aria-hidden="true">
+              <defs>
+                <radialGradient id="micGlow" cx="50%" cy="45%" r="55%">
+                  <stop offset="0%" stop-color="#FFB77C" stop-opacity="0.28"></stop>
+                  <stop offset="100%" stop-color="#090808" stop-opacity="0"></stop>
+                </radialGradient>
+              </defs>
+              <rect width="240" height="120" fill="url(#micGlow)"></rect>
+              <rect x="115" y="76" width="10" height="28" rx="3" fill="#2A2420"></rect>
+              <rect x="92" y="102" width="56" height="7" rx="3.5" fill="#3A322C"></rect>
+              <path d="M96 54 C96 74, 144 74, 144 54" fill="none" stroke="#FFB77C" stroke-width="3" stroke-linecap="round"></path>
+              <rect x="106" y="18" width="28" height="44" rx="14" fill="#241F1B" stroke="#FFB77C" stroke-width="2"></rect>
+              <line x1="112" y1="28" x2="128" y2="28" stroke="#A89F95" stroke-width="1.5" stroke-linecap="round"></line>
+              <line x1="110" y1="35" x2="130" y2="35" stroke="#A89F95" stroke-width="1.5" stroke-linecap="round"></line>
+              <line x1="112" y1="42" x2="128" y2="42" stroke="#A89F95" stroke-width="1.5" stroke-linecap="round"></line>
+              <circle cx="120" cy="52" r="2.5" fill="#FFB77C"></circle>
+            </svg>
+            <svg id="photo-svg-coat" viewBox="0 0 240 120" class="w-44 h-24 hidden" aria-hidden="true">
+              <defs>
+                <radialGradient id="coatGlow" cx="50%" cy="45%" r="55%">
+                  <stop offset="0%" stop-color="#FFB77C" stop-opacity="0.24"></stop>
+                  <stop offset="100%" stop-color="#090808" stop-opacity="0"></stop>
+                </radialGradient>
+              </defs>
+              <rect width="240" height="120" fill="url(#coatGlow)"></rect>
+              <path d="M96 28 L108 20 L132 20 L144 28 L158 58 L144 65 L138 48 L138 100 L102 100 L102 48 L96 65 L82 58 Z" fill="#241F1B" stroke="#FFB77C" stroke-width="2" stroke-linejoin="round"></path>
+              <line x1="120" y1="28" x2="120" y2="100" stroke="#FFB77C" stroke-width="1.5" stroke-dasharray="3 3"></line>
+              <line x1="103" y1="56" x2="137" y2="56" stroke="#3A322C" stroke-width="1.5"></line>
+              <line x1="103" y1="74" x2="137" y2="74" stroke="#3A322C" stroke-width="1.5"></line>
+            </svg>
+            <span id="photo-caption-badge" class="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-[#000000]/80 border border-[#23201E] text-[11px] font-medium text-[#ECE0DA]">
+              Vista previa local
+            </span>
+          </div>
+
+          <!-- Estado vacío -->
+          <div id="photo-empty-state" class="hidden flex-col items-center justify-center text-center p-4">
+            <span class="material-symbols-outlined text-[#FFB77C] text-[30px] mb-1">add_a_photo</span>
+            <span class="text-[12px] font-semibold text-[#ECE0DA]">Sin foto asignada</span>
+            <span class="text-[11px] text-[#A89F95]">Usa Cámara o Galería para añadir una</span>
+          </div>
+
+          <!-- Botón quitar foto (X) -->
+          <button id="remove-photo-btn" type="button" onclick="togglePhoto(false)" aria-label="Quitar foto" class="absolute top-2 right-2 min-w-[40px] min-h-[40px] w-10 h-10 rounded-full bg-[#000000]/80 border border-[#23201E] text-[#ECE0DA] hover:bg-[#EF4444] hover:border-[#EF4444] flex items-center justify-center transition-colors">
+            <span class="material-symbols-outlined text-[18px]">close</span>
+          </button>
+
+          <!-- Disparadores Cámara y Galería -->
+          <div class="absolute bottom-2 right-2 flex items-center gap-1.5">
+            <button type="button" onclick="togglePhoto(true)" class="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#000000]/85 border border-[#23201E] hover:border-[#FFB77C]/60 text-[#ECE0DA] text-[12px] font-medium flex items-center gap-1.5 transition-colors">
+              <span class="material-symbols-outlined text-[16px] text-[#FFB77C]">photo_camera</span>
+              <span>Cámara</span>
+            </button>
+            <button type="button" onclick="togglePhoto(true)" class="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#000000]/85 border border-[#23201E] hover:border-[#FFB77C]/60 text-[#ECE0DA] text-[12px] font-medium flex items-center gap-1.5 transition-colors">
+              <span class="material-symbols-outlined text-[16px] text-[#FFB77C]">photo_library</span>
+              <span>Galería</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Nombre del objeto * -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="item-name" class="text-[11px] font-semibold uppercase tracking-wider text-[#A89F95]">
+              Nombre del objeto <span class="text-[#FFB77C]">*</span>
+            </label>
+            <span class="text-[11px] text-[#A89F95]">Obligatorio</span>
+          </div>
+          <input id="item-name" type="text" value="Micrófono Rode NT1-A" oninput="updateLiveSummary()" placeholder="Ej. Taladro percutor, Cable HDMI..." class="w-full min-h-[48px] rounded-xl bg-[#090808] border border-[#23201E] focus:border-[#FFB77C] focus:ring-0 text-[15px] font-medium text-[#ECE0DA] placeholder-[#A89F95]/60 px-3.5 py-2.5 transition-colors">
+        </div>
+
+        <!-- Detalles, modelo o características (opcional) -->
+        <div>
+          <label for="item-notes" class="block text-[11px] font-semibold uppercase tracking-wider text-[#A89F95] mb-1.5">
+            Detalles, modelo o características <span class="font-normal normal-case text-[#A89F95]/75">(opcional)</span>
+          </label>
+          <textarea id="item-notes" rows="2" placeholder="Serie, estado, accesorios incluidos o dimensiones..." class="w-full rounded-xl bg-[#090808] border border-[#23201E] focus:border-[#FFB77C] focus:ring-0 text-[13px] text-[#ECE0DA] placeholder-[#A89F95]/60 px-3.5 py-2.5 resize-none transition-colors">Incluye araña antivibración, filtro antipop y cable XLR</textarea>
+        </div>
+      </section>
+
+      <!-- BLOQUE 2: CANTIDAD -->
+      <section class="bg-[#121110] border border-[#23201E] rounded-2xl p-3.5 flex items-center justify-between gap-3">
+        <div>
+          <span class="block text-[12px] font-semibold uppercase tracking-wider text-[#ECE0DA]">Cantidad</span>
+          <span class="text-[11px] text-[#A89F95]">Unidades registradas</span>
+        </div>
+        <div class="flex items-center gap-2 bg-[#090808] border border-[#23201E] rounded-xl p-1">
+          <button type="button" onclick="changeQty(-1)" aria-label="Restar unidad" class="min-w-[48px] min-h-[48px] w-12 h-12 rounded-lg bg-[#121110] border border-[#23201E] hover:border-[#FFB77C]/50 text-[#ECE0DA] flex items-center justify-center transition-colors">
+            <span class="material-symbols-outlined text-[20px]">remove</span>
+          </button>
+          <span id="qty-value" class="w-10 text-center text-[17px] font-bold text-[#ECE0DA] tabular-nums">1</span>
+          <button type="button" onclick="changeQty(1)" aria-label="Sumar unidad" class="min-w-[48px] min-h-[48px] w-12 h-12 rounded-lg bg-[#FFB77C] text-[#2F1500] hover:bg-[#FFC799] flex items-center justify-center font-bold transition-colors">
+            <span class="material-symbols-outlined text-[20px]">add</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- BLOQUE 3: UBICACIÓN (Zona obligatoria + Caja opcional) -->
+      <section class="bg-[#121110] border border-[#23201E] rounded-2xl p-3.5 space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[#FFB77C] text-[18px]">location_on</span>
+            <h2 class="text-[12px] font-bold uppercase tracking-wider text-[#FFB77C]">Ubicación</h2>
+          </div>
+          <span class="px-2.5 py-0.5 rounded-full bg-[#24180E] border border-[#FFB77C]/30 text-[10px] font-semibold text-[#FFB77C]">
+            Zona obligatoria
+          </span>
+        </div>
+
+        <!-- Selector de Zona (obligatoria) -->
+        <div>
+          <label class="block text-[11px] font-medium text-[#A89F95] mb-2">Zona (obligatoria) *</label>
+          <div id="zone-pills" class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            <!-- Renderizado por JS -->
+          </div>
+        </div>
+
+        <!-- Toggle: Sin caja (directo en la zona) -->
+        <div class="bg-[#090808] border border-[#23201E] rounded-xl p-3 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[#FFB77C] text-[17px]">shelves</span>
+              <span class="text-[13px] font-semibold text-[#ECE0DA]">Sin caja (directo en la zona)</span>
+            </div>
+            <p class="text-[11px] text-[#A89F95] mt-0.5 leading-snug">
+              Actívalo si el objeto se guarda suelto en la zona.
+            </p>
+          </div>
+          <button id="no-box-switch" type="button" role="switch" aria-checked="false" aria-label="Sin caja (directo en la zona)" onclick="toggleNoBox()" class="min-w-[52px] min-h-[32px] w-13 h-8 rounded-full bg-[#1C1815] border border-[#23201E] p-1 transition-colors shrink-0 flex items-center">
+            <span id="no-box-thumb" class="w-6 h-6 rounded-full bg-[#A89F95] transform translate-x-0 transition-all shadow"></span>
+          </button>
+        </div>
+
+        <!-- Selector de Caja + Subcaja (oculto cuando Sin caja está activado) -->
+        <div id="box-selector-block" class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span id="boxes-zone-title" class="text-[11px] font-medium text-[#A89F95]">
+              Cajas en Estudio Norte (2)
+            </span>
+            <span class="text-[11px] text-[#A89F95]">Opcional</span>
+          </div>
+
+          <div id="box-list" class="space-y-2">
+            <!-- Renderizado por JS -->
+          </div>
+
+          <!-- Opción Subcaja / Raíz de caja -->
+          <div id="subbox-block" class="bg-[#090808] border border-[#23201E] rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <span class="text-[11px] font-medium text-[#A89F95] shrink-0">Subcaja:</span>
+            <div id="subbox-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <!-- Renderizado por JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Ruta resultante (Breadcrumb pill) -->
+        <div class="bg-[#090808] border border-[#23201E] rounded-xl px-3 py-2.5 flex items-center gap-2">
+          <span class="material-symbols-outlined text-[#FFB77C] text-[16px] shrink-0">account_tree</span>
+          <span id="live-path-preview" class="text-[12px] font-medium text-[#ECE0DA] truncate">
+            Estudio Norte › Armario Estudio (#BX-042) › Subcaja Audio &amp; Óptica
+          </span>
+        </div>
+      </section>
+
+      <!-- BLOQUE 4: CATEGORÍA Y ETIQUETAS -->
+      <section class="bg-[#121110] border border-[#23201E] rounded-2xl p-3.5 space-y-4">
+        <!-- Categoría -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <span class="text-[12px] font-semibold uppercase tracking-wider text-[#ECE0DA]">Categoría</span>
+              <span id="category-hint" class="ml-2 text-[11px] font-medium text-[#FFB77C]">Audio / Creativo</span>
+            </div>
+            <button type="button" onclick="showToast(&#39;Gestor de categorías&#39;)" class="min-h-[36px] px-3 py-1 rounded-xl bg-[#090808] border border-[#23201E] hover:border-[#FFB77C]/50 text-[#FFB77C] text-[11px] font-semibold flex items-center gap-1 shrink-0 transition-colors">
+              <span class="material-symbols-outlined text-[14px]">tune</span>
+              <span>Gestionar</span>
+            </button>
+          </div>
+          <div id="category-chips" class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            <!-- Renderizado por JS -->
+          </div>
+        </div>
+
+        <div class="border-t border-[#23201E]"></div>
+
+        <!-- Etiquetas -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[12px] font-semibold uppercase tracking-wider text-[#ECE0DA]">Etiquetas</span>
+            <button type="button" onclick="showToast(&#39;Gestor de etiquetas&#39;)" class="min-h-[36px] px-3 py-1 rounded-xl bg-[#090808] border border-[#23201E] hover:border-[#FFB77C]/50 text-[#FFB77C] text-[11px] font-semibold flex items-center gap-1 shrink-0 transition-colors">
+              <span class="material-symbols-outlined text-[14px]">tune</span>
+              <span>Gestionar</span>
+            </button>
+          </div>
+
+          <!-- Etiquetas activas con botón X -->
+          <div id="active-tags-container" class="flex flex-wrap gap-1.5">
+            <!-- Renderizado por JS -->
+          </div>
+
+          <!-- Input separado por coma -->
+          <div class="flex gap-2">
+            <input id="tag-input" type="text" placeholder="Añadir etiquetas (separadas por coma)..." onkeydown="if(event.key===&#39;Enter&#39;){event.preventDefault(); addTagFromInput();}" class="flex-1 min-h-[48px] rounded-xl bg-[#090808] border border-[#23201E] focus:border-[#FFB77C] focus:ring-0 text-[13px] text-[#ECE0DA] placeholder-[#A89F95]/60 px-3.5 py-2 transition-colors">
+            <button type="button" onclick="addTagFromInput()" class="min-h-[48px] px-4 rounded-xl bg-[#090808] border border-[#23201E] hover:border-[#FFB77C]/60 text-[#FFB77C] text-[12px] font-semibold shrink-0 transition-colors">
+              Añadir
+            </button>
+          </div>
+
+          <!-- Sugerencias rápidas -->
+          <div>
+            <span class="block text-[11px] text-[#A89F95] mb-1.5">Sugerencias rápidas:</span>
+            <div id="suggested-tags-container" class="flex flex-wrap gap-1.5">
+              <!-- Renderizado por JS -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Pie fijo (Sticky Footer) -->
+    <footer class="sticky bottom-0 z-20 p-4 bg-[#0B0A09]/95 backdrop-blur-md border-t border-[#23201E] grid grid-cols-5 gap-2.5">
+      <button type="button" onclick="showToast(&#39;Cambios descartados&#39;)" class="col-span-2 min-h-[48px] py-3 px-4 rounded-2xl bg-[#121110] border border-[#23201E] text-[#ECE0DA] text-[14px] font-semibold hover:border-[#FFB77C]/40 transition-colors">
+        Cancelar
+      </button>
+      <button id="save-cta-btn" type="button" onclick="saveForm()" class="col-span-3 min-h-[48px] py-3 px-4 rounded-2xl bg-[#FFB77C] text-[#2F1500] text-[14px] font-bold hover:bg-[#FFC799] flex items-center justify-center gap-1.5 transition-colors shadow-[0_6px_20px_rgba(255,183,124,0.22)]">
+        <span class="material-symbols-outlined text-[19px]">check</span>
+        <span id="save-cta-text">Guardar Objeto</span>
+      </button>
+    </footer>
+
+  </div>
+
+  <!-- Toast de feedback -->
+  <div id="feedback-toast" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-full bg-[#121110] border border-[#FFB77C]/50 text-[#ECE0DA] text-[12px] font-semibold shadow-xl whitespace-nowrap">
+    Guardado
+  </div>
+
+  <script>
+    const ZONES_DATA = [
+      {
+        id: 'estudio',
+        name: 'Estudio Norte',
+        icon: 'desk',
+        color: '#8B5CF6',
+        boxes: [
+          { id: 'bx-042', code: '#BX-042', name: 'Armario Estudio', count: 7, subboxes: ['Subcaja Audio & Óptica', 'Subcaja Accesorios'] },
+          { id: 'bx-019', code: '#BX-019', name: 'Cables & Conexiones', count: 14, subboxes: [] }
+        ]
+      },
+      {
+        id: 'garaje',
+        name: 'Garaje Este',
+        icon: 'garage',
+        color: '#3B82F6',
+        boxes: [
+          { id: 'bx-088', code: '#BX-088', name: 'Caja de Herramientas', count: 5, subboxes: ['Bandeja Superior'] }
+        ]
+      },
+      {
+        id: 'pasillo',
+        name: 'Armario Pasillo',
+        icon: 'door_sliding',
+        color: '#F59E0B',
+        boxes: [
+          { id: 'bx-011', code: '#BX-011', name: 'Ropa Temporada Invierno', count: 9, subboxes: [] }
+        ]
+      },
+      {
+        id: 'trastero',
+        name: 'Trastero',
+        icon: 'warehouse',
+        color: '#10B981',
+        boxes: []
+      }
+    ];
+
+    const CATEGORIES = [
+      { id: 'audio', name: 'Audio / Creativo', icon: 'graphic_eq', color: '#A855F7' },
+      { id: 'electronica', name: 'Electrónica', icon: 'memory', color: '#3B82F6' },
+      { id: 'taller', name: 'Taller', icon: 'build', color: '#F59E0B' },
+      { id: 'archivo', name: 'Archivo', icon: 'description', color: '#10B981' }
+    ];
+
+    const SUGGESTIONS = ['Arte', 'Electrónica', 'Garantías', 'Herramientas'];
+
+    let state = {
+      mode: 'new',
+      zoneId: 'estudio',
+      noBox: false,
+      selectedBoxId: 'bx-042',
+      selectedSubBox: 'Subcaja Audio & Óptica',
+      qty: 1,
+      categoryId: 'audio',
+      tags: ['Audio', 'Estudio'],
+      hasPhoto: true
+    };
+
+    function setModalMode(mode) {
+      state.mode = mode;
+      const isNew = mode === 'new';
+
+      document.getElementById('mode-new-btn').className = isNew
+        ? 'px-3 py-1.5 rounded-lg text-[11px] font-bold bg-[#FFB77C] text-[#2F1500] transition-colors'
+        : 'px-3 py-1.5 rounded-lg text-[11px] font-medium text-[#A89F95] hover:text-[#ECE0DA] transition-colors';
+      document.getElementById('mode-edit-btn').className = !isNew
+        ? 'px-3 py-1.5 rounded-lg text-[11px] font-bold bg-[#FFB77C] text-[#2F1500] transition-colors'
+        : 'px-3 py-1.5 rounded-lg text-[11px] font-medium text-[#A89F95] hover:text-[#ECE0DA] transition-colors';
+
+      document.getElementById('modal-header-icon').textContent = isNew ? 'add_circle' : 'edit';
+      document.getElementById('modal-title').textContent = isNew ? 'Nuevo Objeto' : 'Editar Objeto';
+      document.getElementById('save-cta-text').textContent = isNew ? 'Guardar Objeto' : 'Guardar Cambios';
+
+      document.getElementById('photo-svg-mic').classList.toggle('hidden', !isNew);
+      document.getElementById('photo-svg-coat').classList.toggle('hidden', isNew);
+
+      if (!isNew) {
+        document.getElementById('item-name').value = 'Abrigo térmico de plumas';
+        document.getElementById('item-notes').value = 'Talla L, impermeable con capucha desmontable';
+        state.zoneId = 'pasillo';
+        state.noBox = true;
+        state.selectedBoxId = null;
+        state.selectedSubBox = null;
+        state.qty = 2;
+        state.categoryId = null;
+        state.tags = ['Invierno', 'Garantías'];
+      } else {
+        document.getElementById('item-name').value = 'Micrófono Rode NT1-A';
+        document.getElementById('item-notes').value = 'Incluye araña antivibración, filtro antipop y cable XLR';
+        state.zoneId = 'estudio';
+        state.noBox = false;
+        state.selectedBoxId = 'bx-042';
+        state.selectedSubBox = 'Subcaja Audio & Óptica';
+        state.qty = 1;
+        state.categoryId = 'audio';
+        state.tags = ['Audio', 'Estudio'];
+      }
+      renderAll();
+    }
+
+    function selectZone(zoneId) {
+      state.zoneId = zoneId;
+      const zone = ZONES_DATA.find(z => z.id === zoneId);
+      if (!state.noBox) {
+        if (zone && zone.boxes.length > 0) {
+          state.selectedBoxId = zone.boxes[0].id;
+          state.selectedSubBox = zone.boxes[0].subboxes[0] || null;
+        } else {
+          state.selectedBoxId = null;
+          state.selectedSubBox = null;
+        }
+      }
+      renderAll();
+    }
+
+    function toggleNoBox() {
+      state.noBox = !state.noBox;
+      const zone = ZONES_DATA.find(z => z.id === state.zoneId);
+      if (!state.noBox && !state.selectedBoxId && zone && zone.boxes.length > 0) {
+        state.selectedBoxId = zone.boxes[0].id;
+        state.selectedSubBox = zone.boxes[0].subboxes[0] || null;
+      }
+      renderAll();
+    }
+
+    function selectBox(boxId) {
+      state.selectedBoxId = boxId;
+      const zone = ZONES_DATA.find(z => z.id === state.zoneId);
+      const box = zone ? zone.boxes.find(b => b.id === boxId) : null;
+      state.selectedSubBox = box && box.subboxes.length > 0 ? box.subboxes[0] : null;
+      renderAll();
+    }
+
+    function selectSubBox(subName) {
+      state.selectedSubBox = subName;
+      renderBoxes();
+      updateLiveSummary();
+    }
+
+    function changeQty(delta) {
+      state.qty = Math.max(1, state.qty + delta);
+      document.getElementById('qty-value').textContent = state.qty;
+    }
+
+    function toggleCategory(catId) {
+      state.categoryId = state.categoryId === catId ? null : catId;
+      renderCategories();
+    }
+
+    function removeTag(tag) {
+      state.tags = state.tags.filter(t => t.toLowerCase() !== tag.toLowerCase());
+      renderTags();
+    }
+
+    function addTag(tag) {
+      const clean = tag.trim().replace(/^#/, '');
+      if (!clean) return;
+      if (!state.tags.some(t => t.toLowerCase() === clean.toLowerCase())) {
+        state.tags.push(clean);
+      }
+      renderTags();
+    }
+
+    function addTagFromInput() {
+      const input = document.getElementById('tag-input');
+      input.value.split(',').forEach(part => addTag(part));
+      input.value = '';
+    }
+
+    function togglePhoto(hasPhoto) {
+      state.hasPhoto = hasPhoto;
+      document.getElementById('photo-filled-state').classList.toggle('hidden', !hasPhoto);
+      document.getElementById('photo-filled-state').classList.toggle('flex', hasPhoto);
+      document.getElementById('photo-empty-state').classList.toggle('hidden', hasPhoto);
+      document.getElementById('photo-empty-state').classList.toggle('flex', !hasPhoto);
+      document.getElementById('remove-photo-btn').classList.toggle('hidden', !hasPhoto);
+    }
+
+    function renderZones() {
+      const container = document.getElementById('zone-pills');
+      container.innerHTML = ZONES_DATA.map(z => {
+        const active = z.id === state.zoneId;
+        return `
+          <button
+            type="button"
+            onclick="selectZone('${z.id}')"
+            class="min-h-[48px] px-3.5 py-2 rounded-xl border text-[12px] font-semibold flex items-center gap-1.5 shrink-0 transition-colors ${
+              active
+                ? 'bg-[#FFB77C] text-[#2F1500] border-[#FFB77C]'
+                : 'bg-[#090808] text-[#ECE0DA] border-[#23201E] hover:border-[#FFB77C]/50'
+            }"
+          >
+            <span class="material-symbols-outlined text-[17px]" style="color:${active ? '#2F1500' : z.color}">${z.icon}</span>
+            <span>${z.name}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderBoxes() {
+      const zone = ZONES_DATA.find(z => z.id === state.zoneId);
+      const switchBtn = document.getElementById('no-box-switch');
+      const switchThumb = document.getElementById('no-box-thumb');
+      const block = document.getElementById('box-selector-block');
+      const title = document.getElementById('boxes-zone-title');
+      const list = document.getElementById('box-list');
+      const subBlock = document.getElementById('subbox-block');
+      const subChips = document.getElementById('subbox-chips');
+
+      switchBtn.setAttribute('aria-checked', String(state.noBox));
+      if (state.noBox) {
+        switchBtn.className = 'min-w-[52px] min-h-[32px] w-13 h-8 rounded-full bg-[#FFB77C] border border-[#FFB77C] p-1 transition-colors shrink-0 flex items-center';
+        switchThumb.className = 'w-6 h-6 rounded-full bg-[#2F1500] transform translate-x-5 transition-all shadow';
+        block.classList.add('hidden');
+      } else {
+        switchBtn.className = 'min-w-[52px] min-h-[32px] w-13 h-8 rounded-full bg-[#1C1815] border border-[#23201E] p-1 transition-colors shrink-0 flex items-center';
+        switchThumb.className = 'w-6 h-6 rounded-full bg-[#A89F95] transform translate-x-0 transition-all shadow';
+        block.classList.remove('hidden');
+      }
+
+      title.textContent = `Cajas en ${zone.name} (${zone.boxes.length})`;
+
+      if (zone.boxes.length === 0) {
+        list.innerHTML = `
+          <div class="p-3.5 rounded-xl bg-[#090808] border border-dashed border-[#23201E] text-center space-y-1">
+            <p class="text-[12px] font-medium text-[#ECE0DA]">No hay cajas en ${zone.name}</p>
+            <p class="text-[11px] text-[#A89F95]">Activa "Sin caja (directo en la zona)" arriba para guardarlo aquí.</p>
+          </div>
+        `;
+        subBlock.classList.add('hidden');
+        return;
+      }
+
+      list.innerHTML = zone.boxes.map(b => {
+        const selected = b.id === state.selectedBoxId;
+        return `
+          <button
+            type="button"
+            onclick="selectBox('${b.id}')"
+            class="min-h-[56px] w-full p-2.5 rounded-xl border text-left flex items-center justify-between gap-2.5 transition-colors ${
+              selected
+                ? 'bg-[#24180E] border-[#FFB77C]'
+                : 'bg-[#090808] border-[#23201E] hover:border-[#FFB77C]/40'
+            }"
+          >
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-10 h-10 rounded-lg ${selected ? 'bg-[#FFB77C]/20 text-[#FFB77C]' : 'bg-[#121110] border border-[#23201E] text-[#A89F95]'} flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined ${selected ? 'material-symbols-filled' : ''} text-[20px]">inventory_2</span>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-1.5 py-0.5 rounded bg-[#000000] border border-[#23201E] text-[10px] font-bold text-[#FFB77C] tabular-nums">${b.code}</span>
+                  <span class="text-[13px] font-semibold text-[#ECE0DA] truncate">${b.name}</span>
+                </div>
+                <span class="block text-[11px] text-[#A89F95] truncate mt-0.5">
+                  ${zone.name} · ${b.count} objetos${b.subboxes.length ? ' · ' + b.subboxes.length + ' subcajas' : ''}
+                </span>
+              </div>
+            </div>
+            <div class="w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
+              selected ? 'bg-[#FFB77C] border-[#FFB77C] text-[#2F1500]' : 'border-[#A89F95]/50'
+            }">
+              ${selected ? '<span class="material-symbols-outlined text-[14px] font-bold">check</span>' : ''}
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      const activeBox = zone.boxes.find(b => b.id === state.selectedBoxId);
+      if (activeBox && activeBox.subboxes.length > 0) {
+        subBlock.classList.remove('hidden');
+        const options = [...activeBox.subboxes.map(s => ({ label: s, val: s })), { label: 'Raíz de caja', val: null }];
+        subChips.innerHTML = options.map(opt => {
+          const isSel = state.selectedSubBox === opt.val;
+          const safeArg = opt.val === null ? 'null' : `'${opt.val.replace(/'/g, "\\'")}'`;
+          return `
+            <button
+              type="button"
+              onclick="selectSubBox(${safeArg})"
+              class="min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 transition-colors ${
+                isSel
+                  ? 'bg-[#FFB77C] text-[#2F1500]'
+                  : 'bg-[#121110] border border-[#23201E] text-[#ECE0DA] hover:border-[#FFB77C]/40'
+              }"
+            >
+              ${opt.label}
+            </button>
+          `;
+        }).join('');
+      } else {
+        subBlock.classList.add('hidden');
+      }
+    }
+
+    function renderCategories() {
+      const activeCat = CATEGORIES.find(c => c.id === state.categoryId);
+      document.getElementById('category-hint').textContent = activeCat ? activeCat.name : 'Sin categoría';
+
+      document.getElementById('category-chips').innerHTML = CATEGORIES.map(c => {
+        const selected = c.id === state.categoryId;
+        return `
+          <button
+            type="button"
+            onclick="toggleCategory('${c.id}')"
+            class="min-h-[40px] px-3 py-1.5 rounded-xl border text-[12px] font-medium flex items-center gap-1.5 shrink-0 transition-colors ${
+              selected
+                ? 'bg-[#24180E] border-[#FFB77C] text-[#ECE0DA]'
+                : 'bg-[#090808] border-[#23201E] text-[#A89F95] hover:text-[#ECE0DA]'
+            }"
+          >
+            <span class="material-symbols-outlined text-[16px]" style="color:${c.color}">${c.icon}</span>
+            <span>${c.name}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderTags() {
+      const activeWrap = document.getElementById('active-tags-container');
+      if (state.tags.length === 0) {
+        activeWrap.innerHTML = `<span class="text-[11px] text-[#A89F95]">Ninguna etiqueta añadida</span>`;
+      } else {
+        activeWrap.innerHTML = state.tags.map(t => `
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#24180E] border border-[#FFB77C]/45 text-[#FFB77C] text-[12px] font-medium">
+            <span>#${t}</span>
+            <button type="button" onclick="removeTag('${t}')" aria-label="Quitar ${t}" class="hover:text-[#ECE0DA] flex items-center justify-center">
+              <span class="material-symbols-outlined text-[14px]">close</span>
+            </button>
+          </span>
+        `).join('');
+      }
+
+      document.getElementById('suggested-tags-container').innerHTML = SUGGESTIONS.map(s => {
+        const already = state.tags.some(t => t.toLowerCase() === s.toLowerCase());
+        return `
+          <button
+            type="button"
+            onclick="addTag('${s}')"
+            class="min-h-[34px] px-3 py-1 rounded-full text-[11px] font-medium border transition-colors ${
+              already
+                ? 'bg-[#090808] border-[#23201E] text-[#A89F95] opacity-80 cursor-default'
+                : 'bg-[#090808] border-[#23201E] text-[#ECE0DA] hover:border-[#FFB77C]/60'
+            }"
+          >
+            + ${s}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function updateLiveSummary() {
+      const zone = ZONES_DATA.find(z => z.id === state.zoneId);
+      const box = !state.noBox && zone ? zone.boxes.find(b => b.id === state.selectedBoxId) : null;
+
+      let pathText = '';
+      let headerSub = '';
+
+      if (state.noBox) {
+        pathText = `${zone.name} · Sin caja`;
+        headerSub = `Guardar en: ${zone.name} · Sin caja`;
+      } else if (box) {
+        pathText = `${zone.name} › ${box.name} (${box.code})${state.selectedSubBox ? ' › ' + state.selectedSubBox : ''}`;
+        headerSub = `Guardar en: ${zone.name} › ${box.name} (${box.code})`;
+      } else {
+        pathText = `${zone.name} · Selecciona una caja o activa "Sin caja"`;
+        headerSub = `Guardar en: ${zone.name} (sin caja seleccionada)`;
+      }
+
+      document.getElementById('live-path-preview').textContent = pathText;
+      document.getElementById('modal-subtitle').textContent = headerSub;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('feedback-toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 2000);
+    }
+
+    function saveForm() {
+      const name = document.getElementById('item-name').value.trim() || 'Objeto';
+      const action = state.mode === 'new' ? 'Objeto guardado' : 'Cambios guardados';
+      showToast(`${action}: ${name}`);
+    }
+
+    function renderAll() {
+      document.getElementById('qty-value').textContent = state.qty;
+      renderZones();
+      renderBoxes();
+      renderCategories();
+      renderTags();
+      togglePhoto(state.hasPhoto);
+      updateLiveSummary();
+    }
+
+    renderAll();
+  </script>
+
+
+</body></html>

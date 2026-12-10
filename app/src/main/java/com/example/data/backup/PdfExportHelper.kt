@@ -21,8 +21,11 @@ class PdfExportHelper(private val database: AppDatabase) {
 
         val pdfDocument = PdfDocument()
         val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create() // A4 portrait size
-        val page = pdfDocument.startPage(pageInfo)
-        val canvas = page.canvas
+        var pageNumber = 1
+        var page = pdfDocument.startPage(
+            PdfDocument.PageInfo.Builder(595, 842, pageNumber).create()
+        )
+        var canvas = page.canvas
 
         val titlePaint = Paint().apply {
             color = Color.BLACK
@@ -53,6 +56,18 @@ class PdfExportHelper(private val database: AppDatabase) {
         val dateStr = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date())
         var y = 50f
 
+        fun ensureSpace(needed: Float = 24f) {
+            if (y + needed > 800f) {
+                pdfDocument.finishPage(page)
+                pageNumber++
+                page = pdfDocument.startPage(
+                    PdfDocument.PageInfo.Builder(595, 842, pageNumber).create()
+                )
+                canvas = page.canvas
+                y = 48f
+            }
+        }
+
         canvas.drawText("Inventario de Cajas - Catálogo", 40f, y, titlePaint)
         y += 18f
         val totalUnits = items.sumOf { it.quantity }
@@ -65,18 +80,19 @@ class PdfExportHelper(private val database: AppDatabase) {
         val itemsByBox = items.groupBy { it.boxId }
 
         for (box in boxes) {
-            if (y > 780f) break
+            ensureSpace(34f)
             val zoneLabel = if (!box.zone.isNullOrBlank()) " [Zona: ${box.zone}]" else ""
             canvas.drawText("📦 ${box.name}$zoneLabel", 40f, y, headerPaint)
             y += 15f
 
             val boxItems = itemsByBox[box.id] ?: emptyList()
             if (boxItems.isEmpty()) {
+                ensureSpace(16f)
                 canvas.drawText("    (Sin objetos)", 45f, y, subtitlePaint)
                 y += 14f
             } else {
                 for (item in boxItems) {
-                    if (y > 800f) break
+                    ensureSpace(16f)
                     val catName = item.categoryId?.let { categories[it]?.name } ?: "General"
                     val loanInfo = if (item.isLoaned) " [PRESTADO a ${item.loanedTo ?: "alguien"}]" else ""
                     canvas.drawText("  • ${item.name} (x${item.quantity}) - $catName$loanInfo", 45f, y, textPaint)
@@ -84,6 +100,27 @@ class PdfExportHelper(private val database: AppDatabase) {
                 }
             }
             y += 8f
+        }
+
+        val looseItems = itemsByBox[null].orEmpty()
+        if (looseItems.isNotEmpty()) {
+            ensureSpace(40f)
+            canvas.drawText("📍 Objetos sueltos por zona (Sin caja)", 40f, y, headerPaint)
+            y += 16f
+            val looseByZone = looseItems.groupBy { it.zone?.trim()?.takeIf { z -> z.isNotBlank() } ?: "Sin zona" }
+            looseByZone.forEach { (zoneName, zoneItems) ->
+                ensureSpace(28f)
+                canvas.drawText("  Zona: $zoneName (${zoneItems.size})", 45f, y, subtitlePaint)
+                y += 14f
+                for (item in zoneItems) {
+                    ensureSpace(16f)
+                    val catName = item.categoryId?.let { categories[it]?.name } ?: "General"
+                    val loanInfo = if (item.isLoaned) " [PRESTADO a ${item.loanedTo ?: "alguien"}]" else ""
+                    canvas.drawText("    • ${item.name} (x${item.quantity}) - $catName$loanInfo", 50f, y, textPaint)
+                    y += 14f
+                }
+                y += 6f
+            }
         }
 
         pdfDocument.finishPage(page)

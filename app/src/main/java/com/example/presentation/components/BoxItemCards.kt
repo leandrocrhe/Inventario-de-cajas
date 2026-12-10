@@ -938,6 +938,7 @@ fun ItemGridCard(
     onLoan: () -> Unit,
     onReturnLoan: () -> Unit,
     modifier: Modifier = Modifier,
+    locationLabel: String? = null,
     onClick: (() -> Unit)? = null
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -1046,7 +1047,7 @@ fun ItemGridCard(
                     ) {
                         if (item.isLoaned) {
                             DropdownMenuItem(
-                                text = { Text("Devolver a caja") },
+                                text = { Text(if (item.boxId != null) "Devolver a caja" else "Marcar devuelto") },
                                 leadingIcon = { Icon(Icons.Default.Restore, contentDescription = null) },
                                 onClick = {
                                     menuExpanded = false
@@ -1123,6 +1124,29 @@ fun ItemGridCard(
                     }
                 }
 
+                if (!locationLabel.isNullOrBlank()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(top = 3.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Place,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Text(
+                            text = locationLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(8.dp))
 
                 // Quantity stepper with Stitch rounded buttons
@@ -1182,6 +1206,7 @@ fun ItemCard(
     onLoan: () -> Unit,
     onReturnLoan: () -> Unit,
     modifier: Modifier = Modifier,
+    locationLabel: String? = null,
     onClick: (() -> Unit)? = null
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -1261,6 +1286,28 @@ fun ItemCard(
                         )
                     }
 
+                    if (!locationLabel.isNullOrBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(top = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Place,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = locationLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
                     // Loan badge if borrowed
                     if (item.isLoaned) {
                         Surface(
@@ -1312,7 +1359,7 @@ fun ItemCard(
                     ) {
                         if (item.isLoaned) {
                             DropdownMenuItem(
-                                text = { Text("Devolver a caja") },
+                                text = { Text(if (item.boxId != null) "Devolver a caja" else "Marcar devuelto") },
                                 leadingIcon = { Icon(Icons.Default.Restore, contentDescription = null) },
                                 onClick = {
                                     menuExpanded = false

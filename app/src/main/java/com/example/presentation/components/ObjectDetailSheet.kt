@@ -134,7 +134,7 @@ fun ObjectDetailSheet(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "Volver a Caja",
+                        text = if (item.boxId != null) "Volver a Caja" else "Volver a Zona",
                         style = MaterialTheme.typography.labelMedium,
                         color = Color(0xFFA6978A)
                     )
@@ -468,7 +468,7 @@ fun ObjectDetailSheet(
                             color = Color.White
                         )
                         Text(
-                            text = "Total registrado en esta caja",
+                            text = if (item.boxId != null) "Total registrado en esta caja" else "Total registrado directo en zona",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(0xFF8E8175)
                         )
@@ -581,7 +581,7 @@ fun ObjectDetailSheet(
                 ) {
                     Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Cambiar de Caja", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(if (item.boxId != null) "Cambiar de Caja" else "Reubicar Objeto", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
 

@@ -13,8 +13,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -431,8 +433,9 @@ class DossierViewRobolectricTest {
     }
 
     @Test
-    fun zoneGroupHeaderRendersSingleLineDirectIconAndContraerExpandirToggle() {
+    fun zoneGroupHeaderRendersSingleLineDirectIconMenuLeftOfChevronWithoutContraerExpandirText() {
         var toggleCount = 0
+        var addBoxClicks = 0
         val sampleZone = ZoneEntity(
             name = "Trastero",
             description = "Estantería metálica · Sótano",
@@ -442,7 +445,7 @@ class DossierViewRobolectricTest {
 
         composeTestRule.setContent {
             Column {
-                // Tema Oscuro / AMOLED (expandida -> Contraer)
+                // Tema Oscuro / AMOLED (expandida -> chevron contentDescription = Contraer)
                 MyApplicationTheme(darkTheme = true) {
                     ZoneGroupHeader(
                         zoneName = "Trastero",
@@ -450,10 +453,15 @@ class DossierViewRobolectricTest {
                         zoneEntity = sampleZone,
                         zoneColor = Color(0xFFF59E0B),
                         isCollapsed = false,
-                        onToggleExpand = { toggleCount++ }
+                        onToggleExpand = { toggleCount++ },
+                        onAddBoxHere = { addBoxClicks++ },
+                        onEditZone = {},
+                        onReorderZones = {},
+                        onManageAllZones = {},
+                        onDeleteZone = {}
                     )
                 }
-                // Tema Claro (contraída -> Expandir)
+                // Tema Claro (contraída -> chevron contentDescription = Expandir)
                 MyApplicationTheme(darkTheme = false) {
                     ZoneGroupHeader(
                         zoneName = "Estudio",
@@ -466,7 +474,12 @@ class DossierViewRobolectricTest {
                         ),
                         zoneColor = Color(0xFF3B82F6),
                         isCollapsed = true,
-                        onToggleExpand = {}
+                        onToggleExpand = {},
+                        onAddBoxHere = {},
+                        onEditZone = {},
+                        onReorderZones = {},
+                        onManageAllZones = {},
+                        onDeleteZone = {}
                     )
                 }
             }
@@ -494,15 +507,51 @@ class DossierViewRobolectricTest {
             estudioBounds.left >= 15.5.dp
         )
 
-        // Una sola línea sin subtítulo, con píldora de conteo y texto Contraer / Expandir
+        // Una sola línea sin subtítulo ni texto visible "Contraer"/"Expandir"
         composeTestRule.onNodeWithText("Trastero", useUnmergedTree = true).assertExists()
         composeTestRule.onNodeWithText("2 cajas", useUnmergedTree = true).assertExists()
         composeTestRule.onAllNodesWithText("Estantería metálica · Sótano", useUnmergedTree = true).assertCountEquals(0)
-        composeTestRule.onNodeWithTag("zone_toggle_button_Trastero", useUnmergedTree = true).assertExists()
-        composeTestRule.onNodeWithText("Contraer", useUnmergedTree = true).assertExists()
-        composeTestRule.onNodeWithText("Expandir", useUnmergedTree = true).assertExists()
+        composeTestRule.onAllNodesWithText("Contraer", useUnmergedTree = true).assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Expandir", useUnmergedTree = true).assertCountEquals(0)
 
-        composeTestRule.onNodeWithTag("zone_group_header_Trastero").performClick()
+        // El botón de 3 puntos (32x32dp circular) está exactamente 4dp a la izquierda de la flecha acordeón (20x20dp)
+        val menuButton = composeTestRule.onNodeWithTag("zone_menu_button_Trastero", useUnmergedTree = true)
+            .assertExists()
+            .assertWidthIsEqualTo(32.dp)
+            .assertHeightIsEqualTo(32.dp)
+        val toggleButton = composeTestRule.onNodeWithTag("zone_toggle_button_Trastero", useUnmergedTree = true)
+            .assertExists()
+            .assertWidthIsEqualTo(20.dp)
+            .assertHeightIsEqualTo(20.dp)
+        val menuBounds = menuButton.getUnclippedBoundsInRoot()
+        val toggleBounds = toggleButton.getUnclippedBoundsInRoot()
+        val buttonGap = toggleBounds.left - menuBounds.right
+        assertTrue(
+            "El menú de 3 puntos debe separarse exactamente 4.dp a la izquierda del botón acordeón (actual=$buttonGap)",
+            buttonGap >= 3.5.dp && buttonGap <= 4.5.dp
+        )
+
+        composeTestRule.onNodeWithContentDescription("Contraer", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithContentDescription("Expandir", useUnmergedTree = true).assertExists()
+
+        // Pulsar el botón de 3 puntos abre el menú contextual sin activar el acordeón
+        menuButton.performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(0, toggleCount)
+
+        composeTestRule.onNodeWithTag("zone_menu_add_box_Trastero", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("zone_menu_edit_Trastero", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("zone_menu_reorder_Trastero", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("zone_menu_manage_all_Trastero", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("zone_menu_delete_Trastero", useUnmergedTree = true).assertExists()
+
+        // Al pulsar una opción se ejecuta y cierra el menú; después pulsar la flecha alterna el acordeón
+        composeTestRule.onNodeWithTag("zone_menu_add_box_Trastero", useUnmergedTree = true).performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(1, addBoxClicks)
+        assertEquals(0, toggleCount)
+
+        composeTestRule.onNodeWithTag("zone_toggle_button_Trastero", useUnmergedTree = true).performClick()
         assertEquals(1, toggleCount)
     }
 
@@ -593,11 +642,21 @@ class DossierViewRobolectricTest {
             composeTestRule.onNodeWithTag("popover_close_button", useUnmergedTree = true).performClick()
             composeTestRule.waitForIdle()
 
-            // Bottom bar M3 active pill on Cajas, numeric badge on Préstamos, and FAB
+            // Bottom bar M3 active pill on Cajas, numeric badge on Préstamos, and expandable + Nuevo FAB
             composeTestRule.onNodeWithTag("bottom_nav_active_pill_cajas", useUnmergedTree = true).assertExists()
             composeTestRule.onNodeWithTag("loans_nav_badge", useUnmergedTree = true).assertExists()
             composeTestRule.onNodeWithText("1", useUnmergedTree = true).assertExists()
+            composeTestRule.onNodeWithTag("add_root_new_fab", useUnmergedTree = true).assertExists()
+            composeTestRule.onAllNodesWithTag("add_root_box_fab", useUnmergedTree = true).assertCountEquals(0)
+            composeTestRule.onAllNodesWithTag("add_root_item_fab", useUnmergedTree = true).assertCountEquals(0)
+
+            composeTestRule.onNodeWithTag("add_root_new_fab", useUnmergedTree = true).performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("add_root_item_fab", useUnmergedTree = true).assertExists()
             composeTestRule.onNodeWithTag("add_root_box_fab", useUnmergedTree = true).assertExists()
+            composeTestRule.onNodeWithTag("root_add_menu_scrim", useUnmergedTree = true).performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onAllNodesWithTag("add_root_box_fab", useUnmergedTree = true).assertCountEquals(0)
         } finally {
             db.itemDao().deleteAllItems()
             db.boxDao().deleteAllBoxes()

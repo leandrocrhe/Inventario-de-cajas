@@ -117,8 +117,29 @@ interface ItemDao {
     @Query("UPDATE items SET quantity = :quantity WHERE id = :itemId")
     suspend fun updateQuantity(itemId: String, quantity: Int)
 
-    @Query("UPDATE items SET box_id = :targetBoxId WHERE id = :itemId")
-    suspend fun moveItem(itemId: String, targetBoxId: String)
+    @Query("UPDATE items SET box_id = :targetBoxId, zone = :targetZone WHERE id = :itemId")
+    suspend fun moveItem(itemId: String, targetBoxId: String?, targetZone: String?)
+
+    @Query("UPDATE items SET zone = :zone WHERE box_id = :boxId")
+    suspend fun syncItemsZoneForBox(boxId: String, zone: String?)
+
+    @Query("UPDATE items SET zone = :newName WHERE LOWER(TRIM(zone)) = LOWER(TRIM(:oldName))")
+    suspend fun renameZoneInItemsIgnoreCase(oldName: String, newName: String)
+
+    @Query("UPDATE items SET zone = NULL WHERE LOWER(TRIM(zone)) = LOWER(TRIM(:name))")
+    suspend fun clearZoneInItemsIgnoreCase(name: String)
+
+    @Query("UPDATE items SET box_id = NULL, zone = :targetZone WHERE box_id IN (:boxIds)")
+    suspend fun unlinkItemsFromBoxesToZone(boxIds: List<String>, targetZone: String?)
+
+    @Query("UPDATE items SET box_id = :targetBoxId, zone = :targetZone WHERE box_id IN (:sourceBoxIds)")
+    suspend fun moveItemsToBox(sourceBoxIds: List<String>, targetBoxId: String, targetZone: String?)
+
+    @Query("DELETE FROM items WHERE box_id IN (:boxIds)")
+    suspend fun deleteItemsByBoxIds(boxIds: List<String>)
+
+    @Query("SELECT * FROM items WHERE box_id IN (:boxIds)")
+    suspend fun getItemsByBoxIdsSync(boxIds: List<String>): List<ItemEntity>
 
     @Query("UPDATE items SET is_loaned = 1, loaned_to = :loanedTo, loaned_at = :loanedAt, notes = :notes WHERE id = :itemId")
     suspend fun loanItem(itemId: String, loanedTo: String, loanedAt: Long, notes: String?)

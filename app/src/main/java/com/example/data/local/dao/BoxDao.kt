@@ -48,7 +48,8 @@ interface BoxDao {
     @Query("""
         SELECT box_id, primary_photo_uri
         FROM items
-        WHERE primary_photo_uri IS NOT NULL
+        WHERE box_id IS NOT NULL
+          AND primary_photo_uri IS NOT NULL
           AND TRIM(primary_photo_uri) != ''
           AND LOWER(TRIM(primary_photo_uri)) != 'null'
         ORDER BY created_at DESC, name COLLATE NOCASE ASC
@@ -199,6 +200,8 @@ interface BoxDao {
             SELECT name AS zone_name FROM zones WHERE TRIM(name) != '' AND LOWER(name) != 'null'
             UNION
             SELECT zone AS zone_name FROM boxes WHERE zone IS NOT NULL AND TRIM(zone) != '' AND LOWER(zone) != 'null'
+            UNION
+            SELECT zone AS zone_name FROM items WHERE zone IS NOT NULL AND TRIM(zone) != '' AND LOWER(zone) != 'null'
         ) ORDER BY zone_name ASC
     """)
     fun getAllZones(): Flow<List<String>>

@@ -13,7 +13,7 @@ import androidx.room.PrimaryKey
             entity = BoxEntity::class,
             parentColumns = ["id"],
             childColumns = ["box_id"],
-            onDelete = ForeignKey.CASCADE
+            onDelete = ForeignKey.SET_NULL
         ),
         ForeignKey(
             entity = CategoryEntity::class,
@@ -24,6 +24,7 @@ import androidx.room.PrimaryKey
     ],
     indices = [
         Index("box_id"),
+        Index("zone"),
         Index("category_id"),
         Index("name"),
         Index("is_loaned")
@@ -35,7 +36,9 @@ data class ItemEntity(
     val name: String,
     val description: String? = null,
     @ColumnInfo(name = "box_id")
-    val boxId: String,
+    val boxId: String? = null,
+    @ColumnInfo(name = "zone")
+    val zone: String? = null,
     @ColumnInfo(name = "category_id")
     val categoryId: String? = null,
     @ColumnInfo(name = "primary_photo_uri")

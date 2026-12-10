@@ -45,8 +45,21 @@ sealed class BackupProgressState {
     data class Error(val message: String) : BackupProgressState()
 }
 
+sealed class BoxDeletionAction {
+    data object DeleteWithContents : BoxDeletionAction()
+    data class MoveItemsToBox(val targetBoxId: String) : BoxDeletionAction()
+    data object LeaveItemsLooseInCurrentZone : BoxDeletionAction()
+    data class MoveItemsToZoneLoose(val targetZoneName: String) : BoxDeletionAction()
+}
+
 sealed class DeleteTarget {
-    data class Box(val box: BoxEntity, val subBoxesCount: Int, val itemsCount: Int) : DeleteTarget()
+    data class Box(
+        val box: BoxEntity,
+        val subBoxesCount: Int,
+        val itemsCount: Int,
+        val descendantBoxIds: Set<String> = emptySet(),
+        val totalAffectedItemsCount: Int = itemsCount
+    ) : DeleteTarget()
     data class Item(val item: ItemEntity) : DeleteTarget()
 }
 
@@ -237,6 +250,10 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _itemToEdit = MutableStateFlow<ItemEntity?>(null)
     val itemToEdit: StateFlow<ItemEntity?> = _itemToEdit.asStateFlow()
+    private val _prefilledItemZone = MutableStateFlow<String?>(null)
+    val prefilledItemZone: StateFlow<String?> = _prefilledItemZone.asStateFlow()
+    private val _prefilledItemBoxId = MutableStateFlow<String?>(null)
+    val prefilledItemBoxId: StateFlow<String?> = _prefilledItemBoxId.asStateFlow()
     val isItemDialogOpen = MutableStateFlow(false)
 
     private val _boxToMove = MutableStateFlow<BoxEntity?>(null)
@@ -364,7 +381,7 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val loanedCountsByBox: StateFlow<Map<String, Int>> = loanedItems
-        .map { items -> items.groupingBy { it.boxId }.eachCount() }
+        .map { items -> items.mapNotNull { it.boxId }.groupingBy { it }.eachCount() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     val boxItemPhotos: StateFlow<Map<String, List<String>>> = repository.getAllValidItemPhotosByBox()
@@ -587,19 +604,25 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
         _prefilledZone.value = null
     }
 
-    fun openCreateItemDialog() {
+    fun openCreateItemDialog(initialZone: String? = null, initialBoxId: String? = null) {
         _itemToEdit.value = null
+        _prefilledItemZone.value = initialZone
+        _prefilledItemBoxId.value = initialBoxId
         isItemDialogOpen.value = true
     }
 
     fun openEditItemDialog(item: ItemEntity) {
         _itemToEdit.value = item
+        _prefilledItemZone.value = null
+        _prefilledItemBoxId.value = null
         isItemDialogOpen.value = true
     }
 
     fun dismissItemDialog() {
         isItemDialogOpen.value = false
         _itemToEdit.value = null
+        _prefilledItemZone.value = null
+        _prefilledItemBoxId.value = null
     }
 
     fun openMoveBoxDialog(box: BoxEntity) {
@@ -656,19 +679,51 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
         resetBackupProgress()
     }
 
+    private fun computeBoxSubtreeDeletionStats(boxId: String, directItemsCount: Int): Pair<Set<String>, Int> {
+        val childrenByParent = allBoxes.value.groupBy { it.parentBoxId }
+        val descendants = mutableSetOf<String>()
+        val queue = ArrayDeque<String>()
+        childrenByParent[boxId].orEmpty().forEach { queue.add(it.id) }
+        while (queue.isNotEmpty()) {
+            val id = queue.removeFirst()
+            if (descendants.add(id)) {
+                childrenByParent[id].orEmpty().forEach { queue.add(it.id) }
+            }
+        }
+        val affectedBoxIds = descendants + boxId
+        val itemsInSubtree = allInventoryItems.value.count { item ->
+            val bId = item.boxId
+            bId != null && bId in affectedBoxIds
+        }
+        val totalAffectedItems = maxOf(directItemsCount, itemsInSubtree)
+        return Pair(descendants, totalAffectedItems)
+    }
+
     fun requestDeleteBox(boxWithCounts: BoxWithCounts) {
+        val (descendants, totalAffectedItems) = computeBoxSubtreeDeletionStats(
+            boxWithCounts.box.id,
+            boxWithCounts.itemsCount
+        )
         _deleteTarget.value = DeleteTarget.Box(
             box = boxWithCounts.box,
-            subBoxesCount = boxWithCounts.childBoxesCount,
-            itemsCount = boxWithCounts.itemsCount
+            subBoxesCount = maxOf(boxWithCounts.childBoxesCount, descendants.size),
+            itemsCount = boxWithCounts.itemsCount,
+            descendantBoxIds = descendants,
+            totalAffectedItemsCount = totalAffectedItems
         )
     }
 
     fun requestDeleteBox(boxWithDetails: BoxWithDetails) {
+        val (descendants, totalAffectedItems) = computeBoxSubtreeDeletionStats(
+            boxWithDetails.box.id,
+            boxWithDetails.itemsCount
+        )
         _deleteTarget.value = DeleteTarget.Box(
             box = boxWithDetails.box,
-            subBoxesCount = boxWithDetails.childBoxesCount,
-            itemsCount = boxWithDetails.itemsCount
+            subBoxesCount = maxOf(boxWithDetails.childBoxesCount, descendants.size),
+            itemsCount = boxWithDetails.itemsCount,
+            descendantBoxIds = descendants,
+            totalAffectedItemsCount = totalAffectedItems
         )
     }
 
@@ -767,6 +822,27 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun quickCreateZoneFromModal(
+        name: String,
+        description: String = "",
+        iconKey: String = "shelves",
+        colorHex: String = "#F59E0B",
+        onResult: (Result<ZoneEntity>) -> Unit = {}
+    ) {
+        val cleanName = name.trim()
+        if (cleanName.isBlank() || cleanName.equals("null", ignoreCase = true)) {
+            onResult(Result.failure(IllegalArgumentException("Escribe un nombre para la zona")))
+            return
+        }
+        viewModelScope.launch {
+            val result = repository.createZone(cleanName, description, iconKey, colorHex)
+            result.onFailure { err ->
+                _snackbarMessage.value = err.localizedMessage ?: "No se pudo crear la zona"
+            }
+            onResult(result)
+        }
+    }
+
     fun updateZone(
         originalName: String,
         newName: String,
@@ -816,20 +892,27 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun deleteZone(name: String) {
+    fun deleteZone(name: String, reassignToZone: String? = null) {
         viewModelScope.launch {
-            val result = repository.deleteZone(name)
+            val result = repository.deleteZone(name, reassignToZone)
             result.fold(
                 onSuccess = {
+                    val cleanReassign = reassignToZone?.trim()?.takeIf {
+                        it.isNotBlank() && !it.equals("null", ignoreCase = true) && !it.equals(name.trim(), ignoreCase = true)
+                    }
                     val currentFilter = _activeZoneFilter.value
                     if (currentFilter != null && currentFilter.equals(name, ignoreCase = true)) {
-                        _activeZoneFilter.value = null
+                        _activeZoneFilter.value = cleanReassign
                     }
                     val currentSearchZone = _searchFilterZone.value
                     if (currentSearchZone != null && currentSearchZone.equals(name, ignoreCase = true)) {
-                        _searchFilterZone.value = null
+                        _searchFilterZone.value = cleanReassign
                     }
-                    _snackbarMessage.value = "Zona eliminada: $name"
+                    _snackbarMessage.value = if (cleanReassign != null) {
+                        "Zona eliminada: $name · Reubicada a $cleanReassign"
+                    } else {
+                        "Zona eliminada: $name"
+                    }
                 },
                 onFailure = { err ->
                     _snackbarMessage.value = err.localizedMessage ?: "No se pudo eliminar la zona"
@@ -963,23 +1046,45 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
         categoryId: String?,
         tags: String,
         photoUri: String?,
-        targetBoxId: String? = null
+        targetBoxId: String? = null,
+        targetZone: String? = null
     ) {
         viewModelScope.launch {
-            val currentBox = _currentBoxId.value ?: targetBoxId
-            if (currentBox == null) {
-                _snackbarMessage.value = "Selecciona una caja para almacenar el objeto."
+            val cleanExplicitZone = targetZone?.trim()?.takeIf {
+                it.isNotBlank() && !it.equals("null", ignoreCase = true) && !it.equals("sin zona asignada", ignoreCase = true)
+            }
+            val cleanTargetBoxId = targetBoxId?.trim()?.takeIf { it.isNotBlank() }
+            val editing = _itemToEdit.value
+
+            // Distinguish explicit Zone+Box/Loose selection from legacy callers that only pass targetBoxId or rely on _currentBoxId
+            val resolvedBoxId: String?
+            val resolvedZone: String?
+            if (cleanExplicitZone != null) {
+                resolvedBoxId = cleanTargetBoxId
+                resolvedZone = cleanTargetBoxId?.let { id ->
+                    allBoxes.value.find { it.id == id }?.zone ?: cleanExplicitZone
+                } ?: cleanExplicitZone
+            } else {
+                resolvedBoxId = cleanTargetBoxId ?: _currentBoxId.value ?: editing?.boxId
+                resolvedZone = resolvedBoxId?.let { id ->
+                    allBoxes.value.find { it.id == id }?.zone
+                } ?: editing?.zone
+            }
+
+            if (resolvedZone == null && resolvedBoxId == null) {
+                _snackbarMessage.value = "Selecciona una zona para almacenar el objeto."
                 return@launch
             }
 
             val normalizedTags = TagUtils.formatTags(TagUtils.parseTags(tags))
-            val editing = _itemToEdit.value
             if (editing != null) {
                 val previousPhotoUri = editing.primaryPhotoUri
                 repository.updateItem(
                     editing.copy(
                         name = name.trim(),
                         description = description?.takeIf { it.isNotBlank() }?.trim(),
+                        boxId = resolvedBoxId,
+                        zone = resolvedZone,
                         quantity = quantity.coerceAtLeast(1),
                         categoryId = categoryId,
                         tags = normalizedTags,
@@ -994,11 +1099,12 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
                 repository.createItem(
                     name = name,
                     description = description,
-                    boxId = currentBox,
+                    boxId = resolvedBoxId,
                     categoryId = categoryId,
                     primaryPhotoUri = photoUri,
                     quantity = quantity,
-                    tags = normalizedTags
+                    tags = normalizedTags,
+                    zone = resolvedZone
                 )
                 _snackbarMessage.value = "Objeto guardado: $name"
             }
@@ -1009,23 +1115,76 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun confirmDelete() {
         val target = _deleteTarget.value ?: return
-        viewModelScope.launch {
-            when (target) {
-                is DeleteTarget.Box -> {
-                    val photoToCleanup = target.box.primaryPhotoUri
-                    repository.deleteBox(target.box.id)
-                    repository.deleteUnreferencedInternalPhoto(getApplication(), photoToCleanup)
-                    _snackbarMessage.value = "Caja eliminada: ${target.box.name}"
-                    if (_currentBoxId.value == target.box.id) {
-                        navigateBack()
-                    }
-                }
-                is DeleteTarget.Item -> {
+        when (target) {
+            is DeleteTarget.Box -> resolveBoxDeletion(BoxDeletionAction.DeleteWithContents)
+            is DeleteTarget.Item -> {
+                viewModelScope.launch {
                     val photoToCleanup = target.item.primaryPhotoUri
                     repository.deleteItem(target.item.id)
                     repository.deleteUnreferencedInternalPhoto(getApplication(), photoToCleanup)
                     _snackbarMessage.value = "Objeto eliminado: ${target.item.name}"
+                    dismissDeleteDialog()
+                    refreshStats()
                 }
+            }
+        }
+    }
+
+    fun resolveBoxDeletion(action: BoxDeletionAction) {
+        val target = _deleteTarget.value as? DeleteTarget.Box ?: return
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val deletedBoxId = target.box.id
+            val affectedBoxIds = target.descendantBoxIds + deletedBoxId
+            val shouldNavigateBack = _currentBoxId.value in affectedBoxIds
+
+            when (action) {
+                is BoxDeletionAction.DeleteWithContents -> {
+                    repository.deleteBoxAndContents(app, deletedBoxId)
+                    _snackbarMessage.value = "Caja eliminada: ${target.box.name}"
+                }
+                is BoxDeletionAction.MoveItemsToBox -> {
+                    val res = repository.deleteBoxAndMoveItemsToBox(app, deletedBoxId, action.targetBoxId)
+                    res.fold(
+                        onSuccess = { movedCount ->
+                            val targetName = allBoxes.value.find { it.id == action.targetBoxId }?.name ?: "otra caja"
+                            _snackbarMessage.value = "Caja eliminada · $movedCount objeto(s) movidos a «$targetName»"
+                        },
+                        onFailure = { err ->
+                            _snackbarMessage.value = err.localizedMessage ?: "No se pudieron mover los objetos"
+                            return@launch
+                        }
+                    )
+                }
+                is BoxDeletionAction.LeaveItemsLooseInCurrentZone -> {
+                    val res = repository.deleteBoxAndLeaveItemsLooseInZone(app, deletedBoxId)
+                    res.fold(
+                        onSuccess = { count ->
+                            val zoneLabel = target.box.zone?.takeIf { it.isNotBlank() } ?: "su zona"
+                            _snackbarMessage.value = "Caja eliminada · $count objeto(s) sueltos en $zoneLabel"
+                        },
+                        onFailure = { err ->
+                            _snackbarMessage.value = err.localizedMessage ?: "No se pudieron dejar los objetos sueltos"
+                            return@launch
+                        }
+                    )
+                }
+                is BoxDeletionAction.MoveItemsToZoneLoose -> {
+                    val res = repository.deleteBoxAndMoveItemsToZoneLoose(app, deletedBoxId, action.targetZoneName)
+                    res.fold(
+                        onSuccess = { count ->
+                            _snackbarMessage.value = "Caja eliminada · $count objeto(s) movidos a ${action.targetZoneName}"
+                        },
+                        onFailure = { err ->
+                            _snackbarMessage.value = err.localizedMessage ?: "No se pudieron mover los objetos de zona"
+                            return@launch
+                        }
+                    )
+                }
+            }
+
+            if (shouldNavigateBack) {
+                navigateBack()
             }
             dismissDeleteDialog()
             refreshStats()
@@ -1050,10 +1209,14 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
         return repository.canMoveBox(boxId, targetParentBoxId, allBoxes.value)
     }
 
-    fun executeMoveItem(itemId: String, targetBoxId: String) {
+    fun executeMoveItem(itemId: String, targetBoxId: String?, targetZone: String? = null) {
         viewModelScope.launch {
-            repository.moveItem(itemId, targetBoxId)
-            _snackbarMessage.value = "Objeto reubicado con éxito."
+            repository.moveItem(itemId, targetBoxId, targetZone)
+            _snackbarMessage.value = if (targetBoxId == null && !targetZone.isNullOrBlank()) {
+                "Objeto movido a $targetZone (Sin caja)."
+            } else {
+                "Objeto reubicado con éxito."
+            }
             dismissMoveItemDialog()
         }
     }
@@ -1079,7 +1242,12 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
     fun returnItem(item: ItemEntity) {
         viewModelScope.launch {
             repository.returnLoanedItem(item.id)
-            _snackbarMessage.value = "«${item.name}» devuelto a su caja."
+            val destination = if (item.boxId != null) {
+                "su caja"
+            } else {
+                item.zone?.takeIf { it.isNotBlank() } ?: "inventario"
+            }
+            _snackbarMessage.value = "«${item.name}» devuelto a $destination."
             refreshStats()
         }
     }

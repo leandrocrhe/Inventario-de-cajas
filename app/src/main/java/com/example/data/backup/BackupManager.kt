@@ -123,7 +123,8 @@ class BackupManager(private val database: AppDatabase) {
                     put("id", item.id)
                     put("name", item.name)
                     put("description", item.description ?: "")
-                    put("boxId", item.boxId)
+                    put("boxId", item.boxId ?: JSONObject.NULL)
+                    put("zone", item.zone ?: JSONObject.NULL)
                     put("categoryId", item.categoryId ?: JSONObject.NULL)
                     put("primaryPhotoUri", item.primaryPhotoUri ?: JSONObject.NULL)
                     put("quantity", item.quantity)
@@ -175,14 +176,23 @@ class BackupManager(private val database: AppDatabase) {
         val items = itemDao.getAllItemsSync()
         val categories = categoryDao.getAllCategoriesSync().associateBy { it.id }
 
-        fun getPath(boxId: String): String {
+        fun getPath(boxId: String?, itemZone: String?): String {
+            if (boxId.isNullOrBlank()) {
+                val z = itemZone?.trim()?.takeIf { it.isNotBlank() }
+                return if (z != null) "$z · Sin caja" else "Sin caja"
+            }
             val path = mutableListOf<String>()
             var curr: BoxEntity? = boxes[boxId]
             while (curr != null) {
                 path.add(0, curr.name)
                 curr = curr.parentBoxId?.let { boxes[it] }
             }
-            return if (path.isEmpty()) "Sin caja" else path.joinToString(" > ")
+            return if (path.isEmpty()) {
+                val z = itemZone?.trim()?.takeIf { it.isNotBlank() }
+                if (z != null) "$z · Sin caja" else "Sin caja"
+            } else {
+                path.joinToString(" > ")
+            }
         }
 
         val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
@@ -192,7 +202,7 @@ class BackupManager(private val database: AppDatabase) {
 
         items.forEach { item ->
             val catName = item.categoryId?.let { categories[it]?.name } ?: "General"
-            val path = getPath(item.boxId)
+            val path = getPath(item.boxId, item.zone)
             val isLoanedStr = if (item.isLoaned) "SI" else "NO"
             val loanedToStr = item.loanedTo ?: ""
             val loanedDateStr = item.loanedAt?.let { dateFormat.format(Date(it)) } ?: ""
@@ -507,9 +517,39 @@ class BackupManager(private val database: AppDatabase) {
                 zoneLookup.add(zone.name.lowercase().trim())
             }
 
-            // Helper to get or create boxes along hierarchical path (separated by >)
-            fun resolveBoxForPath(pathStr: String): String {
+            fun ensureZoneInCsvImport(rawZone: String?): String? {
+                val z = rawZone?.trim()?.takeIf {
+                    it.isNotBlank() && !it.equals("null", ignoreCase = true) && !it.equals("sin zona", ignoreCase = true)
+                } ?: return null
+                val zKey = z.lowercase()
+                if (!zoneLookup.contains(zKey)) {
+                    zoneLookup.add(zKey)
+                    val nextOrder = (existingZones.maxOfOrNull { it.sortOrder } ?: -1) + 1 + newZonesToInsert.size
+                    newZonesToInsert.add(
+                        ZoneEntity(
+                            name = z,
+                            description = "",
+                            iconKey = "shelves",
+                            colorHex = "#F59E0B",
+                            sortOrder = nextOrder
+                        )
+                    )
+                }
+                return existingZones.find { it.name.equals(z, ignoreCase = true) }?.name ?: z
+            }
+
+            // Helper to get or create boxes along hierarchical path (separated by >) or resolve loose "Zona · Sin caja"
+            fun resolveLocationForPath(pathStr: String): Pair<String?, String?> {
                 val cleanPath = pathStr.trim()
+                if (cleanPath.contains("· Sin caja", ignoreCase = true)) {
+                    val zonePart = cleanPath.substringBefore("·").trim()
+                    val canonicalZone = ensureZoneInCsvImport(zonePart)
+                    return Pair(null, canonicalZone)
+                }
+                if (cleanPath.equals("Sin caja", ignoreCase = true)) {
+                    return Pair(null, null)
+                }
+
                 val rawSegments = if (cleanPath.contains(">")) {
                     cleanPath.split(Regex("\\s*>\\s*"))
                 } else if (cleanPath.contains("/")) {
@@ -519,8 +559,7 @@ class BackupManager(private val database: AppDatabase) {
                 }.map { it.trim() }.filter { it.isNotBlank() }
 
                 val segments = if (rawSegments.isEmpty() ||
-                    rawSegments.size == 1 && (rawSegments[0].equals("Sin caja", ignoreCase = true) ||
-                            rawSegments[0].equals("None", ignoreCase = true) ||
+                    rawSegments.size == 1 && (rawSegments[0].equals("None", ignoreCase = true) ||
                             rawSegments[0].equals("General", ignoreCase = true) ||
                             rawSegments[0].isBlank())
                 ) {
@@ -530,53 +569,39 @@ class BackupManager(private val database: AppDatabase) {
                 }
 
                 var currentParentId: String? = null
+                var resolvedBox: BoxEntity? = null
                 for (segment in segments) {
                     val key = Pair(segment.lowercase(), currentParentId)
                     var box = boxLookup[key]
                     if (box == null) {
                         val newId = UUID.randomUUID().toString()
+                        val inferredZone = if (currentParentId == null && segment != "General") segment else resolvedBox?.zone
                         box = BoxEntity(
                             id = newId,
                             name = segment,
                             description = "Caja creada automáticamente desde importación CSV",
                             parentBoxId = currentParentId,
                             colorHex = "#F59E0B",
-                            zone = if (currentParentId == null && segment != "General") segment else null,
+                            zone = inferredZone,
                             createdAt = System.currentTimeMillis()
                         )
                         boxLookup[key] = box
                         newBoxesToInsert.add(box)
                         existingBoxes.add(box)
 
-                        box.zone?.let { z ->
-                            val zKey = z.lowercase()
-                            if (!zoneLookup.contains(zKey)) {
-                                zoneLookup.add(zKey)
-                                val nextOrder = (existingZones.maxOfOrNull { it.sortOrder } ?: -1) + 1 + newZonesToInsert.size
-                                newZonesToInsert.add(
-                                    ZoneEntity(
-                                        name = z,
-                                        description = "",
-                                        iconKey = "shelves",
-                                        colorHex = "#F59E0B",
-                                        sortOrder = nextOrder
-                                    )
-                                )
-                            }
-                        }
+                        box.zone?.let { z -> ensureZoneInCsvImport(z) }
                     }
                     currentParentId = box.id
+                    resolvedBox = box
                 }
 
-                return currentParentId ?: run {
-                    val defaultBox = existingBoxes.firstOrNull() ?: run {
-                        val genBox = BoxEntity(id = UUID.randomUUID().toString(), name = "General")
-                        newBoxesToInsert.add(genBox)
-                        existingBoxes.add(genBox)
-                        genBox
-                    }
-                    defaultBox.id
+                val finalBox = resolvedBox ?: existingBoxes.firstOrNull() ?: run {
+                    val genBox = BoxEntity(id = UUID.randomUUID().toString(), name = "General")
+                    newBoxesToInsert.add(genBox)
+                    existingBoxes.add(genBox)
+                    genBox
                 }
+                return Pair(finalBox.id, finalBox.zone)
             }
 
             // Helper to get or create category
@@ -635,7 +660,7 @@ class BackupManager(private val database: AppDatabase) {
                 val categoryId = resolveCategory(catName)
 
                 val boxPath = row.getOrNull(colBoxPath) ?: ""
-                val targetBoxId = resolveBoxForPath(boxPath)
+                val (targetBoxId, resolvedZone) = resolveLocationForPath(boxPath)
 
                 val tags = row.getOrNull(colTags)?.trim() ?: ""
 
@@ -659,6 +684,7 @@ class BackupManager(private val database: AppDatabase) {
                         name = rawName,
                         description = description,
                         boxId = targetBoxId,
+                        zone = resolvedZone,
                         categoryId = categoryId,
                         primaryPhotoUri = null,
                         quantity = quantity,
@@ -714,7 +740,7 @@ class BackupManager(private val database: AppDatabase) {
                 itemDao.insertItems(itemsToInsert)
             }
 
-            val totalBoxesInvolved = (newBoxesToInsert.map { it.id } + itemsToInsert.map { it.boxId }).distinct().size
+            val totalBoxesInvolved = (newBoxesToInsert.map { it.id } + itemsToInsert.mapNotNull { it.boxId }).distinct().size
             ImportResult(
                 success = true,
                 message = "Catálogo CSV importado con éxito: ${itemsToInsert.size} objetos y $totalBoxesInvolved cajas procesadas (${dataRows.size} filas analizadas).",
@@ -974,7 +1000,7 @@ class BackupManager(private val database: AppDatabase) {
                     if (innerItems != null) {
                         for (j in 0 until innerItems.length()) {
                             val itemObj = innerItems.optJSONObject(j) ?: continue
-                            parseSingleItem(itemObj, id, context, extractedPhotosMap, parsedItems) {
+                            parseSingleItem(itemObj, id, canonicalZoneVal, context, extractedPhotosMap, parsedItems) {
                                 photosRestoredCount++
                             }
                         }
@@ -988,10 +1014,13 @@ class BackupManager(private val database: AppDatabase) {
                 for (i in 0 until itemArray.length()) {
                     onProgress?.invoke("Procesando objetos (${i + 1}/${itemArray.length()})...")
                     val obj = itemArray.optJSONObject(i) ?: continue
-                    val boxId = obj.optString("boxId").takeIf { it.isNotBlank() }
-                        ?: obj.optString("box_id").takeIf { it.isNotBlank() }
-                        ?: obj.optString("cajaId", "")
-                    parseSingleItem(obj, boxId, context, extractedPhotosMap, parsedItems) {
+                    val rawBoxId = when {
+                        !obj.isNull("boxId") -> obj.optString("boxId").trim()
+                        !obj.isNull("box_id") -> obj.optString("box_id").trim()
+                        !obj.isNull("cajaId") -> obj.optString("cajaId").trim()
+                        else -> null
+                    }?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+                    parseSingleItem(obj, rawBoxId, null, context, extractedPhotosMap, parsedItems) {
                         photosRestoredCount++
                     }
                 }
@@ -1052,18 +1081,71 @@ class BackupManager(private val database: AppDatabase) {
                 insertedBoxIds.add(safeBox.id)
             }
 
-            // 6. Validate Items Foreign Keys
+            // 6. Validate Items Foreign Keys and normalize/backfill zone
+            val sortedBoxMap = sortedBoxes.associateBy { it.id }
             val categoryIds = parsedCategories.map { it.id }.toSet()
             val validItems = parsedItems.map { item ->
-                var safeBoxId = item.boxId
-                if (!insertedBoxIds.contains(safeBoxId) && sortedBoxes.isNotEmpty()) {
-                    safeBoxId = sortedBoxes.first().id
+                val rawBoxId = item.boxId?.takeIf { it.isNotBlank() }
+                val rawZoneVal = item.zone?.trim()?.takeIf {
+                    it.isNotBlank() &&
+                        !it.equals("null", ignoreCase = true) &&
+                        !it.equals("none", ignoreCase = true) &&
+                        !it.equals("undefined", ignoreCase = true) &&
+                        !it.equals("sin zona", ignoreCase = true) &&
+                        !it.equals("sin zona asignada", ignoreCase = true)
                 }
+
+                val safeBoxId: String?
+                val safeZoneRaw: String?
+                when {
+                    rawBoxId != null && insertedBoxIds.contains(rawBoxId) -> {
+                        safeBoxId = rawBoxId
+                        safeZoneRaw = sortedBoxMap[safeBoxId]?.zone ?: rawZoneVal
+                    }
+                    rawBoxId == null -> {
+                        safeBoxId = null
+                        safeZoneRaw = rawZoneVal
+                    }
+                    rawZoneVal != null -> {
+                        // Box missing in backup, keep item loose in its zone
+                        safeBoxId = null
+                        safeZoneRaw = rawZoneVal
+                    }
+                    sortedBoxes.isNotEmpty() -> {
+                        val fallbackBox = sortedBoxes.first()
+                        safeBoxId = fallbackBox.id
+                        safeZoneRaw = fallbackBox.zone
+                    }
+                    else -> {
+                        safeBoxId = null
+                        safeZoneRaw = null
+                    }
+                }
+
+                val canonicalZone = safeZoneRaw?.let { zv ->
+                    val existingZ = parsedZones.find { it.name.equals(zv, ignoreCase = true) }
+                    if (existingZ != null) {
+                        existingZ.name
+                    } else {
+                        val nextOrder = (parsedZones.maxOfOrNull { it.sortOrder } ?: -1) + 1
+                        parsedZones.add(
+                            ZoneEntity(
+                                name = zv,
+                                description = "",
+                                iconKey = "shelves",
+                                colorHex = "#F59E0B",
+                                sortOrder = nextOrder
+                            )
+                        )
+                        zv
+                    }
+                }
+
                 var safeCatId = item.categoryId
                 if (safeCatId != null && !categoryIds.contains(safeCatId)) {
                     safeCatId = null
                 }
-                item.copy(boxId = safeBoxId, categoryId = safeCatId)
+                item.copy(boxId = safeBoxId, zone = canonicalZone, categoryId = safeCatId)
             }
 
             // 7. Atomic Room Database Restoration in Transaction
@@ -1107,7 +1189,8 @@ class BackupManager(private val database: AppDatabase) {
 
     private fun parseSingleItem(
         obj: JSONObject,
-        boxId: String,
+        boxId: String?,
+        fallbackBoxZone: String?,
         context: Context?,
         extractedPhotosMap: Map<String, String>,
         targetList: MutableList<ItemEntity>,
@@ -1125,6 +1208,19 @@ class BackupManager(private val database: AppDatabase) {
             !obj.isNull("descripcion") -> obj.optString("descripcion").trim()
             else -> null
         }?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+
+        val rawItemZone = when {
+            !obj.isNull("zone") -> obj.optString("zone").trim()
+            !obj.isNull("zona") -> obj.optString("zona").trim()
+            else -> null
+        }?.takeIf {
+            it.isNotBlank() &&
+                !it.equals("null", ignoreCase = true) &&
+                !it.equals("none", ignoreCase = true) &&
+                !it.equals("undefined", ignoreCase = true) &&
+                !it.equals("sin zona", ignoreCase = true) &&
+                !it.equals("sin zona asignada", ignoreCase = true)
+        } ?: fallbackBoxZone
 
         val catId = when {
             !obj.isNull("categoryId") -> obj.optString("categoryId").trim()
@@ -1180,7 +1276,8 @@ class BackupManager(private val database: AppDatabase) {
                 id = id,
                 name = name,
                 description = desc,
-                boxId = boxId,
+                boxId = boxId?.takeIf { it.isNotBlank() },
+                zone = rawItemZone,
                 categoryId = catId,
                 primaryPhotoUri = restoredPhotoUri,
                 quantity = quantity,
