@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,15 +16,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,6 +39,7 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderOpen
@@ -70,12 +76,14 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.data.local.dao.BoxWithCounts
+import com.example.data.local.entity.BoxEntity
 import com.example.data.local.entity.CategoryEntity
 import com.example.data.local.entity.ItemEntity
 import com.example.data.local.entity.ZoneEntity
@@ -1517,3 +1525,337 @@ fun ItemCard(
         }
     }
 }
+
+data class ItemDenseLocationInfo(
+    val locationText: String,
+    val boxCode: String?,
+    val isSubBox: Boolean,
+    val hasBox: Boolean
+)
+
+private fun String?.cleanZoneLabel(): String? =
+    this?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+
+fun resolveItemDenseLocation(
+    item: ItemEntity,
+    boxMap: Map<String, BoxEntity>
+): ItemDenseLocationInfo {
+    val boxId = item.boxId
+    val targetBox = boxId?.let { boxMap[it] }
+    if (targetBox != null) {
+        val chainBottomUp = ArrayList<BoxEntity>()
+        val visited = HashSet<String>()
+        var cursor: BoxEntity? = targetBox
+        while (cursor != null && visited.add(cursor.id)) {
+            chainBottomUp.add(cursor)
+            cursor = cursor.parentBoxId?.let { boxMap[it] }
+        }
+        val chain = chainBottomUp.asReversed()
+        val effectiveZone = chain.firstNotNullOfOrNull { it.zone.cleanZoneLabel() }
+            ?: item.zone.cleanZoneLabel()
+        val boxChainPath = chain.joinToString(" › ") { it.name }
+        val fullPath = if (effectiveZone != null) {
+            "$effectiveZone › $boxChainPath"
+        } else {
+            "Sin zona › $boxChainPath"
+        }
+        return ItemDenseLocationInfo(
+            locationText = fullPath,
+            boxCode = formatBoxCode(targetBox.id),
+            isSubBox = chain.size > 1,
+            hasBox = true
+        )
+    }
+
+    val itemZone = item.zone.cleanZoneLabel()
+    val looseLocation = if (itemZone != null) "$itemZone · Sin caja" else "Sin caja"
+    return ItemDenseLocationInfo(
+        locationText = looseLocation,
+        boxCode = null,
+        isSubBox = false,
+        hasBox = false
+    )
+}
+
+// =====================================================================
+// ITEM DENSE ROW (Catálogo: Todos los Objetos — Lista Densa AMOLED)
+// =====================================================================
+@Composable
+fun ItemDenseRow(
+    item: ItemEntity,
+    category: CategoryEntity?,
+    boxMap: Map<String, BoxEntity>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val rowBgColor = if (isDarkTheme) Color(0xFF141414) else MaterialTheme.colorScheme.surface
+    val rowBorderColor = if (isDarkTheme) Color(0xFF262626) else MaterialTheme.colorScheme.outlineVariant
+    val primaryAccent = if (isDarkTheme) Color(0xFFFFB77C) else MaterialTheme.colorScheme.primary
+    val catColor = remember(category?.colorHex, primaryAccent) {
+        category?.colorHex?.let { parseColorSafe(it, fallback = primaryAccent) } ?: primaryAccent
+    }
+    val locationInfo = remember(item.boxId, item.zone, boxMap) {
+        resolveItemDenseLocation(item, boxMap)
+    }
+
+    val validPhoto = remember(item.primaryPhotoUri) {
+        item.primaryPhotoUri?.trim()
+            ?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+    }
+    var photoLoadFailed by remember(validPhoto) { mutableStateOf(false) }
+
+    val availableGreen = if (isDarkTheme) Color(0xFF4ADE80) else Color(0xFF15803D)
+    val availableBg = if (isDarkTheme) Color(0xFF0E2417) else Color(0xFF16A34A).copy(alpha = 0.12f)
+    val availableBorder = if (isDarkTheme) Color(0xFF1D4D31) else Color(0xFF16A34A).copy(alpha = 0.35f)
+
+    val loanedTextColor = if (isDarkTheme) Color(0xFFFF9E80) else Color(0xFFC2410C)
+    val loanedBg = if (isDarkTheme) Color(0xFF2B1810) else Color(0xFFFFF3E0)
+    val loanedBorder = if (isDarkTheme) Color(0xFF5A2E1D) else Color(0xFFFF9E80).copy(alpha = 0.6f)
+
+    val unitsLabel = if (item.quantity == 1) "1 ud" else "${item.quantity} uds"
+    val loanedLabel = remember(item.isLoaned, item.loanedTo) {
+        val borrower = item.loanedTo?.trim()?.takeIf { it.isNotEmpty() }
+        if (borrower != null) "Prestado · $borrower" else "Prestado"
+    }
+
+    Card(
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = rowBgColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isDarkTheme) 0.dp else 1.dp),
+        border = BorderStroke(1.dp, rowBorderColor),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 58.dp)
+            .pressScaleEffect(scaleDown = 0.985f, onClick = onClick)
+            .clip(RoundedCornerShape(12.dp))
+            .testTag("item_dense_${item.id}")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Franja lateral de color de categoría (4 dp)
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .fillMaxHeight()
+                    .background(catColor)
+                    .testTag("item_dense_stripe_${item.id}")
+            )
+
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Miniatura 40 x 40 dp con fallback a icono de categoría o etiqueta
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            if (isDarkTheme) Color(0xFF1E1E1E) else catColor.copy(alpha = 0.12f)
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (isDarkTheme) Color(0xFF2E2E2E) else catColor.copy(alpha = 0.25f),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                        .testTag("item_dense_thumb_${item.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (validPhoto != null && !photoLoadFailed) {
+                        AsyncImage(
+                            model = resolveCoilModel(validPhoto),
+                            contentDescription = item.name,
+                            contentScale = ContentScale.Crop,
+                            onError = { photoLoadFailed = true },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(
+                            imageVector = if (category != null) {
+                                IconMapper.getCategoryIcon(category.iconName, category.name)
+                            } else {
+                                Icons.Default.Tag
+                            },
+                            contentDescription = category?.name ?: item.name,
+                            tint = catColor,
+                            modifier = Modifier
+                                .size(20.dp)
+                                .testTag("item_dense_fallback_icon_${item.id}")
+                        )
+                    }
+                }
+
+                // Contenido principal: Nombre + Estado (línea 1), Cantidad + Código caja + Ruta ubicación (línea 2)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = item.name,
+                            fontSize = 14.sp,
+                            lineHeight = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isDarkTheme) Color(0xFFF5F5F5) else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("item_dense_name_${item.id}")
+                        )
+
+                        // Indicador de disponibilidad o préstamo
+                        if (item.isLoaned) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = loanedBg,
+                                border = BorderStroke(1.dp, loanedBorder),
+                                modifier = Modifier.testTag("item_dense_status_${item.id}")
+                            ) {
+                                Text(
+                                    text = loanedLabel,
+                                    fontSize = 10.sp,
+                                    lineHeight = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = loanedTextColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .widthIn(max = 120.dp)
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = availableBg,
+                                border = BorderStroke(1.dp, availableBorder),
+                                modifier = Modifier.testTag("item_dense_status_${item.id}")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(5.dp)
+                                            .clip(CircleShape)
+                                            .background(availableGreen)
+                                    )
+                                    Text(
+                                        text = "Disponible",
+                                        fontSize = 10.sp,
+                                        lineHeight = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = availableGreen,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        // Cantidad de unidades
+                        Surface(
+                            shape = RoundedCornerShape(5.dp),
+                            color = if (isDarkTheme) Color(0xFF241B14) else primaryAccent.copy(alpha = 0.12f),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isDarkTheme) Color(0xFF3E2B1C) else primaryAccent.copy(alpha = 0.30f)
+                            ),
+                            modifier = Modifier.testTag("item_dense_qty_${item.id}")
+                        ) {
+                            Text(
+                                text = unitsLabel,
+                                fontSize = 10.sp,
+                                lineHeight = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryAccent,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        }
+
+                        // Código identificable de caja cuando el objeto pertenece a una caja
+                        if (locationInfo.boxCode != null) {
+                            Surface(
+                                shape = RoundedCornerShape(5.dp),
+                                color = if (isDarkTheme) Color(0xFF1F1F1F) else MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isDarkTheme) Color(0xFF333333) else MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                modifier = Modifier.testTag("item_dense_box_code_${item.id}")
+                            ) {
+                                Text(
+                                    text = locationInfo.boxCode,
+                                    fontSize = 10.sp,
+                                    lineHeight = 12.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isDarkTheme) Color(0xFFE5E5E5) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
+
+                        // Ruta de ubicación: zona, caja y subcaja o suelto sin caja
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (locationInfo.isSubBox) Icons.Default.FolderOpen else Icons.Default.Place,
+                                contentDescription = null,
+                                tint = if (locationInfo.hasBox) primaryAccent.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Text(
+                                text = locationInfo.locationText,
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                                color = if (isDarkTheme) Color(0xFFA3A3A3) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("item_dense_location_${item.id}")
+                            )
+                        }
+                    }
+                }
+
+                // Indicador de navegación a la ficha del objeto
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = "Ver detalle de ${item.name}",
+                    tint = if (isDarkTheme) Color(0xFF737373) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .testTag("item_dense_chevron_${item.id}")
+                )
+            }
+        }
+    }
+}
+

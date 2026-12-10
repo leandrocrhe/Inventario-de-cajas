@@ -146,6 +146,7 @@ import com.example.presentation.components.EditItemDialog
 import com.example.presentation.components.FragileBoxBadge
 import com.example.presentation.components.IconMapper
 import com.example.presentation.components.ItemCard
+import com.example.presentation.components.ItemDenseRow
 import com.example.presentation.components.ItemGridCard
 import com.example.presentation.components.LoanDialog
 import com.example.presentation.components.LoansScreenContent
@@ -1112,9 +1113,11 @@ fun MainInventoryScreen(
                             )
                         }
 
+                        val boxesById = remember(allBoxes) { allBoxes.associateBy { it.id } }
+                        val isCatalogDenseList = groupingMode == BoxGroupingMode.OBJETOS && activeDisplayFormat == BoxDisplayFormat.LISTA_DENSA
                         LazyColumn(
                             contentPadding = PaddingValues(vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(if (isCatalogDenseList) 8.dp else 14.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
                             // Sub-barra compacta: Agrupación activa + colapsar zonas + Ordenar (desacoplada)
@@ -1342,6 +1345,18 @@ fun MainInventoryScreen(
                                             repeat(safeCols - rowItems.size) {
                                                 Spacer(modifier = Modifier.weight(1f))
                                             }
+                                        }
+                                    }
+                                } else if (activeDisplayFormat == BoxDisplayFormat.LISTA_DENSA) {
+                                    items(catalogItems, key = { "catalog_dense_${it.id}" }) { item ->
+                                        val category = categories.find { it.id == item.categoryId }
+                                        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                            ItemDenseRow(
+                                                item = item,
+                                                category = category,
+                                                boxMap = boxesById,
+                                                onClick = { selectedItemForDetail = item }
+                                            )
                                         }
                                     }
                                 } else {
