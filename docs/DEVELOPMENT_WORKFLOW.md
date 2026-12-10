@@ -34,7 +34,7 @@ Este documento formaliza el protocolo oficial de trabajo para el proyecto **Inve
 4. **Seguimiento**: Antigravity actualiza el estado y publica comentarios de progreso o bloqueo (`status:blocked`) si surge algún impedimento.
 5. **Entrega (`status:in-review`)**: Antigravity abre un Pull Request hacia `development` enlazando el Issue y marca el estado `status:in-review`.
 6. **Revisión**: ChatGPT revisa el diff y las evidencias; Antigravity atiende las observaciones en la misma rama.
-7. **Aprobación e integración (`status:completed`)**: La fusión a `development` se realiza únicamente tras la aprobación explícita del usuario. `main` queda fuera del ciclo ordinario salvo autorización expresa.
+7. **Aprobación e integración (`status:completed`)**: La fusión a `development` requiere obligatoriamente la aprobación explícita del usuario, independientemente del resultado de Codex Review. `status:completed` solo se aplica después de que el PR haya sido fusionado y el resultado haya sido verificado. `main` queda fuera del ciclo ordinario salvo autorización expresa.
 
 ### Etiquetas de estado oficiales
 
@@ -42,7 +42,7 @@ Este documento formaliza el protocolo oficial de trabajo para el proyecto **Inve
 - `status:in-progress` — Antigravity está trabajando en ella.
 - `status:blocked` — Requiere decisión o intervención.
 - `status:in-review` — Entregada mediante PR y pendiente de revisión.
-- `status:completed` — Trabajo integrado y verificado.
+- `status:completed` — Trabajo integrado y verificado (solo se aplica tras fusionar el PR y verificar el resultado).
 - `workflow` — Issue relacionado con el proceso de trabajo.
 
 ---
