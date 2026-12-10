@@ -146,6 +146,7 @@ import com.example.presentation.components.EditItemDialog
 import com.example.presentation.components.FragileBoxBadge
 import com.example.presentation.components.IconMapper
 import com.example.presentation.components.ItemCard
+import com.example.presentation.components.ItemDenseRow
 import com.example.presentation.components.ItemGridCard
 import com.example.presentation.components.LoanDialog
 import com.example.presentation.components.LoansScreenContent
@@ -1342,6 +1343,29 @@ fun MainInventoryScreen(
                                             repeat(safeCols - rowItems.size) {
                                                 Spacer(modifier = Modifier.weight(1f))
                                             }
+                                        }
+                                    }
+                                } else if (activeDisplayFormat == BoxDisplayFormat.LISTA_DENSA) {
+                                    items(catalogItems, key = { "catalog_dense_${it.id}" }) { item ->
+                                        val category = categories.find { it.id == item.categoryId }
+                                        val locLabel = remember(item.boxId, item.zone, allBoxes) {
+                                            item.boxId?.let { bId ->
+                                                allBoxes.find { it.id == bId }?.let { b ->
+                                                    val z = b.zone?.takeIf { it.isNotBlank() }
+                                                    if (z != null) "$z › ${b.name}" else b.name
+                                                }
+                                            } ?: run {
+                                                val z = item.zone?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
+                                                if (z != null) "$z · Sin caja" else "Sin caja"
+                                            }
+                                        }
+                                        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                            ItemDenseRow(
+                                                item = item,
+                                                category = category,
+                                                locationLabel = locLabel,
+                                                onClick = { selectedItemForDetail = item }
+                                            )
                                         }
                                     }
                                 } else {

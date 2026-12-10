@@ -1517,3 +1517,171 @@ fun ItemCard(
         }
     }
 }
+
+// =====================================================================
+// ITEM DENSE ROW (Stitch Lista Densa: node_1736294465683633726)
+// =====================================================================
+@Composable
+fun ItemDenseRow(
+    item: ItemEntity,
+    category: CategoryEntity?,
+    locationLabel: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val defaultCatColor = MaterialTheme.colorScheme.primary
+    val catColor = remember(category?.colorHex, defaultCatColor) {
+        category?.colorHex?.let { parseColorSafe(it) } ?: defaultCatColor
+    }
+    val validPhoto = remember(item.primaryPhotoUri) {
+        item.primaryPhotoUri?.trim()
+            ?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) }
+    }
+    var photoLoadFailed by remember(validPhoto) { mutableStateOf(false) }
+
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier
+            .fillMaxWidth()
+            .pressScaleEffect(scaleDown = 0.99f, onClick = onClick)
+            .clip(RoundedCornerShape(12.dp))
+            .testTag("item_dense_row_${item.id}")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Barra lateral de categoría (4.dp)
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .fillMaxHeight()
+                    .background(catColor)
+            )
+
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Miniatura 40.dp x 40.dp
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(catColor.copy(alpha = 0.16f))
+                        .border(1.dp, catColor.copy(alpha = 0.25f), RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (validPhoto != null && !photoLoadFailed) {
+                        AsyncImage(
+                            model = resolveCoilModel(validPhoto),
+                            contentDescription = item.name,
+                            contentScale = ContentScale.Crop,
+                            onError = { photoLoadFailed = true },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Tag,
+                            contentDescription = null,
+                            tint = catColor,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
+
+                // Columna central: Nombre + Estado/Unidades y Ruta
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = item.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                        )
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (item.isLoaned) {
+                                Surface(
+                                    shape = androidx.compose.foundation.shape.CircleShape,
+                                    color = Color(0xFF2B1B15),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF592F1F))
+                                ) {
+                                    Text(
+                                        text = "Prestado",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFFFF9E80),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(Color(0xFF4ADE80))
+                                )
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant
+                                )
+                            ) {
+                                val unitText = if (item.quantity == 1) "1 ud" else "${item.quantity} uds"
+                                Text(
+                                    text = unitText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = locationLabel?.takeIf { it.isNotBlank() } ?: "Sin caja",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
