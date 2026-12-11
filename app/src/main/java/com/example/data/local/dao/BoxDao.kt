@@ -218,6 +218,9 @@ interface BoxDao {
     @Query("UPDATE boxes SET zone = NULL WHERE LOWER(TRIM(zone)) = LOWER(TRIM(:name))")
     suspend fun clearZoneInBoxesIgnoreCase(name: String)
 
+    @Query("UPDATE boxes SET zone = :zone WHERE id IN (:boxIds)")
+    suspend fun updateBoxesZone(boxIds: List<String>, zone: String?)
+
     @Query("SELECT * FROM boxes WHERE name LIKE '%' || :query || '%' OR description LIKE '%' || :query || '%' OR zone LIKE '%' || :query || '%'")
     fun searchBoxes(query: String): Flow<List<BoxEntity>>
 }

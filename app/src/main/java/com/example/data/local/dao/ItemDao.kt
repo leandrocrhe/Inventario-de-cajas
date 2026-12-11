@@ -123,6 +123,9 @@ interface ItemDao {
     @Query("UPDATE items SET zone = :zone WHERE box_id = :boxId")
     suspend fun syncItemsZoneForBox(boxId: String, zone: String?)
 
+    @Query("UPDATE items SET zone = :zone WHERE box_id IN (:boxIds)")
+    suspend fun syncItemsZoneForBoxes(boxIds: List<String>, zone: String?)
+
     @Query("UPDATE items SET zone = :newName WHERE LOWER(TRIM(zone)) = LOWER(TRIM(:oldName))")
     suspend fun renameZoneInItemsIgnoreCase(oldName: String, newName: String)
 

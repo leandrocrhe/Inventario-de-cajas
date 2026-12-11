@@ -151,7 +151,7 @@ import com.example.presentation.components.ItemGridCard
 import com.example.presentation.components.LoanDialog
 import com.example.presentation.components.LoansScreenContent
 import com.example.presentation.components.LoansSheet
-import com.example.presentation.components.MoveBoxDialog
+import com.example.presentation.components.MoveBoxSheet
 import com.example.presentation.components.MoveItemSheet
 import com.example.presentation.components.ObjectDetailSheet
 import com.example.presentation.components.SearchMotion
@@ -230,6 +230,7 @@ fun MainInventoryScreen(
     val prefilledItemBoxId by viewModel.prefilledItemBoxId.collectAsState()
 
     val boxToMove by viewModel.boxToMove.collectAsState()
+    val isMovingBox by viewModel.isMovingBox.collectAsState()
     val itemToMove by viewModel.itemToMove.collectAsState()
     val itemToLoan by viewModel.itemToLoan.collectAsState()
 
@@ -2261,11 +2262,15 @@ fun MainInventoryScreen(
 
     boxToMove?.let { box ->
         val liveBoxToMove = allBoxes.find { it.id == box.id } ?: box
-        MoveBoxDialog(
+        MoveBoxSheet(
             boxToMove = liveBoxToMove,
             allBoxes = allBoxes,
+            allZones = allZoneEntities,
             validator = { bId, targetParentId -> viewModel.canMoveBoxTo(bId, targetParentId) },
-            onConfirm = { targetParentId -> viewModel.executeMoveBox(liveBoxToMove.id, targetParentId) },
+            isSubmitting = isMovingBox,
+            onConfirm = { targetParentId, targetZone ->
+                viewModel.executeMoveBox(liveBoxToMove.id, targetParentId, targetZone)
+            },
             onDismiss = { viewModel.dismissMoveBoxDialog() }
         )
     }

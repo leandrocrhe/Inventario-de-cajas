@@ -96,10 +96,21 @@ class ExampleUnitTest {
                 }
             }
         }
+        val recordedZoneBatchSizes = mutableListOf<Int>()
+
         override suspend fun clearZoneInBoxesIgnoreCase(name: String) {
             boxes.indices.forEach { i ->
                 if (boxes[i].zone?.trim().equals(name.trim(), ignoreCase = true)) {
                     boxes[i] = boxes[i].copy(zone = null)
+                }
+            }
+        }
+        override suspend fun updateBoxesZone(boxIds: List<String>, zone: String?) {
+            recordedZoneBatchSizes.add(boxIds.size)
+            val idSet = boxIds.toSet()
+            boxes.indices.forEach { i ->
+                if (boxes[i].id in idSet) {
+                    boxes[i] = boxes[i].copy(zone = zone)
                 }
             }
         }
@@ -136,9 +147,69 @@ class ExampleUnitTest {
         val toRoot = useCase.execute("C", null)
         assertTrue(toRoot is MoveBoxResult.Success)
 
-        // 5. Moving Box B into Box D (sibling tree) is valid
+        // 5. Moving Box B into Box D (sibling tree) is valid and inherits D's zone
         val toSibling = useCase.execute("B", "D")
         assertTrue(toSibling is MoveBoxResult.Success)
+    }
+
+    @Test
+    fun testPreExistingCycleProtectionInValidationAndSubtreeCollection() = runBlocking {
+        // Corrupt pre-existing cycle: X -> Y -> X, plus BoxA (root) -> ChildA
+        val boxX = BoxEntity(id = "X", name = "Cycle X", parentBoxId = "Y", zone = "Z1")
+        val boxY = BoxEntity(id = "Y", name = "Cycle Y", parentBoxId = "X", zone = "Z1")
+        val boxA = BoxEntity(id = "A", name = "Box A", parentBoxId = null, zone = "Z2")
+        val childA = BoxEntity(id = "A1", name = "Child A1", parentBoxId = "A", zone = "Z2")
+
+        val allBoxes = listOf(boxX, boxY, boxA, childA)
+        val fakeDao = FakeBoxDao(allBoxes.toMutableList())
+        val useCase = MoveBoxUseCase(fakeDao)
+
+        // Upward validation terminates cleanly and rejects moving into a pre-existing cycle
+        val (valid, errorMsg) = useCase.isValidMove("A", "X", allBoxes)
+        assertFalse(valid)
+        assertTrue(errorMsg?.contains("ciclo", ignoreCase = true) == true)
+
+        val moveResult = useCase.execute("A", "X")
+        assertTrue(moveResult is MoveBoxResult.Error)
+
+        // Subtree collection with visited guard terminates cleanly even if source is inside a corrupt cycle
+        val collected = useCase.collectSubtreeBoxes("X", allBoxes)
+        assertEquals(listOf("X", "Y"), collected.map { it.id })
+    }
+
+    @Test
+    fun testBatchChunkingCapsAt500IdsPerQuery() = runBlocking {
+        val boxes = mutableListOf<BoxEntity>()
+        val target = BoxEntity(id = "target", name = "Target", parentBoxId = null, zone = "Estudio")
+        val rootToMove = BoxEntity(id = "root_move", name = "Root Move", parentBoxId = null, zone = "Trastero")
+        boxes.add(target)
+        boxes.add(rootToMove)
+
+        // 1,204 descendants across multiple levels
+        for (i in 1..1204) {
+            val parent = if (i <= 10) "root_move" else "desc_${i - 10}"
+            boxes.add(
+                BoxEntity(
+                    id = "desc_$i",
+                    name = "Desc $i",
+                    parentBoxId = parent,
+                    zone = "Trastero"
+                )
+            )
+        }
+
+        val fakeDao = FakeBoxDao(boxes)
+        val useCase = MoveBoxUseCase(fakeDao)
+
+        val result = useCase.execute("root_move", "target")
+        assertTrue(result is MoveBoxResult.Success)
+        assertEquals(listOf(500, 500, 204), fakeDao.recordedZoneBatchSizes)
+        assertTrue(fakeDao.recordedZoneBatchSizes.all { it <= MoveBoxUseCase.BATCH_CHUNK_SIZE })
+
+        val updatedBoxes = fakeDao.getAllBoxesSync()
+        assertTrue(updatedBoxes.all { it.zone == "Estudio" })
+        assertEquals("target", updatedBoxes.first { it.id == "root_move" }.parentBoxId)
+        assertEquals("desc_1", updatedBoxes.first { it.id == "desc_11" }.parentBoxId)
     }
 
     @Test

@@ -259,6 +259,9 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
     private val _boxToMove = MutableStateFlow<BoxEntity?>(null)
     val boxToMove: StateFlow<BoxEntity?> = _boxToMove.asStateFlow()
 
+    private val _isMovingBox = MutableStateFlow(false)
+    val isMovingBox: StateFlow<Boolean> = _isMovingBox.asStateFlow()
+
     private val _itemToMove = MutableStateFlow<ItemEntity?>(null)
     val itemToMove: StateFlow<ItemEntity?> = _itemToMove.asStateFlow()
 
@@ -1191,16 +1194,38 @@ class InventoryViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun executeMoveBox(boxId: String, targetParentBoxId: String?) {
+    fun executeMoveBox(
+        boxId: String,
+        targetParentBoxId: String?,
+        targetZone: String? = null
+    ) {
+        if (_isMovingBox.value) return
+        _isMovingBox.value = true
         viewModelScope.launch {
-            when (val result = repository.moveBox(boxId, targetParentBoxId)) {
-                is MoveBoxResult.Success -> {
-                    _snackbarMessage.value = "Caja movida correctamente."
-                    dismissMoveBoxDialog()
+            try {
+                when (val result = repository.moveBox(boxId, targetParentBoxId, targetZone)) {
+                    is MoveBoxResult.Success -> {
+                        val cleanTargetZone = targetZone?.trim()?.takeIf {
+                            it.isNotBlank() &&
+                                !it.equals("null", ignoreCase = true) &&
+                                !it.equals("sin zona asignada", ignoreCase = true)
+                        }
+                        _snackbarMessage.value = if (targetParentBoxId == null && cleanTargetZone != null) {
+                            "Caja movida a $cleanTargetZone correctamente."
+                        } else {
+                            "Caja movida correctamente."
+                        }
+                        dismissMoveBoxDialog()
+                        refreshStats()
+                    }
+                    is MoveBoxResult.Error -> {
+                        _snackbarMessage.value = result.message
+                    }
                 }
-                is MoveBoxResult.Error -> {
-                    _snackbarMessage.value = result.message
-                }
+            } catch (e: Exception) {
+                _snackbarMessage.value = e.localizedMessage ?: "Error al mover la caja."
+            } finally {
+                _isMovingBox.value = false
             }
         }
     }

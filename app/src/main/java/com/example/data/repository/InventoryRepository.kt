@@ -51,7 +51,12 @@ class InventoryRepository(private val database: AppDatabase) {
     private val categoryDao = database.categoryDao()
     private val zoneDao = database.zoneDao()
     private val searchHistoryDao = database.searchHistoryDao()
-    private val moveBoxUseCase = MoveBoxUseCase(boxDao)
+    private val moveBoxUseCase = MoveBoxUseCase(
+        boxDao = boxDao,
+        itemDao = itemDao,
+        transactionRunner = { block -> database.withTransaction { block() } },
+        zoneResolver = { rawZone -> resolveOrCreateZoneName(rawZone) }
+    )
     private val backupManager = BackupManager(database)
     private val pdfExportHelper = com.example.data.backup.PdfExportHelper(database)
 
@@ -683,10 +688,13 @@ class InventoryRepository(private val database: AppDatabase) {
         Result.success(movedCount)
     }
 
-    suspend fun moveBox(boxId: String, targetParentBoxId: String?): MoveBoxResult =
-        withContext(Dispatchers.IO) {
-            moveBoxUseCase.execute(boxId, targetParentBoxId)
-        }
+    suspend fun moveBox(
+        boxId: String,
+        targetParentBoxId: String?,
+        targetZone: String? = null
+    ): MoveBoxResult = withContext(Dispatchers.IO) {
+        moveBoxUseCase.execute(boxId, targetParentBoxId, targetZone)
+    }
 
     fun canMoveBox(boxId: String, targetParentBoxId: String?, allBoxes: List<BoxEntity>): Pair<Boolean, String?> =
         moveBoxUseCase.isValidMove(boxId, targetParentBoxId, allBoxes)
