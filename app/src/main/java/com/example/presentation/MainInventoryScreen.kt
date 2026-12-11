@@ -2275,6 +2275,7 @@ fun MainInventoryScreen(
             itemToMove = item,
             allBoxes = allBoxes,
             allZones = allZoneEntities,
+            allItems = allInventoryItems,
             onConfirm = { targetBoxId, targetZone -> viewModel.executeMoveItem(item.id, targetBoxId, targetZone) },
             onDismiss = { viewModel.dismissMoveItemDialog() }
         )
