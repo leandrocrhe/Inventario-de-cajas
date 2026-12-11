@@ -152,7 +152,7 @@ import com.example.presentation.components.LoanDialog
 import com.example.presentation.components.LoansScreenContent
 import com.example.presentation.components.LoansSheet
 import com.example.presentation.components.MoveBoxDialog
-import com.example.presentation.components.MoveItemDialog
+import com.example.presentation.components.MoveItemSheet
 import com.example.presentation.components.ObjectDetailSheet
 import com.example.presentation.components.SearchMotion
 import com.example.presentation.components.SearchScreen
@@ -2271,7 +2271,7 @@ fun MainInventoryScreen(
     }
 
     itemToMove?.let { item ->
-        MoveItemDialog(
+        MoveItemSheet(
             itemToMove = item,
             allBoxes = allBoxes,
             allZones = allZoneEntities,
