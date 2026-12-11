@@ -429,22 +429,25 @@ private fun MoveItemBottomSheet(
     val groupedRows = remember(roots, childrenByParent, searchQuery, selectedZoneFilter, allZones) {
         val query = searchQuery.trim().lowercase()
         val groups = linkedMapOf<String, MutableList<MoveBoxRow>>()
-        fun addTree(box: BoxEntity, depth: Int, zone: String, output: MutableList<MoveBoxRow>): Boolean {
-            val descendants = childrenByParent[box.id].orEmpty()
-            val childMatches = descendants.map { addTree(it, depth + 1, zone, output) }.any { it }
+        fun buildTree(box: BoxEntity, depth: Int, zone: String): List<MoveBoxRow> {
+            val childRows = childrenByParent[box.id].orEmpty().flatMap { child ->
+                buildTree(child, depth + 1, zone)
+            }
             val matches = query.isBlank() ||
                 box.name.lowercase().contains(query) ||
                 formatBoxCode(box.id).lowercase().contains(query) ||
                 (box.description?.lowercase()?.contains(query) == true) ||
                 zone.lowercase().contains(query)
-            if (matches || childMatches) output.add(output.size - if (childMatches) descendants.size else 0, MoveBoxRow(box, depth, zone))
-            return matches || childMatches
+            return if (matches || childRows.isNotEmpty()) {
+                listOf(MoveBoxRow(box, depth, zone)) + childRows
+            } else {
+                emptyList()
+            }
         }
         roots.forEach { root ->
             val zone = zoneForBox(root)
             if (selectedZoneFilter != "all" && !zone.equals(selectedZoneFilter, true)) return@forEach
-            val rows = mutableListOf<MoveBoxRow>()
-            addTree(root, 0, zone, rows)
+            val rows = buildTree(root, 0, zone)
             if (rows.isNotEmpty()) groups.getOrPut(zone) { mutableListOf() }.addAll(rows)
         }
         groups
