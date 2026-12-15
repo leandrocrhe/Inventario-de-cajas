@@ -1,0 +1,511 @@
+<!DOCTYPE html><html lang="es" class="dark"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="shell-type" content="mobile_tab">
+  <title>Mover Caja (a Zona o Caja AMOLED)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "background": "#000000",
+            "surface": "#000000",
+            "primary": "#FFB77C",
+            "on-primary": "#2F1500",
+            "on-surface": "#ECE0DA",
+            "on-surface-variant": "#A89F95",
+            "tag-purple": "#8B5CF6",
+            "tag-blue": "#3B82F6",
+            "tag-amber": "#F59E0B",
+            "tag-teal": "#14B8A6",
+            "tag-green": "#10B981"
+          }
+        }
+      }
+    };
+  </script>
+  <style data-stitch-css-vh="936696aa03434b36===
+    @layer base {
+      html, body {
+        width: 100%;
+        min-height: 100vh;
+        margin: 0;
+        padding: 0;
+        background-color: #000000;
+        font-family: &#39;Roboto Flex&#39;, sans-serif;
+        overscroll-behavior: none;
+      }
+    }
+    ::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  ">
+    @layer base {
+      html, body {
+        width: 100%;
+        min-height: 884px;
+        margin: 0;
+        padding: 0;
+        background-color: #000000;
+        font-family: 'Roboto Flex', sans-serif;
+        overscroll-behavior: none;
+      }
+    }
+    ::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-black text-[#ECE0DA] antialiased selection:bg-[#FFB77C]/30 selection:text-white">
+
+  <!-- Fondo atenuado representando Detalle de Caja detrás del modal -->
+  <div aria-hidden="true" class="fixed inset-0 bg-black flex flex-col opacity-25 pointer-events-none select-none">
+    <header class="h-16 px-4 border-b border-[#2C2622]/60 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-[#241B14] border border-[#FFB77C]/20 flex items-center justify-center">
+          <span class="material-symbols-outlined text-[#FFB77C] text-[20px]">inventory_2</span>
+        </div>
+        <div>
+          <div class="text-[16px] font-semibold text-white">Inventario de Cajas</div>
+          <div class="text-[12px] text-[#A89F95]">6 cajas · 3 zonas</div>
+        </div>
+      </div>
+    </header>
+    <div class="p-4 space-y-3">
+      <div class="p-4 rounded-2xl bg-[#141210] border border-[#2C2622]">
+        <div class="text-[11px] font-bold text-[#D8B4FE]">#BX-042 · CREATIVO</div>
+        <div class="text-[18px] font-bold text-white mt-1">Materiales de Arte &amp; Óleo</div>
+        <div class="text-[12px] text-[#A89F95] mt-1">Estudio Norte · 8 objetos · 1 subcaja</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Principal: Mover Caja a otra Zona o dentro de otra Caja -->
+  <div id="move-box-sheet-backdrop" class="fixed inset-0 z-50 flex flex-col justify-end bg-black/80 backdrop-blur-sm">
+    <div class="w-full max-w-[460px] mx-auto bg-[#141210] border-t border-x border-[#2C2622] rounded-t-[28px] p-4 pb-6 shadow-[0_-16px_40px_rgba(0,0,0,0.95)] flex flex-col gap-3 max-h-[813px] overflow-y-auto" data-stitch-vh="max-h-[813px]===max-h-[92dvh]">
+      <div class="w-10 h-1 rounded-full bg-[#3A332E] mx-auto shrink-0"></div>
+
+      <!-- Cabecera -->
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex flex-col min-w-0">
+          <h1 class="text-[18px] font-bold text-[#FFB77C] tracking-tight">Mover Caja</h1>
+          <p class="text-[12px] text-[#A89F95]">Elige otra zona o métela dentro de otra caja</p>
+        </div>
+        <button aria-label="Cerrar selector" onclick="resetDemoSelection()" class="w-9 h-9 rounded-full bg-[#1C1A17] border border-[#2C2622] flex items-center justify-center text-[#ECE0DA] hover:text-white shrink-0" type="button">
+          <span class="material-symbols-outlined text-[18px]">close</span>
+        </button>
+      </div>
+
+      <!-- Tarjeta Origen -> Destino (con garantía de hijos conservados) -->
+      <div class="flex flex-col gap-2 p-3 rounded-2xl bg-[#1A1816] border border-[#2C2622]">
+        <div class="flex items-center gap-3">
+          <div id="move-source-badge" class="w-11 h-11 rounded-xl border border-tag-purple/40 bg-[#22192E] flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[21px] text-[#D8B4FE]" style="font-variation-settings: &#39;FILL&#39; 1;">palette</span>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <p id="move-source-name" class="text-[14px] font-bold text-white truncate">Materiales de Arte &amp; Óleo</p>
+              <span id="move-source-code" class="text-[10px] font-bold text-[#FFB77C] tabular-nums shrink-0">#BX-042</span>
+            </div>
+            <p id="move-source-origin" class="text-[11px] text-[#A89F95] truncate">Actual: Estudio Norte · Raíz de zona</p>
+          </div>
+        </div>
+
+        <!-- Badge de elementos hijos conservados -->
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#12100E] border border-[#2C2622]">
+          <div class="flex items-center gap-1.5 text-[11px] text-[#ECE0DA]">
+            <span class="material-symbols-outlined text-[14px] text-[#4ADE80]">check_circle</span>
+            <span>Conserva <strong class="text-white">8 objetos</strong> y <strong class="text-white">1 subcaja</strong> al moverse</span>
+          </div>
+        </div>
+
+        <!-- Previsualización del destino -->
+        <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#241B14] border border-[#FFB77C]/30 text-[11px] text-[#FFDCC1] font-medium">
+          <span class="material-symbols-outlined text-[14px] text-[#FFB77C] shrink-0">arrow_forward</span>
+          <span id="move-dest-path" class="truncate">Selecciona una zona o caja destino</span>
+        </div>
+      </div>
+
+      <!-- Buscador rápido + Chips de Zona -->
+      <div class="flex flex-col gap-2">
+        <div class="relative flex items-center rounded-xl bg-[#1A1816] border border-[#2C2622] px-3 py-2 focus-within:border-[#FFB77C]/60 transition-colors">
+          <span class="material-symbols-outlined text-[17px] text-[#A89F95] mr-2 shrink-0">search</span>
+          <input id="move-box-search" type="text" oninput="renderMoveBoxDestinations()" placeholder="Buscar zona, caja, subcaja o código..." class="w-full bg-transparent border-0 p-0 text-[12px] text-white placeholder-[#A89F95] focus:ring-0 focus:outline-none">
+        </div>
+        <div id="move-zone-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+      </div>
+
+      <!-- Lista Agrupada por Zona (Raíz de Zona + Cajas + Subcajas multinivel) -->
+      <div id="move-box-options" class="flex flex-col gap-3"></div>
+
+      <!-- Barra de Acciones -->
+      <div class="flex items-center gap-2.5 pt-1">
+        <button class="flex-1 py-3 px-3 rounded-xl bg-[#1A1816] border border-[#2C2622] text-[13px] font-semibold text-[#ECE0DA] hover:text-white transition-colors" onclick="resetDemoSelection()" type="button">Cancelar</button>
+        <button id="btn-confirm-move-box" class="flex-[1.6] py-3 px-4 rounded-xl bg-[#FFB77C] text-[#2F1500] text-[13px] font-bold hover:bg-[#ffc596] active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none transition-all flex items-center justify-center gap-1.5" onclick="confirmMoveBox()" type="button">
+          <span class="material-symbols-outlined text-[17px]">drive_file_move</span>
+          <span>Confirmar Traslado</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de confirmación -->
+  <div id="action-toast" class="fixed top-6 left-1/2 -translate-x-1/2 z-[70] hidden px-4 py-2 rounded-full bg-[#241B14] border border-[#FFB77C]/50 text-[#FFDCC1] text-[12px] font-semibold shadow-xl whitespace-nowrap"></div>
+
+  <script>
+    const ZONES = [
+      { name: 'Estudio Norte', icon: 'desk', color: 'text-tag-purple' },
+      { name: 'Trastero Principal', icon: 'warehouse', color: 'text-tag-amber' },
+      { name: 'Garaje', icon: 'garage_home', color: 'text-tag-teal' }
+    ];
+
+    const BOXES = [
+      {
+        boxCode: '#BX-042',
+        boxName: 'Materiales de Arte & Óleo',
+        zone: 'Estudio Norte',
+        parentBoxCode: null,
+        parentSubBox: null,
+        icon: 'palette',
+        iconColor: 'text-[#D8B4FE]',
+        badgeBg: 'bg-[#22192E] border-tag-purple/30',
+        summary: '8 objetos · 1 subcaja',
+        subBoxes: ['Paletas y Espátulas']
+      },
+      {
+        boxCode: '#BX-019',
+        boxName: 'Cables & Conexiones',
+        zone: 'Estudio Norte',
+        parentBoxCode: null,
+        parentSubBox: null,
+        icon: 'cable',
+        iconColor: 'text-[#93C5FD]',
+        badgeBg: 'bg-[#1B2230] border-tag-blue/30',
+        summary: '14 objetos · 0 subcajas',
+        subBoxes: []
+      },
+      {
+        boxCode: '#BX-088',
+        boxName: 'Caja de Herramientas',
+        zone: 'Trastero Principal',
+        parentBoxCode: null,
+        parentSubBox: null,
+        icon: 'build',
+        iconColor: 'text-tag-amber',
+        badgeBg: 'bg-[#261E14] border-tag-amber/30',
+        summary: '5 objetos · 1 subcaja',
+        subBoxes: ['Brocas & Puntas']
+      },
+      {
+        boxCode: '#BX-012',
+        boxName: 'Documentación Antigua',
+        zone: 'Trastero Principal',
+        parentBoxCode: null,
+        parentSubBox: null,
+        icon: 'description',
+        iconColor: 'text-tag-teal',
+        badgeBg: 'bg-[#122624] border-tag-teal/30',
+        summary: '52 docs · 2 subcajas',
+        subBoxes: ['Escrituras 2018-2022', 'Facturas Garantía']
+      },
+      {
+        boxCode: '#BX-055',
+        boxName: 'Equipo de Camping',
+        zone: 'Garaje',
+        parentBoxCode: null,
+        parentSubBox: null,
+        icon: 'hiking',
+        iconColor: 'text-[#4ADE80]',
+        badgeBg: 'bg-[#162618] border-[#2E4822]',
+        summary: '18 objetos · 0 subcajas',
+        subBoxes: []
+      }
+    ];
+
+    const SOURCE_BOX_CODE = '#BX-042';
+    let moveZoneFilter = 'all';
+    // Destino seleccionado: { type: 'zone', zone: '...' } o { type: 'box', zone: '...', boxCode: '...', subBox: null | '...' }
+    let selectedDest = { type: 'zone', zone: 'Trastero Principal', boxCode: null, subBox: null };
+    let toastTimer = null;
+
+    function getSourceBox() {
+      return BOXES.find(b => b.boxCode === SOURCE_BOX_CODE);
+    }
+
+    function isSameAsCurrentLocation(dest) {
+      const src = getSourceBox();
+      if (!src || !dest) return false;
+      if (dest.type === 'zone') {
+        return !src.parentBoxCode && src.zone === dest.zone;
+      }
+      return src.parentBoxCode === dest.boxCode && (src.parentSubBox || null) === (dest.subBox || null);
+    }
+
+    function setMoveZoneFilter(zone) {
+      moveZoneFilter = zone;
+      renderMoveBoxDestinations();
+    }
+
+    function selectZoneRootDest(zoneName) {
+      const candidate = { type: 'zone', zone: zoneName, boxCode: null, subBox: null };
+      if (isSameAsCurrentLocation(candidate)) return;
+      selectedDest = candidate;
+      renderMoveBoxDestinations();
+    }
+
+    function selectContainerBoxDest(boxCode, subBoxName) {
+      if (boxCode === SOURCE_BOX_CODE) return;
+      const targetBox = BOXES.find(b => b.boxCode === boxCode);
+      if (!targetBox) return;
+      const candidate = { type: 'box', zone: targetBox.zone, boxCode, subBox: subBoxName || null };
+      if (isSameAsCurrentLocation(candidate)) return;
+      selectedDest = candidate;
+      renderMoveBoxDestinations();
+    }
+
+    function updateDestPreview() {
+      const pathEl = document.getElementById('move-dest-path');
+      const confirmBtn = document.getElementById('btn-confirm-move-box');
+      const valid = selectedDest && !isSameAsCurrentLocation(selectedDest);
+
+      if (!valid) {
+        pathEl.textContent = 'Selecciona una zona o caja destino';
+        confirmBtn.disabled = true;
+        return;
+      }
+
+      if (selectedDest.type === 'zone') {
+        pathEl.textContent = `${selectedDest.zone} · Raíz de zona (nivel principal)`;
+      } else {
+        const box = BOXES.find(b => b.boxCode === selectedDest.boxCode);
+        if (box) {
+          pathEl.textContent = selectedDest.subBox
+            ? `${box.zone} › ${box.boxName} (${box.boxCode}) › ${selectedDest.subBox}`
+            : `${box.zone} › Dentro de ${box.boxName} (${box.boxCode})`;
+        }
+      }
+      confirmBtn.disabled = false;
+    }
+
+    function renderMoveBoxDestinations() {
+      const src = getSourceBox();
+      if (!src) return;
+
+      const originEl = document.getElementById('move-source-origin');
+      if (src.parentBoxCode) {
+        const parent = BOXES.find(b => b.boxCode === src.parentBoxCode);
+        const parentLabel = parent ? `${parent.boxName} (${parent.boxCode})` : src.parentBoxCode;
+        originEl.textContent = src.parentSubBox
+          ? `Actual: ${src.zone} › ${parentLabel} › ${src.parentSubBox}`
+          : `Actual: ${src.zone} › Dentro de ${parentLabel}`;
+      } else {
+        originEl.textContent = `Actual: ${src.zone} · Raíz de zona`;
+      }
+
+      // Chips de zona
+      const chipsEl = document.getElementById('move-zone-chips');
+      const chipNames = ['all', ...ZONES.map(z => z.name)];
+      chipsEl.innerHTML = chipNames.map(z => {
+        const active = moveZoneFilter === z;
+        const label = z === 'all' ? 'Todas las zonas' : z;
+        return `<button type="button" onclick="setMoveZoneFilter('${z}')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 transition-colors ${active ? 'bg-[#FFB77C] text-[#2F1500]' : 'bg-[#1A1816] border border-[#2C2622] text-[#A89F95] hover:text-white'}">${label}</button>`;
+      }).join('');
+
+      updateDestPreview();
+
+      const q = (document.getElementById('move-box-search')?.value || '').trim().toLowerCase();
+      const container = document.getElementById('move-box-options');
+
+      const visibleZones = ZONES.filter(z => moveZoneFilter === 'all' || z.name === moveZoneFilter);
+
+      const blocksHtml = visibleZones.map(z => {
+        const zoneBoxes = BOXES.filter(b => b.zone === z.name).filter(b => {
+          if (!q) return true;
+          const matchZone = z.name.toLowerCase().includes(q);
+          const matchBox = b.boxName.toLowerCase().includes(q) || b.boxCode.toLowerCase().includes(q);
+          const matchSub = b.subBoxes.some(s => s.toLowerCase().includes(q));
+          return matchZone || matchBox || matchSub;
+        });
+
+        const matchZoneRoot = !q || z.name.toLowerCase().includes(q) || 'raíz'.includes(q) || 'raiz'.includes(q);
+        if (!matchZoneRoot && zoneBoxes.length === 0) return '';
+
+        const isCurrentZoneRoot = !src.parentBoxCode && src.zone === z.name;
+        const isSelectedZoneRoot = selectedDest?.type === 'zone' && selectedDest.zone === z.name;
+
+        const zoneRootHtml = isCurrentZoneRoot ? `
+          <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[#141210] border border-[#2C2622] cursor-not-allowed">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl border border-[#2C2622] bg-[#1C1A17] flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px] ${z.color}">home_pin</span>
+              </div>
+              <div class="min-w-0">
+                <p class="text-[13px] font-semibold text-[#A89F95] truncate">Raíz de ${z.name}</p>
+                <p class="text-[11px] text-[#A89F95] truncate">Nivel principal de la zona</p>
+              </div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-[#241B14] border border-[#3A2E24] text-[10px] font-semibold text-[#ECE0DA] shrink-0">Actual</span>
+          </div>
+        ` : `
+          <button type="button" onclick="selectZoneRootDest('${z.name}')" class="w-full text-left flex items-center justify-between gap-3 p-2.5 rounded-xl ${isSelectedZoneRoot ? 'bg-[#241B14] border border-[#FFB77C]/50' : 'bg-[#1A1816] border border-[#2C2622] hover:border-[#FFB77C]/30'} transition-all">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl border ${isSelectedZoneRoot ? 'border-[#FFB77C]/40 bg-[#2A1F16]' : 'border-[#2C2622] bg-[#1C1A17]'} flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px] ${isSelectedZoneRoot ? 'text-[#FFB77C]' : z.color}">home_pin</span>
+              </div>
+              <div class="min-w-0">
+                <p class="text-[13px] font-semibold ${isSelectedZoneRoot ? 'text-[#FFDCC1]' : 'text-white'} truncate">Mover a raíz de ${z.name}</p>
+                <p class="text-[11px] text-[#A89F95] truncate">Nivel principal · Conserva sus elementos</p>
+              </div>
+            </div>
+            <div class="w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${isSelectedZoneRoot ? 'bg-[#FFB77C]' : 'bg-[#2C2622]'}">
+              ${isSelectedZoneRoot ? '<div class="w-2 h-2 rounded-full bg-[#2F1500]"></div>' : ''}
+            </div>
+          </button>
+        `;
+
+        const boxesHtml = zoneBoxes.map(box => {
+          const isSelf = box.boxCode === SOURCE_BOX_CODE;
+          const isCurrentParent = src.parentBoxCode === box.boxCode && !src.parentSubBox;
+          const isSelectedBox = selectedDest?.type === 'box' && selectedDest.boxCode === box.boxCode && !selectedDest.subBox;
+
+          const subHtml = box.subBoxes.length > 0 ? `
+            <div class="ml-5 pl-3 border-l-2 border-[#2C2622] flex flex-col gap-1.5 mt-1.5">
+              ${box.subBoxes.map(subName => {
+                const isCurrentSub = src.parentBoxCode === box.boxCode && src.parentSubBox === subName;
+                const isSelectedSub = selectedDest?.type === 'box' && selectedDest.boxCode === box.boxCode && selectedDest.subBox === subName;
+                if (isSelf || isCurrentSub) {
+                  return `
+                    <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-[#141210] border border-[#2C2622] cursor-not-allowed">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="material-symbols-outlined text-[15px] text-[#A89F95]">folder_open</span>
+                        <span class="text-[12px] font-medium text-[#A89F95] truncate">${subName}</span>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-full bg-[#241B14] border border-[#3A2E24] text-[10px] font-semibold text-[#ECE0DA] shrink-0">${isSelf ? 'Subcaja propia' : 'Actual'}</span>
+                    </div>
+                  `;
+                }
+                return `
+                  <button type="button" onclick="selectContainerBoxDest('${box.boxCode}', '${subName}')" class="w-full text-left flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg ${isSelectedSub ? 'bg-[#241B14] border border-[#FFB77C]/50' : 'bg-[#181512] border border-[#2C2622] hover:border-[#FFB77C]/30'} transition-all">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="material-symbols-outlined text-[15px] ${isSelectedSub ? 'text-[#FFB77C]' : 'text-[#ECE0DA]'}">folder_open</span>
+                      <span class="text-[12px] font-medium ${isSelectedSub ? 'text-[#FFDCC1]' : 'text-[#ECE0DA]'} truncate">Dentro de ${subName}</span>
+                    </div>
+                    <div class="w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${isSelectedSub ? 'bg-[#FFB77C]' : 'bg-[#2C2622]'}">
+                      ${isSelectedSub ? '<div class="w-1.5 h-1.5 rounded-full bg-[#2F1500]"></div>' : ''}
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          ` : '';
+
+          if (isSelf || isCurrentParent) {
+            return `
+              <div class="flex flex-col">
+                <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[#141210] border border-[#2C2622] cursor-not-allowed">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl border ${box.badgeBg} flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[19px] ${box.iconColor}" style="font-variation-settings: 'FILL' 1;">${box.icon}</span></div>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <p class="text-[13px] font-semibold text-[#A89F95] truncate">${box.boxName}</p>
+                        <span class="text-[10px] font-bold text-[#A89F95] tabular-nums shrink-0">${box.boxCode}</span>
+                      </div>
+                      <p class="text-[11px] text-[#A89F95] truncate">${box.summary}</p>
+                    </div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full bg-[#241B14] border border-[#3A2E24] text-[10px] font-semibold text-[#ECE0DA] shrink-0">${isSelf ? 'Esta caja' : 'Actual'}</span>
+                </div>
+                ${subHtml}
+              </div>
+            `;
+          }
+
+          return `
+            <div class="flex flex-col">
+              <button type="button" onclick="selectContainerBoxDest('${box.boxCode}', null)" class="w-full text-left flex items-center justify-between gap-3 p-2.5 rounded-xl ${isSelectedBox ? 'bg-[#241B14] border border-[#FFB77C]/50' : 'bg-[#1A1816] border border-[#2C2622] hover:border-[#FFB77C]/30'} transition-all">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-9 h-9 rounded-xl border ${box.badgeBg} flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[19px] ${box.iconColor}" style="font-variation-settings: 'FILL' 1;">${box.icon}</span></div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <p class="text-[13px] font-semibold ${isSelectedBox ? 'text-[#FFDCC1]' : 'text-white'} truncate">${box.boxName}</p>
+                      <span class="text-[10px] font-bold ${isSelectedBox ? 'text-[#FFB77C]' : 'text-[#A89F95]'} tabular-nums shrink-0">${box.boxCode}</span>
+                    </div>
+                    <p class="text-[11px] text-[#A89F95] truncate">Meter como subcaja · ${box.summary}</p>
+                  </div>
+                </div>
+                <div class="w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${isSelectedBox ? 'bg-[#FFB77C]' : 'bg-[#2C2622]'}">
+                  ${isSelectedBox ? '<div class="w-2 h-2 rounded-full bg-[#2F1500]"></div>' : ''}
+                </div>
+              </button>
+              ${subHtml}
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between px-1">
+              <div class="flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[15px] ${z.color}" style="font-variation-settings: 'FILL' 1;">${z.icon}</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-[#ECE0DA]">${z.name}</span>
+              </div>
+              <span class="text-[10px] font-semibold text-[#A89F95]">${zoneBoxes.length} ${zoneBoxes.length === 1 ? 'caja' : 'cajas'}</span>
+            </div>
+            <div class="flex flex-col gap-2">
+              ${zoneRootHtml}
+              ${boxesHtml}
+            </div>
+          </div>
+        `;
+      }).filter(Boolean).join('');
+
+      container.innerHTML = blocksHtml || `<div class="p-4 rounded-xl bg-[#1A1816] border border-[#2C2622] text-center text-[12px] text-[#A89F95]">No hay zonas o cajas que coincidan con "${q}".</div>`;
+    }
+
+    function confirmMoveBox() {
+      const src = getSourceBox();
+      if (!src || !selectedDest || isSameAsCurrentLocation(selectedDest)) return;
+
+      if (selectedDest.type === 'zone') {
+        src.zone = selectedDest.zone;
+        src.parentBoxCode = null;
+        src.parentSubBox = null;
+        showToast(`Caja ${src.boxCode} movida a ${selectedDest.zone} (con sus hijos)`);
+      } else {
+        const target = BOXES.find(b => b.boxCode === selectedDest.boxCode);
+        if (!target) return;
+        src.zone = target.zone;
+        src.parentBoxCode = target.boxCode;
+        src.parentSubBox = selectedDest.subBox || null;
+        const label = selectedDest.subBox ? `${target.boxName} › ${selectedDest.subBox}` : `${target.boxName} (${target.boxCode})`;
+        showToast(`Caja ${src.boxCode} movida dentro de ${label}`);
+      }
+
+      selectedDest = null;
+      renderMoveBoxDestinations();
+    }
+
+    function resetDemoSelection() {
+      selectedDest = null;
+      renderMoveBoxDestinations();
+      showToast('Selección limpiada');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('action-toast');
+      if (!toast) return;
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+    }
+
+    renderMoveBoxDestinations();
+  </script>
+
+
+</body></html>

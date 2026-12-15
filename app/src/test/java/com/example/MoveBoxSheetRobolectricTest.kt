@@ -136,6 +136,13 @@ private object MoveBoxSheetTestFixture {
         boxGarajeDest
     )
 
+    val allItems = listOf(
+        ItemEntity(id = "it_src_1", name = "Taladro Percutor", boxId = "bx_move_source", zone = "Trastero"),
+        ItemEntity(id = "it_child_1", name = "Caja Tornillos 4mm", boxId = "bx_move_child", zone = "Trastero"),
+        ItemEntity(id = "it_gc_1", name = "Broca HSS 8mm", boxId = "bx_move_grandchild", zone = "Trastero"),
+        ItemEntity(id = "it_est_1", name = "Cable XLR", boxId = "bx_estudio_sub", zone = "Estudio")
+    )
+
     fun saveCaptureIfRequested(rule: ComposeContentTestRule, tag: String, fileName: String) {
         val outputDir = File("build/test-screenshots")
         outputDir.mkdirs()
@@ -160,22 +167,28 @@ private object MoveBoxSheetTestFixture {
         }
     }
 
-    fun assertSheetLayoutFits(rule: ComposeContentTestRule) {
+    fun assertSheetLayoutFits(rule: ComposeContentTestRule, maxViewportHeightDp: Float = 884f) {
         val sheetBounds = rule.onNodeWithTag("move_box_sheet", useUnmergedTree = true).getBoundsInRoot()
         val contentBounds = rule.onNodeWithTag("move_box_sheet_content", useUnmergedTree = true).getBoundsInRoot()
         val summaryBounds = rule.onNodeWithTag("move_box_source_summary_card", useUnmergedTree = true).getBoundsInRoot()
+        val preservedBadgeBounds = rule.onNodeWithTag("move_box_preserved_counts_badge", useUnmergedTree = true).getBoundsInRoot()
+        val previewBounds = rule.onNodeWithTag("move_box_destination_preview", useUnmergedTree = true).getBoundsInRoot()
         val searchBounds = rule.onNodeWithTag("move_box_search_input", useUnmergedTree = true).getBoundsInRoot()
-        val rootChipBounds = rule.onNodeWithTag("move_box_chip_root", useUnmergedTree = true).getBoundsInRoot()
+        val chipsRowBounds = rule.onNodeWithTag("move_box_zone_chips_row", useUnmergedTree = true).getBoundsInRoot()
         val cancelBounds = rule.onNodeWithTag("move_box_cancel_btn", useUnmergedTree = true).getBoundsInRoot()
         val confirmBounds = rule.onNodeWithTag("confirm_move_box_button", useUnmergedTree = true).getBoundsInRoot()
 
+        assertTrue("Preserved badge ($preservedBadgeBounds) must be above preview ($previewBounds)", preservedBadgeBounds.bottom <= previewBounds.top)
         assertTrue("Summary ($summaryBounds) must be above search ($searchBounds)", summaryBounds.bottom <= searchBounds.top)
-        assertTrue("Search ($searchBounds) must be above chips ($rootChipBounds)", searchBounds.bottom <= rootChipBounds.top)
-        assertTrue("Chips ($rootChipBounds) must be above bottom actions ($cancelBounds)", rootChipBounds.bottom <= cancelBounds.top)
+        assertTrue("Search ($searchBounds) must be above chips ($chipsRowBounds)", searchBounds.bottom <= chipsRowBounds.top)
+        assertTrue("Chips ($chipsRowBounds) must be above bottom actions ($cancelBounds)", chipsRowBounds.bottom <= cancelBounds.top)
         assertTrue("Cancel ($cancelBounds) and Confirm ($confirmBounds) must sit side-by-side", cancelBounds.right <= confirmBounds.left)
         assertTrue("Confirm ($confirmBounds) must fit inside sheet width ($sheetBounds)", confirmBounds.right <= sheetBounds.right)
         assertTrue("Confirm ($confirmBounds) must fit inside content height ($contentBounds)", confirmBounds.bottom <= contentBounds.bottom)
-        assertTrue("Sheet height (${sheetBounds.bottom - sheetBounds.top}) must fit viewport (<= 884.dp)", (sheetBounds.bottom - sheetBounds.top) <= 884.dp)
+        assertTrue(
+            "Sheet height (${sheetBounds.bottom - sheetBounds.top}) must fit viewport (<= $maxViewportHeightDp.dp)",
+            (sheetBounds.bottom - sheetBounds.top) <= maxViewportHeightDp.dp
+        )
     }
 }
 
@@ -226,6 +239,7 @@ class MoveBoxSheetRobolectricTest {
                     boxToMove = MoveBoxSheetTestFixture.boxToMove,
                     allBoxes = MoveBoxSheetTestFixture.allBoxes,
                     allZones = MoveBoxSheetTestFixture.allZones,
+                    allItems = MoveBoxSheetTestFixture.allItems,
                     validator = { bId, targetId ->
                         validatorUseCase.isValidMove(bId, targetId, MoveBoxSheetTestFixture.allBoxes)
                     },
@@ -240,26 +254,44 @@ class MoveBoxSheetRobolectricTest {
         }
         composeTestRule.waitForIdle()
 
-        // Confirm disabled initially (current location is selected and unchanged)
-        composeTestRule.onNodeWithTag("confirm_move_box_button", useUnmergedTree = true).assertIsNotEnabled()
-        composeTestRule.onNodeWithText("Ubicación actual: Trastero › ${formatBoxCode("bx_trastero_root")} · Estantería Trastero", useUnmergedTree = true)
+        // Stitch header, real preserved item/subbox counts & initial destination preview
+        composeTestRule.onNodeWithText("Mover Caja", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Elige otra zona o métela dentro de otra caja", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Conserva 3 objetos y 2 subcajas al moverse", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Selecciona una zona o caja destino", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Buscar zona, caja, subcaja o código...", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Actual: Trastero › Dentro de Estantería Trastero (${formatBoxCode("bx_trastero_root")})", useUnmergedTree = true)
             .assertIsDisplayed()
 
+        // Confirm disabled initially & fits cleanly at 411dp
+        composeTestRule.onNodeWithTag("confirm_move_box_button", useUnmergedTree = true).assertIsNotEnabled()
+        MoveBoxSheetTestFixture.assertSheetLayoutFits(composeTestRule, maxViewportHeightDp = 915f)
+
         // Indentation increases with depth (Estantería Trastero < Caja Herramientas < Cajón Tornillos < Brocas Finas)
+        composeTestRule.onNodeWithTag("move_box_tree_list", useUnmergedTree = true)
+            .performScrollToNode(hasTestTag("move_box_target_bx_move_source"))
         val rootBounds = composeTestRule.onNodeWithTag("move_box_target_bx_trastero_root", useUnmergedTree = true).getBoundsInRoot()
-        val selfBounds = composeTestRule.onNodeWithTag("move_box_target_bx_move_source", useUnmergedTree = true).getBoundsInRoot()
+        val selfInitialBounds = composeTestRule.onNodeWithTag("move_box_target_bx_move_source", useUnmergedTree = true).getBoundsInRoot()
+        assertTrue(selfInitialBounds.left > rootBounds.left)
+
+        composeTestRule.onNodeWithTag("move_box_tree_list", useUnmergedTree = true)
+            .performScrollToNode(hasTestTag("move_box_target_bx_move_grandchild"))
         val childBounds = composeTestRule.onNodeWithTag("move_box_target_bx_move_child", useUnmergedTree = true).getBoundsInRoot()
         val grandBounds = composeTestRule.onNodeWithTag("move_box_target_bx_move_grandchild", useUnmergedTree = true).getBoundsInRoot()
-        assertTrue(selfBounds.left > rootBounds.left)
-        assertTrue(childBounds.left > selfBounds.left)
+        assertTrue(childBounds.left > selfInitialBounds.left)
         assertTrue(grandBounds.left > childBounds.left)
 
-        // Cycle-blocked self and descendant boxes show explanation and cannot be selected
-        composeTestRule.onNodeWithText("Esta caja (no se puede mover dentro de sí misma)", useUnmergedTree = true).assertExists()
-        composeTestRule.onAllNodesWithText("No permitido: subcaja descendiente (crearía ciclo)", useUnmergedTree = true)
+        // Cycle-blocked self and descendant boxes show discreet Stitch errors and cannot be selected
+        composeTestRule.onAllNodesWithText("No permitido: subcaja descendiente (crearía un ciclo)", useUnmergedTree = true)
             .assertCountEquals(2)
-        composeTestRule.onNodeWithTag("move_box_target_bx_move_source", useUnmergedTree = true).performClick()
         composeTestRule.onNodeWithTag("move_box_target_bx_move_grandchild", useUnmergedTree = true).performClick()
+        composeTestRule.onNodeWithTag("move_box_tree_list", useUnmergedTree = true)
+            .performScrollToNode(hasTestTag("move_box_target_bx_move_source"))
+        composeTestRule.onNodeWithText("Esta caja no se puede mover dentro de sí misma", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("move_box_target_bx_move_source", useUnmergedTree = true).performClick()
+        composeTestRule.onNodeWithTag("move_box_tree_list", useUnmergedTree = true)
+            .performScrollToNode(hasTestTag("move_box_target_bx_trastero_root"))
+        composeTestRule.onNodeWithTag("move_box_target_bx_trastero_root", useUnmergedTree = true).performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("confirm_move_box_button", useUnmergedTree = true).assertIsNotEnabled()
 
@@ -278,13 +310,14 @@ class MoveBoxSheetRobolectricTest {
             .performScrollToNode(hasTestTag("move_box_target_bx_estudio_sub"))
         composeTestRule.onNodeWithTag("move_box_target_bx_estudio_sub", useUnmergedTree = true).assertExists()
 
-        // Zone filter chip filters boxes to Estudio
+        // Zone filter chip filters grouped destinations to Estudio (both root & boxes)
         composeTestRule.onNodeWithTag("move_box_chip_zone_Estudio", useUnmergedTree = true).performClick()
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("move_box_root_zone_card_Estudio", useUnmergedTree = true).assertExists()
         composeTestRule.onNodeWithTag("move_box_target_bx_estudio_dest", useUnmergedTree = true).assertExists()
         composeTestRule.onAllNodesWithTag("move_box_target_bx_garaje_dest", useUnmergedTree = true).assertCountEquals(0)
 
-        // Reset zone filter to Todas and search by #BX- code of subbox
+        // Reset zone filter to Todas las zonas and search by #BX- code of subbox
         composeTestRule.onNodeWithTag("move_box_chip_zone_all", useUnmergedTree = true).performClick()
         composeTestRule.waitForIdle()
         val audioBoxCode = formatBoxCode("bx_estudio_sub")
@@ -295,14 +328,18 @@ class MoveBoxSheetRobolectricTest {
         composeTestRule.onNodeWithTag("move_box_target_bx_estudio_sub", useUnmergedTree = true).assertExists()
         composeTestRule.onAllNodesWithTag("move_box_target_bx_garaje_dest", useUnmergedTree = true).assertCountEquals(0)
 
-        // Clear search and select destination box in Estudio
+        // Clear search and select destination subbox in Estudio -> verify full destination path preview
         composeTestRule.onNodeWithTag("move_box_search_input", useUnmergedTree = true).performTextClearance()
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("move_box_tree_list", useUnmergedTree = true)
+            .performScrollToNode(hasTestTag("move_box_target_bx_estudio_sub"))
         composeTestRule.onNodeWithTag("move_box_target_bx_estudio_sub", useUnmergedTree = true).performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("confirm_move_box_button", useUnmergedTree = true).assertIsEnabled()
-        composeTestRule.onNodeWithText("Destino: ${formatBoxCode("bx_estudio_sub")} · Cajón Cables Audio (hereda «Estudio»)", useUnmergedTree = true)
-            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(
+            "Estudio › Armario Estudio › Dentro de Cajón Cables Audio (${formatBoxCode("bx_estudio_sub")})",
+            useUnmergedTree = true
+        ).assertIsDisplayed()
 
         // Capture screenshot in tree mode (selected destination in Estudio) at 411dp
         MoveBoxSheetTestFixture.saveCaptureIfRequested(
@@ -335,6 +372,7 @@ class MoveBoxSheetRobolectricTest {
                     boxToMove = rootBox,
                     allBoxes = MoveBoxSheetTestFixture.allBoxes,
                     allZones = MoveBoxSheetTestFixture.allZones,
+                    allItems = MoveBoxSheetTestFixture.allItems,
                     validator = { bId, targetId ->
                         validatorUseCase.isValidMove(bId, targetId, MoveBoxSheetTestFixture.allBoxes)
                     },
@@ -348,11 +386,14 @@ class MoveBoxSheetRobolectricTest {
         }
         composeTestRule.waitForIdle()
 
+        // Root box preserves all 3 items across its 3 descendant subboxes
+        composeTestRule.onNodeWithText("Conserva 3 objetos y 3 subcajas al moverse", useUnmergedTree = true).assertIsDisplayed()
+
         // Switch to "A raíz (Zona)" mode
         composeTestRule.onNodeWithTag("move_box_chip_root", useUnmergedTree = true).performClick()
         composeTestRule.waitForIdle()
 
-        // Already at root in Trastero -> Confirm stays disabled while Trastero is selected
+        // Already at root in Trastero -> Confirm stays disabled and shows Ubicación actual
         composeTestRule.onNodeWithTag("move_box_root_zone_card_Trastero", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onNodeWithTag("confirm_move_box_button", useUnmergedTree = true).assertIsNotEnabled()
 
@@ -360,7 +401,7 @@ class MoveBoxSheetRobolectricTest {
         composeTestRule.onNodeWithTag("move_box_root_zone_card_Garaje", useUnmergedTree = true).performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("confirm_move_box_button", useUnmergedTree = true).assertIsEnabled()
-        composeTestRule.onNodeWithText("Destino: Raíz › Zona «Garaje»", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Garaje · Raíz de zona (nivel principal)", useUnmergedTree = true).assertIsDisplayed()
 
         // Capture screenshot in root-zone mode at 411dp
         MoveBoxSheetTestFixture.saveCaptureIfRequested(
@@ -518,6 +559,7 @@ class MoveBoxSheet390dpRobolectricTest {
                     boxToMove = MoveBoxSheetTestFixture.boxToMove,
                     allBoxes = MoveBoxSheetTestFixture.allBoxes,
                     allZones = MoveBoxSheetTestFixture.allZones,
+                    allItems = MoveBoxSheetTestFixture.allItems,
                     validator = { bId, targetId ->
                         MoveBoxUseCase(
                             boxDao = object : com.example.data.local.dao.BoxDao {
@@ -564,7 +606,7 @@ class MoveBoxSheet390dpRobolectricTest {
         }
         composeTestRule.waitForIdle()
 
-        MoveBoxSheetTestFixture.assertSheetLayoutFits(composeTestRule)
+        MoveBoxSheetTestFixture.assertSheetLayoutFits(composeTestRule, maxViewportHeightDp = 884f)
         composeTestRule.onNodeWithTag("move_box_cancel_btn", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onNodeWithTag("confirm_move_box_button", useUnmergedTree = true).assertIsDisplayed()
 
@@ -577,9 +619,10 @@ class MoveBoxSheet390dpRobolectricTest {
         // Switch to Root mode and confirm layout still fits cleanly at 390dp
         composeTestRule.onNodeWithTag("move_box_chip_root", useUnmergedTree = true).performClick()
         composeTestRule.waitForIdle()
-        MoveBoxSheetTestFixture.assertSheetLayoutFits(composeTestRule)
+        MoveBoxSheetTestFixture.assertSheetLayoutFits(composeTestRule, maxViewportHeightDp = 884f)
         composeTestRule.onNodeWithTag("move_box_root_zone_card_Estudio", useUnmergedTree = true).performClick()
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Estudio · Raíz de zona (nivel principal)", useUnmergedTree = true).assertIsDisplayed()
 
         MoveBoxSheetTestFixture.saveCaptureIfRequested(
             composeTestRule,

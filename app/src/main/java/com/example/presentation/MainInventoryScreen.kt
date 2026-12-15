@@ -2266,6 +2266,7 @@ fun MainInventoryScreen(
             boxToMove = liveBoxToMove,
             allBoxes = allBoxes,
             allZones = allZoneEntities,
+            allItems = allInventoryItems,
             validator = { bId, targetParentId -> viewModel.canMoveBoxTo(bId, targetParentId) },
             isSubmitting = isMovingBox,
             onConfirm = { targetParentId, targetZone ->
