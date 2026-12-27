@@ -10,12 +10,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -406,13 +410,17 @@ fun MoveBoxSheet(
                     .background(handleColor)
             )
         },
-        modifier = Modifier.testTag("move_box_sheet")
+        modifier = Modifier
+            .statusBarsPadding()
+            .testTag("move_box_sheet")
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .fillMaxHeight()
                 .padding(horizontal = 16.dp, vertical = 2.dp)
                 .navigationBarsPadding()
+                .imePadding()
                 .testTag("move_box_sheet_content")
         ) {
             // Cabecera Stitch AMOLED
@@ -744,38 +752,82 @@ fun MoveBoxSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Lista de destinos agrupada por Zona (Raíz de zona + Cajas contenedoras + Subcajas)
-            if (onlyRootDestinations) {
-                if (zoneNames.isEmpty() && currentNormalizedZone != null) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(140.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "No hay zonas registradas todavía",
-                            fontSize = 12.sp,
-                            color = secondaryTextColor
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f, fill = false)
-                            .heightIn(min = 96.dp, max = 290.dp)
-                            .testTag("move_box_root_list"),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (currentNormalizedZone == null && boxToMove.parentBoxId != null) {
-                            item(key = "root_keep_unzoned") {
-                                val isSelected = selection == MoveBoxDestinationSelection.RootZone(null)
+            // D. Explorador de destinos: ocupa dinámicamente todo el espacio vertical restante
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .testTag("move_box_explorer_container")
+            ) {
+                if (onlyRootDestinations) {
+                    if (zoneNames.isEmpty() && currentNormalizedZone != null) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No hay zonas registradas todavía",
+                                fontSize = 12.sp,
+                                color = secondaryTextColor
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("move_box_root_list"),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(bottom = 8.dp)
+                        ) {
+                            if (currentNormalizedZone == null && boxToMove.parentBoxId != null) {
+                                item(key = "root_keep_unzoned") {
+                                    val isSelected = selection == MoveBoxDestinationSelection.RootZone(null)
+                                    RootZoneDestinationCard(
+                                        title = "Mover a raíz sin zona asignada",
+                                        subtitle = "Pasa a raíz manteniendo su estado sin zona",
+                                        zoneColor = primaryAmber,
+                                        isCurrentLocation = false,
+                                        isSelected = isSelected,
+                                        cardBgColor = cardBgColor,
+                                        disabledSurfaceColor = disabledSurfaceColor,
+                                        borderColor = borderColor,
+                                        selectedSurfaceColor = selectedSurfaceColor,
+                                        selectedTitleColor = selectedTitleColor,
+                                        primaryAmber = primaryAmber,
+                                        onPrimaryAmber = onPrimaryAmber,
+                                        strongTextColor = strongTextColor,
+                                        secondaryTextColor = secondaryTextColor,
+                                        iconRestingBg = iconRestingBg,
+                                        selectedIconBg = selectedIconBg,
+                                        badgeBgColor = badgeBgColor,
+                                        badgeBorderColor = badgeBorderColor,
+                                        primaryTextColor = primaryTextColor,
+                                        onClick = { selection = MoveBoxDestinationSelection.RootZone(null) },
+                                        modifier = Modifier.testTag("move_box_root_keep_unzoned_card")
+                                    )
+                                }
+                            }
+
+                            items(zoneNames, key = { "only_root_zone_$it" }) { zoneName ->
+                                val isCurrentRoot = boxToMove.parentBoxId == null &&
+                                    currentNormalizedZone?.equals(zoneName, ignoreCase = true) == true
+                                val isSelected = !isCurrentRoot &&
+                                    (selection as? MoveBoxDestinationSelection.RootZone)
+                                        ?.zoneName?.equals(zoneName, ignoreCase = true) == true
+                                val zoneEntity = zoneEntityMap[zoneName.trim().lowercase()]
+                                val zoneColor = zoneEntity?.colorHex?.let { parseColorSafe(it) } ?: primaryAmber
+                                val zoneIcon = IconMapper.getZoneIcon(zoneEntity?.iconKey)
+
                                 RootZoneDestinationCard(
-                                    title = "Mover a raíz sin zona asignada",
-                                    subtitle = "Pasa a raíz manteniendo su estado sin zona",
-                                    zoneColor = primaryAmber,
-                                    isCurrentLocation = false,
+                                    title = if (isCurrentRoot) "Raíz de $zoneName" else "Mover a raíz de $zoneName",
+                                    subtitle = if (isCurrentRoot) {
+                                        "Ubicación actual · Nivel principal"
+                                    } else {
+                                        "Nivel principal · Conserva sus elementos"
+                                    },
+                                    zoneColor = zoneColor,
+                                    zoneIcon = zoneIcon,
+                                    isCurrentLocation = isCurrentRoot,
                                     isSelected = isSelected,
                                     cardBgColor = cardBgColor,
                                     disabledSurfaceColor = disabledSurfaceColor,
@@ -791,98 +843,55 @@ fun MoveBoxSheet(
                                     badgeBgColor = badgeBgColor,
                                     badgeBorderColor = badgeBorderColor,
                                     primaryTextColor = primaryTextColor,
-                                    onClick = { selection = MoveBoxDestinationSelection.RootZone(null) },
-                                    modifier = Modifier.testTag("move_box_root_keep_unzoned_card")
+                                    onClick = {
+                                        if (!isCurrentRoot) {
+                                            selection = MoveBoxDestinationSelection.RootZone(zoneName)
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("move_box_root_zone_card_$zoneName")
                                 )
                             }
                         }
-
-                        items(zoneNames, key = { "only_root_zone_$it" }) { zoneName ->
-                            val isCurrentRoot = boxToMove.parentBoxId == null &&
-                                currentNormalizedZone?.equals(zoneName, ignoreCase = true) == true
-                            val isSelected = !isCurrentRoot &&
-                                (selection as? MoveBoxDestinationSelection.RootZone)
-                                    ?.zoneName?.equals(zoneName, ignoreCase = true) == true
-                            val zoneEntity = zoneEntityMap[zoneName.trim().lowercase()]
-                            val zoneColor = zoneEntity?.colorHex?.let { parseColorSafe(it) } ?: primaryAmber
-                            val zoneIcon = IconMapper.getZoneIcon(zoneEntity?.iconKey)
-
-                            RootZoneDestinationCard(
-                                title = if (isCurrentRoot) "Raíz de $zoneName" else "Mover a raíz de $zoneName",
-                                subtitle = if (isCurrentRoot) {
-                                    "Ubicación actual · Nivel principal"
+                    }
+                } else if (zoneSections.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(cardBgColor)
+                            .border(1.dp, borderColor, RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(16.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Inventory2,
+                                contentDescription = null,
+                                tint = secondaryTextColor,
+                                modifier = Modifier.size(32.dp)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = if (searchQuery.isNotBlank()) {
+                                    "No hay zonas o cajas que coincidan con «${searchQuery.trim()}»."
                                 } else {
-                                    "Nivel principal · Conserva sus elementos"
+                                    "No se encontraron destinos disponibles"
                                 },
-                                zoneColor = zoneColor,
-                                zoneIcon = zoneIcon,
-                                isCurrentLocation = isCurrentRoot,
-                                isSelected = isSelected,
-                                cardBgColor = cardBgColor,
-                                disabledSurfaceColor = disabledSurfaceColor,
-                                borderColor = borderColor,
-                                selectedSurfaceColor = selectedSurfaceColor,
-                                selectedTitleColor = selectedTitleColor,
-                                primaryAmber = primaryAmber,
-                                onPrimaryAmber = onPrimaryAmber,
-                                strongTextColor = strongTextColor,
-                                secondaryTextColor = secondaryTextColor,
-                                iconRestingBg = iconRestingBg,
-                                selectedIconBg = selectedIconBg,
-                                badgeBgColor = badgeBgColor,
-                                badgeBorderColor = badgeBorderColor,
-                                primaryTextColor = primaryTextColor,
-                                onClick = {
-                                    if (!isCurrentRoot) {
-                                        selection = MoveBoxDestinationSelection.RootZone(zoneName)
-                                    }
-                                },
-                                modifier = Modifier.testTag("move_box_root_zone_card_$zoneName")
+                                fontSize = 12.sp,
+                                color = secondaryTextColor
                             )
                         }
                     }
-                }
-            } else if (zoneSections.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(150.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(cardBgColor)
-                        .border(1.dp, borderColor, RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(16.dp)
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("move_box_tree_list"),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(bottom = 8.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Inventory2,
-                            contentDescription = null,
-                            tint = secondaryTextColor,
-                            modifier = Modifier.size(32.dp)
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = if (searchQuery.isNotBlank()) {
-                                "No hay zonas o cajas que coincidan con «${searchQuery.trim()}»."
-                            } else {
-                                "No se encontraron destinos disponibles"
-                            },
-                            fontSize = 12.sp,
-                            color = secondaryTextColor
-                        )
-                    }
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f, fill = false)
-                        .heightIn(min = 96.dp, max = 290.dp)
-                        .testTag("move_box_tree_list"),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
                     fun renderBoxNodes(nodes: List<HierarchicalBoxNode>) {
                         nodes.forEach { node ->
                             val box = node.box
@@ -1217,6 +1226,7 @@ fun MoveBoxSheet(
                         renderBoxNodes(section.rootNodes)
                     }
                 }
+            }
             }
 
             Spacer(modifier = Modifier.height(12.dp))

@@ -7,6 +7,8 @@ import android.graphics.Canvas
 import android.os.Build
 import android.view.inspector.WindowInspector
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -167,7 +169,11 @@ private object MoveBoxSheetTestFixture {
         }
     }
 
-    fun assertSheetLayoutFits(rule: ComposeContentTestRule, maxViewportHeightDp: Float = 884f) {
+    fun assertSheetLayoutFits(
+        rule: ComposeContentTestRule,
+        maxViewportHeightDp: Float = 884f,
+        minExplorerHeightDp: Float = 140f
+    ) {
         val sheetBounds = rule.onNodeWithTag("move_box_sheet", useUnmergedTree = true).getBoundsInRoot()
         val contentBounds = rule.onNodeWithTag("move_box_sheet_content", useUnmergedTree = true).getBoundsInRoot()
         val summaryBounds = rule.onNodeWithTag("move_box_source_summary_card", useUnmergedTree = true).getBoundsInRoot()
@@ -175,13 +181,20 @@ private object MoveBoxSheetTestFixture {
         val previewBounds = rule.onNodeWithTag("move_box_destination_preview", useUnmergedTree = true).getBoundsInRoot()
         val searchBounds = rule.onNodeWithTag("move_box_search_input", useUnmergedTree = true).getBoundsInRoot()
         val chipsRowBounds = rule.onNodeWithTag("move_box_zone_chips_row", useUnmergedTree = true).getBoundsInRoot()
+        val explorerBounds = rule.onNodeWithTag("move_box_explorer_container", useUnmergedTree = true).getBoundsInRoot()
         val cancelBounds = rule.onNodeWithTag("move_box_cancel_btn", useUnmergedTree = true).getBoundsInRoot()
         val confirmBounds = rule.onNodeWithTag("confirm_move_box_button", useUnmergedTree = true).getBoundsInRoot()
 
+        val explorerHeight = explorerBounds.bottom - explorerBounds.top
         assertTrue("Preserved badge ($preservedBadgeBounds) must be above preview ($previewBounds)", preservedBadgeBounds.bottom <= previewBounds.top)
         assertTrue("Summary ($summaryBounds) must be above search ($searchBounds)", summaryBounds.bottom <= searchBounds.top)
         assertTrue("Search ($searchBounds) must be above chips ($chipsRowBounds)", searchBounds.bottom <= chipsRowBounds.top)
-        assertTrue("Chips ($chipsRowBounds) must be above bottom actions ($cancelBounds)", chipsRowBounds.bottom <= cancelBounds.top)
+        assertTrue("Chips ($chipsRowBounds) must be above explorer ($explorerBounds)", chipsRowBounds.bottom <= explorerBounds.top)
+        assertTrue("Explorer ($explorerBounds) must be above bottom actions ($cancelBounds)", explorerBounds.bottom <= cancelBounds.top)
+        assertTrue(
+            "Explorer height ($explorerHeight) must dynamically expand (>= $minExplorerHeightDp.dp)",
+            explorerHeight >= minExplorerHeightDp.dp
+        )
         assertTrue("Cancel ($cancelBounds) and Confirm ($confirmBounds) must sit side-by-side", cancelBounds.right <= confirmBounds.left)
         assertTrue("Confirm ($confirmBounds) must fit inside sheet width ($sheetBounds)", confirmBounds.right <= sheetBounds.right)
         assertTrue("Confirm ($confirmBounds) must fit inside content height ($contentBounds)", confirmBounds.bottom <= contentBounds.bottom)
@@ -263,9 +276,21 @@ class MoveBoxSheetRobolectricTest {
         composeTestRule.onNodeWithText("Actual: Trastero › Dentro de Estantería Trastero (${formatBoxCode("bx_trastero_root")})", useUnmergedTree = true)
             .assertIsDisplayed()
 
-        // Confirm disabled initially & fits cleanly at 411dp
+        // Confirm disabled initially & fits cleanly at 411dp with expanded explorer (> 400dp)
         composeTestRule.onNodeWithTag("confirm_move_box_button", useUnmergedTree = true).assertIsNotEnabled()
-        MoveBoxSheetTestFixture.assertSheetLayoutFits(composeTestRule, maxViewportHeightDp = 915f)
+        MoveBoxSheetTestFixture.assertSheetLayoutFits(
+            composeTestRule,
+            maxViewportHeightDp = 915f,
+            minExplorerHeightDp = 400f
+        )
+
+        // Scrolling reaches the very last destination (Garaje) while bottom actions stay visible
+        composeTestRule.onNodeWithTag("move_box_tree_list", useUnmergedTree = true)
+            .performScrollToNode(hasTestTag("move_box_target_bx_garaje_dest"))
+        composeTestRule.onNodeWithTag("move_box_target_bx_garaje_dest", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("confirm_move_box_button", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("move_box_tree_list", useUnmergedTree = true)
+            .performScrollToNode(hasTestTag("move_box_target_bx_trastero_root"))
 
         // Indentation increases with depth (Estantería Trastero < Caja Herramientas < Cajón Tornillos < Brocas Finas)
         composeTestRule.onNodeWithTag("move_box_tree_list", useUnmergedTree = true)
@@ -553,13 +578,17 @@ class MoveBoxSheet390dpRobolectricTest {
 
     @Test
     fun moveBoxSheetFitsCleanlyAt390dpInBothTreeAndRootModes() {
+        var sheetValue: SheetValue? = null
         composeTestRule.setContent {
+            val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            sheetValue = state.currentValue
             MyApplicationTheme(darkTheme = true) {
                 MoveBoxSheet(
                     boxToMove = MoveBoxSheetTestFixture.boxToMove,
                     allBoxes = MoveBoxSheetTestFixture.allBoxes,
                     allZones = MoveBoxSheetTestFixture.allZones,
                     allItems = MoveBoxSheetTestFixture.allItems,
+                    sheetState = state,
                     validator = { bId, targetId ->
                         MoveBoxUseCase(
                             boxDao = object : com.example.data.local.dao.BoxDao {
@@ -606,7 +635,12 @@ class MoveBoxSheet390dpRobolectricTest {
         }
         composeTestRule.waitForIdle()
 
-        MoveBoxSheetTestFixture.assertSheetLayoutFits(composeTestRule, maxViewportHeightDp = 884f)
+        assertEquals(SheetValue.Expanded, sheetValue)
+        MoveBoxSheetTestFixture.assertSheetLayoutFits(
+            composeTestRule,
+            maxViewportHeightDp = 884f,
+            minExplorerHeightDp = 380f
+        )
         composeTestRule.onNodeWithTag("move_box_cancel_btn", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onNodeWithTag("confirm_move_box_button", useUnmergedTree = true).assertIsDisplayed()
 
@@ -616,10 +650,20 @@ class MoveBoxSheet390dpRobolectricTest {
             fileName = "move_box_sheet_tree_390dp.png"
         )
 
+        // Scroll to last destination at 390dp and ensure actions remain pinned
+        composeTestRule.onNodeWithTag("move_box_tree_list", useUnmergedTree = true)
+            .performScrollToNode(hasTestTag("move_box_target_bx_garaje_dest"))
+        composeTestRule.onNodeWithTag("move_box_target_bx_garaje_dest", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("confirm_move_box_button", useUnmergedTree = true).assertIsDisplayed()
+
         // Switch to Root mode and confirm layout still fits cleanly at 390dp
         composeTestRule.onNodeWithTag("move_box_chip_root", useUnmergedTree = true).performClick()
         composeTestRule.waitForIdle()
-        MoveBoxSheetTestFixture.assertSheetLayoutFits(composeTestRule, maxViewportHeightDp = 884f)
+        MoveBoxSheetTestFixture.assertSheetLayoutFits(
+            composeTestRule,
+            maxViewportHeightDp = 884f,
+            minExplorerHeightDp = 380f
+        )
         composeTestRule.onNodeWithTag("move_box_root_zone_card_Estudio", useUnmergedTree = true).performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Estudio · Raíz de zona (nivel principal)", useUnmergedTree = true).assertIsDisplayed()
@@ -629,5 +673,111 @@ class MoveBoxSheet390dpRobolectricTest {
             tag = "move_box_sheet",
             fileName = "move_box_sheet_root_zones_390dp.png"
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w360dp-h640dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class MoveBoxSheetCompact640dpRobolectricTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    @Test
+    fun moveBoxSheetAdaptsToCompactScreenAndSearchInputWithoutHidingActions() {
+        var confirmedParentId: String? = null
+        var confirmedZone: String? = null
+
+        composeTestRule.setContent {
+            val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            MyApplicationTheme(darkTheme = true) {
+                MoveBoxSheet(
+                    boxToMove = MoveBoxSheetTestFixture.boxToMove,
+                    allBoxes = MoveBoxSheetTestFixture.allBoxes,
+                    allZones = MoveBoxSheetTestFixture.allZones,
+                    allItems = MoveBoxSheetTestFixture.allItems,
+                    sheetState = state,
+                    validator = { bId, targetId ->
+                        MoveBoxUseCase(
+                            boxDao = object : com.example.data.local.dao.BoxDao {
+                                override fun getAllValidItemPhotos() = error("unused")
+                                override fun getRootBoxesWithCounts() = error("unused")
+                                override fun getRootBoxesWithCountsByNameAsc() = error("unused")
+                                override fun getRootBoxesWithCountsByCreatedAsc() = error("unused")
+                                override fun getRootBoxesWithCountsByRecentDesc() = error("unused")
+                                override fun getChildBoxesWithCounts(parentId: String) = error("unused")
+                                override fun getChildBoxesWithCountsByNameAsc(parentId: String) = error("unused")
+                                override fun getChildBoxesWithCountsByCreatedAsc(parentId: String) = error("unused")
+                                override fun getChildBoxesWithCountsByRecentDesc(parentId: String) = error("unused")
+                                override suspend fun getBoxById(id: String) = null
+                                override fun getBoxFlowById(id: String) = error("unused")
+                                override fun getAllBoxes() = error("unused")
+                                override fun getAllBoxesByCreatedAsc() = error("unused")
+                                override fun getAllBoxesByRecentDesc() = error("unused")
+                                override suspend fun getAllBoxesSync() = MoveBoxSheetTestFixture.allBoxes
+                                override fun getBoxHierarchy(boxId: String) = error("unused")
+                                override fun getBoxWithItems(boxId: String) = error("unused")
+                                override fun getBoxWithChildren(boxId: String) = error("unused")
+                                override fun getRootBoxesHierarchy() = error("unused")
+                                override suspend fun insertBox(box: BoxEntity) {}
+                                override suspend fun insertBoxes(boxes: List<BoxEntity>) {}
+                                override suspend fun updateBox(box: BoxEntity) {}
+                                override suspend fun deleteBox(box: BoxEntity) {}
+                                override suspend fun deleteBoxById(boxId: String) {}
+                                override suspend fun deleteAllBoxes() {}
+                                override fun getTotalBoxesCount() = error("unused")
+                                override fun getAllZones() = error("unused")
+                                override suspend fun renameZoneInBoxes(oldName: String, newName: String) {}
+                                override suspend fun renameZoneInBoxesIgnoreCase(oldName: String, newName: String) {}
+                                override suspend fun clearZoneInBoxes(name: String) {}
+                                override suspend fun clearZoneInBoxesIgnoreCase(name: String) {}
+                                override suspend fun updateBoxesZone(boxIds: List<String>, zone: String?) {}
+                                override fun searchBoxes(query: String) = error("unused")
+                            }
+                        ).isValidMove(bId, targetId, MoveBoxSheetTestFixture.allBoxes)
+                    },
+                    onConfirm = { targetParentId, targetZone ->
+                        confirmedParentId = targetParentId
+                        confirmedZone = targetZone
+                    },
+                    onDismiss = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        MoveBoxSheetTestFixture.assertSheetLayoutFits(
+            composeTestRule,
+            maxViewportHeightDp = 640f,
+            minExplorerHeightDp = 140f
+        )
+        composeTestRule.onNodeWithTag("move_box_cancel_btn", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("confirm_move_box_button", useUnmergedTree = true).assertIsDisplayed()
+
+        MoveBoxSheetTestFixture.saveCaptureIfRequested(
+            composeTestRule,
+            tag = "move_box_sheet",
+            fileName = "move_box_sheet_compact_360x640dp.png"
+        )
+
+        // Focus search input and filter while keeping explorer and bottom actions cleanly separated
+        composeTestRule.onNodeWithTag("move_box_search_input", useUnmergedTree = true).performClick()
+        composeTestRule.onNodeWithTag("move_box_search_input", useUnmergedTree = true).performTextInput("Banco")
+        composeTestRule.waitForIdle()
+
+        MoveBoxSheetTestFixture.assertSheetLayoutFits(
+            composeTestRule,
+            maxViewportHeightDp = 640f,
+            minExplorerHeightDp = 140f
+        )
+        composeTestRule.onNodeWithTag("move_box_target_bx_garaje_dest", useUnmergedTree = true).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("confirm_move_box_button", useUnmergedTree = true).assertIsEnabled().performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("bx_garaje_dest", confirmedParentId)
+        assertEquals("Garaje", confirmedZone)
     }
 }
