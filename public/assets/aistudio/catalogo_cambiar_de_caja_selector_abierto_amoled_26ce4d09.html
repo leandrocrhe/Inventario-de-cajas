@@ -1,0 +1,2186 @@
+<!DOCTYPE html><html class="h-full dark" lang="es"><head>
+  <meta charset="utf-8">
+  <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport">
+  <meta content="mobile_tab" name="shell-type">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+  <style data-stitch-css-vh="33bbbc5a4d6f46df===
+    @layer base {
+      html, body {
+        width: 100vw;
+        min-height: 100vh;
+        margin: 0;
+        padding: 0;
+        background-color: #000000;
+        color: #ECE0DA;
+      }
+      body {
+        overscroll-behavior: none;
+        font-family: &#39;Roboto Flex&#39;, sans-serif;
+      }
+      .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+      .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+    }
+    ::-webkit-scrollbar { display: none; }
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  ">
+    @layer base {
+      html, body {
+        width: 100vw;
+        min-height: 884px;
+        margin: 0;
+        padding: 0;
+        background-color: #000000;
+        color: #ECE0DA;
+      }
+      body {
+        overscroll-behavior: none;
+        font-family: 'Roboto Flex', sans-serif;
+      }
+      .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+      .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+    }
+    ::-webkit-scrollbar { display: none; }
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "bg-amoled": "#000000",
+            "card-dossier": "#141414",
+            "card-dossier-hover": "#1a1a1a",
+            "border-subtle": "#262626",
+            "amber-accent": "#FFB77C",
+            "amber-container": "#4D2700",
+            "amber-container-text": "#FFDCC1",
+            "warm-sand": "#ECE0DA",
+            "muted-sand": "#A89F95",
+            "tag-purple": "#A855F7",
+            "tag-pink": "#EC4899",
+            "tag-amber": "#F59E0B",
+            "tag-blue": "#3B82F6",
+            "tag-teal": "#14B8A6",
+            "tag-green": "#10B981"
+          },
+          borderRadius: {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "2xl": "1rem",
+            "full": "9999px"
+          },
+          spacing: {
+            "margin": "1rem",
+            "space-sm": "0.5rem",
+            "gutter": "0.75rem",
+            "space-md": "0.75rem",
+            "space-xs": "0.25rem",
+            "space-xl": "1.5rem",
+            "space-lg": "1rem"
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-black text-warm-sand flex flex-col min-h-[884px] antialiased selection:bg-amber-container selection:text-amber-accent" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <!-- Cabecera Fija AMOLED (64dp) con Tríada Unificada -->
+  <header class="fixed top-0 w-full z-40 pt-safe bg-black/90 backdrop-blur-xl border-b border-[#2C2622]/60 shadow-[0_1px_12px_rgba(0,0,0,0.8)]">
+    <div class="h-16 px-4 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#241B14] border border-[#FFB77C]/20 flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[#FFB77C] text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;">category</span>
+        </div>
+        <div class="flex flex-col min-w-0">
+          <h1 class="text-[16px] font-semibold text-white truncate leading-tight tracking-tight">Todos los Objetos</h1>
+          <span id="header-summary" class="text-[12px] text-[#A89F95] truncate tabular-nums">6 objetos · 11 uds en 4 cajas</span>
+        </div>
+      </div>
+
+      <!-- Tríada de acciones rápidas (36x36dp, gap 6dp) -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-toggle-view" aria-label="Alternar vista Lista o Cuadrícula" class="w-9 h-9 flex items-center justify-center rounded-full bg-[#241B14] border border-[#FFB77C]/50 text-[#FFB77C] hover:bg-[#2E2319] transition-colors" onclick="toggleCatalogLayout()" title="Alternar vista (Lista / Cuadrícula)" type="button">
+          <span id="icon-toggle-view" class="material-symbols-outlined text-[20px]">view_day</span>
+        </button>
+        <button id="btn-toggle-search" aria-label="Buscar objeto" class="w-9 h-9 flex items-center justify-center rounded-full bg-[#181512] border border-[#60A5FA]/40 text-[#60A5FA] hover:bg-[#1E2430] transition-colors" onclick="toggleSearchBar()" title="Buscar por nombre, etiqueta o #BX-..." type="button">
+          <span class="material-symbols-outlined text-[20px]">search</span>
+        </button>
+        <button id="btn-toggle-filters" aria-label="Filtrar objetos" class="w-9 h-9 flex items-center justify-center rounded-full bg-[#181512] border border-[#34D399]/40 text-[#34D399] hover:bg-[#162922] transition-colors" onclick="toggleAdvancedFilters()" title="Filtros avanzados" type="button">
+          <span class="material-symbols-outlined text-[20px]">tune</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Barra de búsqueda desplegable (oculta por defecto, sin desplazar el inset superior) -->
+    <div id="search-drawer" class="hidden px-4 pb-3 pt-1 border-t border-[#1F1F1F] bg-black/95">
+      <div class="flex items-center gap-2 bg-[#141414] border border-[#60A5FA]/40 rounded-xl px-3 py-2">
+        <span class="material-symbols-outlined text-[#60A5FA] text-[18px] shrink-0">search</span>
+        <input id="search-input" type="text" placeholder="Buscar objeto, etiqueta o #BX-..." class="w-full bg-transparent border-0 p-0 text-[14px] text-white placeholder-[#A89F95] focus:ring-0 focus:outline-none" oninput="applyFilters()">
+        <button aria-label="Limpiar búsqueda" class="text-[#A89F95] hover:text-white shrink-0" onclick="clearSearch()" type="button">
+          <span class="material-symbols-outlined text-[18px]">close</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido Principal -->
+  <main id="main-content" class="flex flex-col relative w-full pb-28 min-h-[884px] bg-black pt-20" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="flex flex-col w-full px-4 gap-3.5 pt-1">
+
+      <!-- Panel de Filtros Avanzados (opcional al pulsar el botón verde) -->
+      <section id="advanced-filters-panel" class="hidden flex-col gap-2.5 p-3 rounded-2xl bg-[#141414] border border-[#34D399]/30">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-[#34D399] flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[14px]">filter_alt</span> Filtros por ubicación y estado
+          </span>
+          <button class="text-[11px] text-[#A89F95] hover:text-white" onclick="resetAllFilters()" type="button">Restablecer</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <select id="filter-zone" onchange="applyFilters()" class="bg-[#1C1C1C] border border-[#2A2A2A] rounded-xl text-[12px] text-[#ECE0DA] px-2.5 py-1.5 focus:border-[#FFB77C] focus:ring-0">
+            <option value="all">Todas las zonas</option>
+            <option value="Estudio Norte">Estudio Norte</option>
+            <option value="Trastero Principal">Trastero Principal</option>
+            <option value="Dormitorio Principal">Dormitorio Principal</option>
+          </select>
+          <select id="filter-box" onchange="applyFilters()" class="bg-[#1C1C1C] border border-[#2A2A2A] rounded-xl text-[12px] text-[#ECE0DA] px-2.5 py-1.5 focus:border-[#FFB77C] focus:ring-0">
+            <option value="all">Todas las cajas</option>
+            <option value="#BX-042">#BX-042 Armario Estudio</option>
+            <option value="#BX-019">#BX-019 Cables &amp; Conexiones</option>
+            <option value="#BX-088">#BX-088 Caja Herramientas</option>
+            <option value="#BX-012">#BX-012 Documentación</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- Barra de Chips Rápidos y Selector de Orden -->
+      <section class="flex flex-col gap-2.5">
+        <div class="flex items-center gap-2 overflow-x-auto pb-0.5">
+          <button data-chip="all" class="filter-chip px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#FFB77C] text-[#2F1500] shrink-0 transition-colors" onclick="setQuickChip(&#39;all&#39;)" type="button">Todos (6)</button>
+          <button data-chip="loaned" class="filter-chip px-3 py-1.5 rounded-full text-[12px] font-medium bg-[#141414] border border-[#262626] text-[#ECE0DA] hover:border-[#FFB77C]/40 shrink-0 transition-colors" onclick="setQuickChip(&#39;loaned&#39;)" type="button">En préstamo (1)</button>
+          <button data-chip="photo" class="filter-chip px-3 py-1.5 rounded-full text-[12px] font-medium bg-[#141414] border border-[#262626] text-[#ECE0DA] hover:border-[#FFB77C]/40 shrink-0 transition-colors" onclick="setQuickChip(&#39;photo&#39;)" type="button">Con foto (4)</button>
+          <button data-chip="subbox" class="filter-chip px-3 py-1.5 rounded-full text-[12px] font-medium bg-[#141414] border border-[#262626] text-[#ECE0DA] hover:border-[#FFB77C]/40 shrink-0 transition-colors" onclick="setQuickChip(&#39;subbox&#39;)" type="button">En subcaja (2)</button>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 px-0.5">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="material-symbols-outlined text-[#FFB77C] text-[16px]">pin_drop</span>
+            <span id="results-label" class="text-[11px] font-medium text-[#A89F95] truncate">Toca un objeto para ver su caja y ruta</span>
+          </div>
+          <button id="btn-sort" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#181512] border border-[#2C2622] text-[#ECE0DA] hover:text-white text-[11px] font-medium transition-colors shrink-0" onclick="cycleSort()" type="button">
+            <span id="sort-label">Nombre A-Z</span>
+            <span class="material-symbols-outlined text-[14px] text-[#FFB77C]">swap_vert</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Contenedor del Catálogo de Objetos (Lista Detallada por defecto / Cuadrícula opcional) -->
+      <section id="items-container" class="flex flex-col gap-3 pb-6">
+        <!-- Renderizado dinámico + contenido inicial estático coherente -->
+      </section>
+
+    </div>
+  </main>
+
+  <!-- FAB Flotante Extendido: + Nuevo Objeto -->
+  <div class="fixed bottom-20 right-4 z-30 pb-safe">
+    <button aria-label="Añadir nuevo objeto" onclick="openNewObjectSheet()" class="px-5 py-3 rounded-2xl bg-amber-accent text-[#2F1500] flex items-center gap-2 shadow-[0_8px_25px_rgba(255,183,124,0.35)] hover:bg-[#ffc596] active:scale-95 transition-all font-bold tracking-tight" type="button">
+      <span class="material-symbols-outlined text-[20px]">add</span>
+      <span class="text-sm font-bold tracking-normal">Nuevo Objeto</span>
+    </button>
+  </div>
+
+  <!-- Barra de Navegación Inferior M3 en Negro Puro AMOLED -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 pb-safe bg-black/95 backdrop-blur-xl border-t border-[#1C1C1C] shadow-[0_-4px_20px_rgba(0,0,0,0.9)]">
+    <div class="flex justify-around items-center h-16 px-2">
+      <a aria-current="page" class="flex flex-col items-center justify-center gap-1 min-w-[56px] h-14 text-amber-accent font-semibold transition-colors" data-path="cajas" href="#">
+        <div class="w-12 h-7 rounded-full bg-amber-accent/20 flex items-center justify-center">
+          <span class="material-symbols-outlined text-[20px] text-amber-accent" style="font-variation-settings: &#39;FILL&#39; 1;">inventory_2</span>
+        </div>
+        <span class="text-[11px] tracking-tight">Cajas</span>
+      </a>
+      <a class="flex flex-col items-center justify-center gap-1 min-w-[56px] h-14 text-[#A89F95] hover:text-white transition-colors" data-path="zonas" href="#">
+        <div class="w-12 h-7 rounded-full flex items-center justify-center">
+          <span class="material-symbols-outlined text-[20px]">grid_view</span>
+        </div>
+        <span class="text-[11px] tracking-tight">Zonas</span>
+      </a>
+      <a class="flex flex-col items-center justify-center gap-1 min-w-[56px] h-14 text-[#A89F95] hover:text-white transition-colors" data-path="prestamos" href="#">
+        <div class="w-12 h-7 rounded-full flex items-center justify-center relative">
+          <span class="material-symbols-outlined text-[20px]">swap_horiz</span>
+          <span class="absolute -top-1 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-amber-accent text-[#2F1500] font-bold text-[10px] flex items-center justify-center shadow-sm leading-none">1</span>
+        </div>
+        <span class="text-[11px] tracking-tight">Préstamos</span>
+      </a>
+      <a class="flex flex-col items-center justify-center gap-1 min-w-[56px] h-14 text-[#A89F95] hover:text-white transition-colors" data-path="ajustes" href="#">
+        <div class="w-12 h-7 rounded-full flex items-center justify-center">
+          <span class="material-symbols-outlined text-[20px]">settings</span>
+        </div>
+        <span class="text-[11px] tracking-tight">Ajustes</span>
+      </a>
+    </div>
+  </nav>
+
+  <!-- ModalBottomSheet: "Ficha Detallada de Objeto" (App real + Ruta interactiva inline) -->
+  <div id="location-sheet-backdrop" class="fixed inset-0 z-50 hidden flex-col justify-end bg-black/80 backdrop-blur-sm transition-opacity" onclick="closeLocationSheet(event)">
+    <div id="location-sheet" class="w-full max-w-[460px] mx-auto bg-[#141210] border-t border-x border-[#2C2622] rounded-t-[28px] p-4 pb-6 shadow-[0_-16px_40px_rgba(0,0,0,0.95)] flex flex-col gap-3.5 max-h-[813px] overflow-y-auto" onclick="event.stopPropagation()" data-stitch-vh="max-h-[813px]===max-h-[92dvh]">
+      <!-- Drag handle -->
+      <div class="w-10 h-1 rounded-full bg-[#3A332E] mx-auto shrink-0"></div>
+
+      <!-- Cabecera de la ficha -->
+      <div class="flex items-center justify-between gap-2">
+        <button aria-label="Volver al catálogo" class="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#ECE0DA] hover:text-white transition-colors" onclick="closeLocationSheet()" type="button">
+          <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+          <span>Volver a Catálogo</span>
+        </button>
+        <div id="sheet-status-pill"></div>
+      </div>
+
+      <!-- Foto Hero del Objeto -->
+      <div id="sheet-hero" class="relative w-full h-40 rounded-2xl overflow-hidden bg-[#1D1A17] border border-[#2C2622] flex items-center justify-center shrink-0">
+        <div id="sheet-thumb" class="w-full h-full flex items-center justify-center"></div>
+        <div class="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/80 to-transparent pointer-events-none"></div>
+        <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-2">
+          <span id="sheet-photo-count" class="inline-flex items-center gap-1.5 text-[11px] font-medium text-white drop-shadow">
+            <span class="material-symbols-outlined text-[15px]">photo_library</span>
+            <span>1 Fotografía</span>
+          </span>
+          <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-black/75 border border-[#2C2622] text-[11px] font-medium text-[#ECE0DA] hover:text-white transition-colors" onclick="openFullscreenPhoto()" type="button">
+            <span class="material-symbols-outlined text-[14px]">fullscreen</span>
+            <span>Pantalla completa</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Título, Subtítulo y Ruta Interactiva Inline -->
+      <div class="flex flex-col gap-1.5">
+        <h2 id="sheet-item-name" class="text-[20px] font-bold text-white leading-tight tracking-tight"></h2>
+        <p id="sheet-item-subtitle" class="text-[13px] text-[#A89F95] leading-snug"></p>
+
+        <!-- Ubicación Interactiva (reemplaza texto estático con ruta tocable + Ir a la caja) -->
+        <div class="flex items-center justify-between gap-2 flex-wrap pt-1">
+          <div id="sheet-breadcrumbs" class="flex items-center flex-wrap gap-1 min-w-0 flex-1"></div>
+          <button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFB77C] text-[#2F1500] text-[11px] font-bold hover:bg-[#ffc596] active:scale-95 transition-all shrink-0" onclick="openBoxDetailSheet()" type="button">
+            <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+            <span>Ir a la caja</span>
+          </button>
+        </div>
+
+        <!-- Categoría y Etiquetas -->
+        <div id="sheet-tags-row" class="flex items-center flex-wrap gap-1.5 pt-1"></div>
+      </div>
+
+      <!-- Tarjeta de Préstamo Activo (solo visible cuando está en préstamo) -->
+      <div id="sheet-loan-card" class="hidden items-center justify-between gap-3 p-3 rounded-2xl bg-[#1C1612] border border-[#FFB77C]/30">
+        <div class="flex items-start gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-[#2A1F16] border border-[#FFB77C]/25 flex items-center justify-center text-[#FFB77C] shrink-0 mt-0.5">
+            <span class="material-symbols-outlined text-[18px]">assignment_ind</span>
+          </div>
+          <div class="min-w-0 flex flex-col">
+            <span id="sheet-loan-person" class="text-[13px] font-bold text-white truncate"></span>
+            <span id="sheet-loan-note" class="text-[11px] text-[#A89F95] leading-snug"></span>
+          </div>
+        </div>
+        <button class="px-3 py-1.5 rounded-xl bg-[#241B14] border border-[#FFB77C]/30 text-[12px] font-semibold text-[#ECE0DA] hover:text-white shrink-0" onclick="toggleLoanStatus()" type="button">Devolver</button>
+      </div>
+
+      <!-- Cantidad Disponible (Stepper) -->
+      <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#1A1816] border border-[#2C2622]">
+        <div class="flex flex-col min-w-0">
+          <span class="text-[13px] font-bold text-white">Cantidad disponible</span>
+          <span class="text-[11px] text-[#A89F95]">Total registrado en esta caja</span>
+        </div>
+        <div class="flex items-center bg-[#241B14] border border-[#3A2E24] rounded-xl overflow-hidden shrink-0">
+          <button aria-label="Restar unidad" class="w-9 h-9 flex items-center justify-center text-[#ECE0DA] hover:bg-[#2E2319] transition-colors font-bold" onclick="adjustSheetQty(-1)" type="button">−</button>
+          <span id="sheet-qty-value" class="w-9 text-center text-[14px] font-bold text-[#FFB77C] tabular-nums">1</span>
+          <button aria-label="Sumar unidad" class="w-9 h-9 flex items-center justify-center text-[#ECE0DA] hover:bg-[#2E2319] transition-colors font-bold" onclick="adjustSheetQty(1)" type="button">+</button>
+        </div>
+      </div>
+
+      <!-- Grilla 2x2 de Acciones (idéntica a la app real) -->
+      <div class="grid grid-cols-2 gap-2.5 pt-0.5">
+        <button id="sheet-primary-loan-btn" class="py-2.5 px-3 rounded-xl font-semibold text-[13px] flex items-center justify-center gap-1.5 transition-colors" onclick="toggleLoanStatus()" type="button"></button>
+        <button class="py-2.5 px-3 rounded-xl bg-[#1A1816] border border-[#2C2622] text-white hover:bg-[#241F1B] font-semibold text-[13px] flex items-center justify-center gap-1.5 transition-colors" onclick="openMoveBoxSheet()" type="button">
+          <span class="material-symbols-outlined text-[17px]">drive_file_move</span>
+          <span>Cambiar de Caja</span>
+        </button>
+        <button class="py-2.5 px-3 rounded-xl bg-[#1A1816] border border-[#2C2622] text-[#ECE0DA] hover:text-white font-semibold text-[13px] flex items-center justify-center gap-1.5 transition-colors" onclick="openEditDetailsSheet()" type="button">
+          <span class="material-symbols-outlined text-[17px]">edit</span>
+          <span>Editar detalles</span>
+        </button>
+        <button class="py-2.5 px-3 rounded-xl bg-[#1A1414] border border-[#3F1F1F] text-[#F87171] hover:bg-[#2A1818] font-semibold text-[13px] flex items-center justify-center gap-1.5 transition-colors" onclick="requestDeleteActiveItem()" type="button">
+          <span class="material-symbols-outlined text-[17px]">delete</span>
+          <span>Eliminar</span>
+        </button>
+      </div>
+
+      <!-- Confirmación rápida de eliminación -->
+      <div id="sheet-delete-confirm" class="hidden flex-col gap-2.5 p-3 rounded-2xl bg-[#1F1212] border border-[#EF4444]/40">
+        <div class="flex items-center gap-2 text-[#FCA5A5]">
+          <span class="material-symbols-outlined text-[18px] shrink-0">warning</span>
+          <span class="text-[12px] font-semibold">¿Eliminar este objeto del inventario?</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button class="py-2 px-3 rounded-xl bg-[#141210] border border-[#2C2622] text-[12px] font-semibold text-[#ECE0DA] hover:text-white transition-colors" onclick="cancelDeleteActiveItem()" type="button">Cancelar</button>
+          <button class="py-2 px-3 rounded-xl bg-[#EF4444] text-white text-[12px] font-bold hover:bg-[#DC2626] transition-colors flex items-center justify-center gap-1" onclick="confirmDeleteActiveItem()" type="button">
+            <span class="material-symbols-outlined text-[15px]">delete_forever</span>
+            <span>Sí, eliminar</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: "Detalle de Caja" (abierto desde Ir a la caja) -->
+  <div id="box-detail-sheet-backdrop" class="fixed inset-0 z-[55] hidden flex-col justify-end bg-black/85 backdrop-blur-sm transition-opacity" onclick="closeBoxDetailSheet(event)">
+    <div class="w-full max-w-[460px] mx-auto bg-[#141210] border-t border-x border-[#2C2622] rounded-t-[28px] p-4 pb-6 shadow-[0_-16px_40px_rgba(0,0,0,0.95)] flex flex-col gap-3.5 max-h-[777px] overflow-y-auto" onclick="event.stopPropagation()" data-stitch-vh="max-h-[777px]===max-h-[88dvh]">
+      <div class="w-10 h-1 rounded-full bg-[#3A332E] mx-auto shrink-0"></div>
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="box-detail-icon-wrap" class="w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0"></div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h3 id="box-detail-name" class="text-[17px] font-bold text-white truncate"></h3>
+              <span id="box-detail-code" class="px-2 py-0.5 rounded-md bg-[#241B14] border border-[#FFB77C]/40 text-[#FFB77C] text-[10px] font-bold tabular-nums shrink-0"></span>
+            </div>
+            <p id="box-detail-meta" class="text-[12px] text-[#A89F95] truncate mt-0.5"></p>
+          </div>
+        </div>
+        <button aria-label="Cerrar caja" class="w-9 h-9 rounded-full bg-[#1C1C1C] border border-[#2C2622] flex items-center justify-center text-[#A89F95] hover:text-white shrink-0" onclick="closeBoxDetailSheet()" type="button">
+          <span class="material-symbols-outlined text-[18px]">close</span>
+        </button>
+      </div>
+
+      <div id="box-detail-subboxes" class="hidden flex-wrap items-center gap-1.5"></div>
+
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-[#FFB77C]">Objetos en esta caja</span>
+        <span id="box-detail-count" class="text-[11px] font-semibold text-[#A89F95] tabular-nums"></span>
+      </div>
+
+      <div id="box-detail-items" class="flex flex-col gap-2"></div>
+
+      <div class="grid grid-cols-5 gap-2.5 pt-1">
+        <button class="col-span-2 py-2.5 px-3 rounded-xl bg-[#1A1816] border border-[#2C2622] text-[13px] font-semibold text-[#ECE0DA] hover:text-white transition-colors" onclick="closeBoxDetailSheet()" type="button">Cerrar</button>
+        <button id="box-detail-filter-btn" class="col-span-3 py-2.5 px-4 rounded-xl bg-[#FFB77C] text-[#2F1500] text-[13px] font-bold hover:bg-[#ffc596] transition-colors flex items-center justify-center gap-1.5" onclick="filterCatalogByActiveBox()" type="button">
+          <span class="material-symbols-outlined text-[17px]">filter_alt</span>
+          <span>Filtrar catálogo</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Visor de Fotografía en Pantalla Completa (AMOLED) -->
+  <div id="fullscreen-photo-backdrop" class="fixed inset-0 z-[80] hidden flex-col bg-black/95 backdrop-blur-md" onclick="closeFullscreenPhoto(event)">
+    <div class="flex items-center justify-between gap-3 px-4 pt-4 pb-3 border-b border-[#1E1B18] shrink-0" onclick="event.stopPropagation()">
+      <div class="min-w-0 flex flex-col">
+        <span id="fullscreen-photo-title" class="text-[15px] font-bold text-white truncate"></span>
+        <span id="fullscreen-photo-subtitle" class="text-[11px] text-[#FFB77C] font-semibold truncate"></span>
+      </div>
+      <button aria-label="Cerrar pantalla completa" class="w-10 h-10 rounded-full bg-[#1C1A17] border border-[#2C2622] flex items-center justify-center text-[#ECE0DA] hover:text-white shrink-0 transition-colors" onclick="closeFullscreenPhoto()" type="button">
+        <span class="material-symbols-outlined text-[20px]">close</span>
+      </button>
+    </div>
+    <div class="flex-1 min-h-0 flex items-center justify-center p-4" onclick="closeFullscreenPhoto(event)">
+      <img id="fullscreen-photo-img" src alt class="max-w-full max-h-full rounded-2xl object-contain border border-[#23201E] shadow-[0_20px_60px_rgba(0,0,0,0.95)]" onclick="event.stopPropagation()">
+    </div>
+    <div class="px-4 pb-6 pt-2 flex items-center justify-between gap-3 border-t border-[#1E1B18] shrink-0" onclick="event.stopPropagation()">
+      <span id="fullscreen-photo-route" class="text-[11px] text-[#A89F95] truncate"></span>
+      <button class="px-4 py-2.5 rounded-xl bg-[#1A1816] border border-[#2C2622] text-[12px] font-semibold text-[#ECE0DA] hover:text-white shrink-0 transition-colors" onclick="closeFullscreenPhoto()" type="button">Cerrar</button>
+    </div>
+  </div>
+
+  <!-- Modal Secundario: Cambiar de Caja (Jerarquía Zona > Caja > Subcaja + Icono Representativo) -->
+  <div id="move-box-sheet-backdrop" class="fixed inset-0 z-[60] hidden flex-col justify-end bg-black/80 backdrop-blur-sm transition-opacity" onclick="closeMoveBoxSheet(event)">
+    <div class="w-full max-w-[460px] mx-auto bg-[#141210] border-t border-x border-[#2C2622] rounded-t-[28px] p-4 pb-6 shadow-[0_-16px_40px_rgba(0,0,0,0.95)] flex flex-col gap-3 max-h-[795px] overflow-y-auto" onclick="event.stopPropagation()" data-stitch-vh="max-h-[795px]===max-h-[90dvh]">
+      <div class="w-10 h-1 rounded-full bg-[#3A332E] mx-auto shrink-0"></div>
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex flex-col">
+          <h3 class="text-[18px] font-bold text-[#FFB77C] tracking-tight">Cambiar de Caja</h3>
+          <p class="text-[12px] text-[#A89F95]">Localiza por zona, icono de caja o subcaja</p>
+        </div>
+        <button aria-label="Cerrar selector" class="w-9 h-9 rounded-full bg-[#1C1A17] border border-[#2C2622] flex items-center justify-center text-[#ECE0DA] hover:text-white shrink-0" onclick="closeMoveBoxSheet()" type="button">
+          <span class="material-symbols-outlined text-[18px]">close</span>
+        </button>
+      </div>
+
+      <!-- Tarjeta Origen -> Destino -->
+      <div class="flex flex-col gap-2 p-2.5 rounded-xl bg-[#1A1816] border border-[#2C2622]">
+        <div class="flex items-center gap-3">
+          <div id="move-item-thumb" class="w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-[#241B14] border border-[#2C2622] flex items-center justify-center"></div>
+          <div class="min-w-0 flex-1">
+            <p id="move-item-name" class="text-[13px] font-bold text-white truncate"></p>
+            <p id="move-item-origin" class="text-[11px] text-[#A89F95] truncate"></p>
+          </div>
+        </div>
+        <div id="move-item-dest-preview" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#241B14] border border-[#FFB77C]/30 text-[11px] text-[#FFDCC1] font-medium truncate">
+          <span class="material-symbols-outlined text-[14px] text-[#FFB77C] shrink-0">arrow_forward</span>
+          <span id="move-dest-path" class="truncate">Selecciona un destino</span>
+        </div>
+      </div>
+
+      <!-- Buscador rápido + Chips de Zona -->
+      <div class="flex flex-col gap-2">
+        <div class="relative flex items-center rounded-xl bg-[#1A1816] border border-[#2C2622] px-3 py-2 focus-within:border-[#FFB77C]/60 transition-colors">
+          <span class="material-symbols-outlined text-[17px] text-[#A89F95] mr-2 shrink-0">search</span>
+          <input id="move-box-search" type="text" oninput="renderMoveBoxOptions()" placeholder="Buscar caja, subcaja o código..." class="w-full bg-transparent border-0 p-0 text-[12px] text-white placeholder-[#A89F95] focus:ring-0 focus:outline-none">
+        </div>
+        <div id="move-zone-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+      </div>
+
+      <!-- Lista Agrupada por Zona (Caja + Subcajas anidadas) -->
+      <div id="move-box-options" class="flex flex-col gap-3"></div>
+
+      <div class="flex items-center gap-2.5 pt-1">
+        <button class="flex-1 py-3 px-3 rounded-xl bg-[#1A1816] border border-[#2C2622] text-[13px] font-semibold text-[#ECE0DA] hover:text-white transition-colors" onclick="closeMoveBoxSheet()" type="button">Cancelar</button>
+        <button id="btn-confirm-move-box" class="flex-[1.6] py-3 px-4 rounded-xl bg-[#FFB77C] text-[#2F1500] text-[13px] font-bold hover:bg-[#ffc596] active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none transition-all flex items-center justify-center gap-1.5" onclick="confirmMoveBox()" type="button">
+          <span class="material-symbols-outlined text-[17px]">swap_horiz</span>
+          <span>Confirmar Traslado</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Secundario Independiente: Editar Objeto -->
+  <div id="edit-details-sheet-backdrop" class="fixed inset-0 z-[60] hidden flex-col justify-end bg-black/85 backdrop-blur-sm transition-opacity" onclick="closeEditDetailsSheet(event)">
+    <div class="w-full max-w-[460px] mx-auto bg-[#0B0A09] border-t border-x border-[#23201E] rounded-t-[28px] shadow-[0_-16px_40px_rgba(0,0,0,0.95)] flex flex-col max-h-[813px] overflow-hidden" onclick="event.stopPropagation()" data-stitch-vh="max-h-[813px]===max-h-[92dvh]">
+      <header class="sticky top-0 z-10 bg-[#0B0A09]/95 backdrop-blur-md border-b border-[#23201E] px-4 pt-2.5 pb-3 flex flex-col gap-2 shrink-0">
+        <div class="w-10 h-1 rounded-full bg-[#23201E] mx-auto"></div>
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-[#24180E] border border-[#FFB77C]/35 flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[#FFB77C] text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;">edit</span>
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-[16px] font-bold text-[#ECE0DA] leading-tight truncate">Editar Objeto</h3>
+              <p id="edit-modal-subtitle" class="text-[11px] font-medium text-[#FFB77C] truncate mt-0.5">Guardar en: ...</p>
+            </div>
+          </div>
+          <button aria-label="Cerrar editor" class="w-10 h-10 rounded-full bg-[#121110] border border-[#23201E] flex items-center justify-center text-[#A89F95] hover:text-[#ECE0DA] shrink-0" onclick="closeEditDetailsSheet()" type="button">
+            <span class="material-symbols-outlined text-[18px]">close</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="flex-1 overflow-y-auto p-4 space-y-3 bg-[#000000]">
+        <section class="bg-[#121110] border border-[#23201E] rounded-2xl p-3 space-y-2.5">
+          <div class="relative h-28 w-full rounded-xl bg-[#090808] border border-[#23201E] overflow-hidden flex items-center justify-center">
+            <div id="edit-item-thumb" class="w-full h-full flex items-center justify-center"></div>
+            <button id="edit-remove-photo-btn" type="button" onclick="toggleFormPhoto(&#39;edit&#39;, false)" aria-label="Quitar foto" class="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/80 border border-[#23201E] text-[#ECE0DA] hover:bg-[#EF4444] flex items-center justify-center">
+              <span class="material-symbols-outlined text-[16px]">close</span>
+            </button>
+            <div class="absolute bottom-2 right-2 flex items-center gap-1.5">
+              <button type="button" onclick="toggleFormPhoto(&#39;edit&#39;, true)" class="px-2.5 py-1 rounded-lg bg-black/85 border border-[#23201E] text-[#ECE0DA] text-[11px] font-medium flex items-center gap-1">
+                <span class="material-symbols-outlined text-[14px] text-[#FFB77C]">photo_camera</span><span>Cámara</span>
+              </button>
+              <button type="button" onclick="toggleFormPhoto(&#39;edit&#39;, true)" class="px-2.5 py-1 rounded-lg bg-black/85 border border-[#23201E] text-[#ECE0DA] text-[11px] font-medium flex items-center gap-1">
+                <span class="material-symbols-outlined text-[14px] text-[#FFB77C]">photo_library</span><span>Galería</span>
+              </button>
+            </div>
+          </div>
+          <div>
+            <label for="edit-item-name" class="block text-[10px] font-semibold uppercase tracking-wider text-[#A89F95] mb-1">Nombre del objeto <span class="text-[#FFB77C]">*</span></label>
+            <input id="edit-item-name" type="text" placeholder="Nombre del objeto..." class="w-full bg-[#090808] border border-[#23201E] rounded-xl px-3 py-2 text-[14px] font-semibold text-[#ECE0DA] placeholder-[#A89F95]/60 focus:border-[#FFB77C] focus:ring-0">
+          </div>
+          <div>
+            <label for="edit-item-subtitle" class="block text-[10px] font-semibold uppercase tracking-wider text-[#A89F95] mb-1">Detalles, modelo o características</label>
+            <input id="edit-item-subtitle" type="text" placeholder="Serie, estado o accesorios..." class="w-full bg-[#090808] border border-[#23201E] rounded-xl px-3 py-2 text-[13px] text-[#ECE0DA] placeholder-[#A89F95]/60 focus:border-[#FFB77C] focus:ring-0">
+          </div>
+        </section>
+
+        <section class="bg-[#121110] border border-[#23201E] rounded-2xl p-3 flex items-center justify-between gap-3">
+          <div>
+            <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#ECE0DA]">Cantidad</span>
+            <span class="text-[11px] text-[#A89F95]">Unidades registradas</span>
+          </div>
+          <div class="flex items-center gap-2 bg-[#090808] border border-[#23201E] rounded-xl p-1">
+            <button type="button" aria-label="Restar unidad" onclick="adjustFormQty(&#39;edit&#39;, -1)" class="w-9 h-9 rounded-lg bg-[#121110] border border-[#23201E] text-[#ECE0DA] flex items-center justify-center font-bold">−</button>
+            <span id="edit-qty-value" class="w-8 text-center text-[15px] font-bold text-[#ECE0DA] tabular-nums">1</span>
+            <button type="button" aria-label="Sumar unidad" onclick="adjustFormQty(&#39;edit&#39;, 1)" class="w-9 h-9 rounded-lg bg-[#FFB77C] text-[#2F1500] flex items-center justify-center font-bold">+</button>
+          </div>
+        </section>
+
+        <section class="bg-[#121110] border border-[#23201E] rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#FFB77C] flex items-center gap-1"><span class="material-symbols-outlined text-[15px]">location_on</span>Ubicación</span>
+            <span class="px-2 py-0.5 rounded-full bg-[#24180E] border border-[#FFB77C]/30 text-[10px] font-semibold text-[#FFB77C]">Zona obligatoria</span>
+          </div>
+          <div id="edit-zone-pills" class="flex gap-1.5 overflow-x-auto no-scrollbar"></div>
+          <div class="bg-[#090808] border border-[#23201E] rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <span class="text-[12px] font-semibold text-[#ECE0DA] flex items-center gap-1.5"><span class="material-symbols-outlined text-[15px] text-[#FFB77C]">shelves</span>Sin caja (directo en la zona)</span>
+            </div>
+            <button id="edit-no-box-switch" type="button" role="switch" aria-checked="false" onclick="toggleFormNoBox(&#39;edit&#39;)" class="w-11 h-6 rounded-full bg-[#1C1815] border border-[#23201E] p-0.5 flex items-center transition-colors shrink-0">
+              <span id="edit-no-box-thumb" class="w-5 h-5 rounded-full bg-[#A89F95] transform translate-x-0 transition-all"></span>
+            </button>
+          </div>
+          <div id="edit-box-selector" class="space-y-2">
+            <div id="edit-box-list" class="space-y-1.5"></div>
+            <div id="edit-subbox-block" class="bg-[#090808] border border-[#23201E] rounded-xl p-2 flex items-center justify-between gap-2 hidden">
+              <span class="text-[11px] text-[#A89F95] shrink-0">Subcaja:</span>
+              <div id="edit-subbox-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+            </div>
+          </div>
+          <div class="bg-[#090808] border border-[#23201E] rounded-xl px-3 py-2 flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[#FFB77C] text-[14px] shrink-0">account_tree</span>
+            <span id="edit-path-preview" class="text-[11px] font-medium text-[#ECE0DA] truncate"></span>
+          </div>
+        </section>
+
+        <section class="bg-[#121110] border border-[#23201E] rounded-2xl p-3 space-y-3">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-[#ECE0DA]">Categoría</span>
+              <button type="button" onclick="openTaxonomyManager(&#39;categories&#39;)" class="text-[11px] font-semibold text-[#FFB77C] flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">tune</span>Gestionar</button>
+            </div>
+            <div id="edit-cat-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+          </div>
+          <div class="border-t border-[#23201E]"></div>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-[#ECE0DA]">Etiquetas</span>
+              <button type="button" onclick="openTaxonomyManager(&#39;tags&#39;)" class="text-[11px] font-semibold text-[#FFB77C] flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">tune</span>Gestionar</button>
+            </div>
+            <div id="edit-active-tags" class="flex flex-wrap gap-1.5"></div>
+            <div class="flex gap-1.5">
+              <input id="edit-tag-input" type="text" placeholder="Añadir etiquetas (coma)..." onkeydown="if(event.key===&#39;Enter&#39;){event.preventDefault(); addFormTagFromInput(&#39;edit&#39;);}" class="flex-1 bg-[#090808] border border-[#23201E] rounded-xl px-3 py-1.5 text-[12px] text-[#ECE0DA] placeholder-[#A89F95]/60 focus:border-[#FFB77C] focus:ring-0">
+              <button type="button" onclick="addFormTagFromInput(&#39;edit&#39;)" class="px-3 rounded-xl bg-[#090808] border border-[#23201E] text-[#FFB77C] text-[11px] font-semibold">Añadir</button>
+            </div>
+            <div id="edit-suggested-tags" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </section>
+      </div>
+
+      <footer class="sticky bottom-0 z-10 p-3.5 bg-[#0B0A09]/95 border-t border-[#23201E] grid grid-cols-5 gap-2.5 shrink-0">
+        <button class="col-span-2 py-2.5 px-3 rounded-xl bg-[#121110] border border-[#23201E] text-[13px] font-semibold text-[#ECE0DA]" onclick="closeEditDetailsSheet()" type="button">Cancelar</button>
+        <button class="col-span-3 py-2.5 px-4 rounded-xl bg-[#FFB77C] text-[#2F1500] text-[13px] font-bold hover:bg-[#ffc596] flex items-center justify-center gap-1.5" onclick="saveEditDetails()" type="button">
+          <span class="material-symbols-outlined text-[17px]">check</span>
+          <span>Guardar Cambios</span>
+        </button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Modal Independiente: Nuevo Objeto (abierto desde + Nuevo Objeto) -->
+  <div id="new-object-sheet-backdrop" class="fixed inset-0 z-[60] hidden flex-col justify-end bg-black/85 backdrop-blur-sm transition-opacity" onclick="closeNewObjectSheet(event)">
+    <div class="w-full max-w-[460px] mx-auto bg-[#0B0A09] border-t border-x border-[#23201E] rounded-t-[28px] shadow-[0_-16px_40px_rgba(0,0,0,0.95)] flex flex-col max-h-[813px] overflow-hidden" onclick="event.stopPropagation()" data-stitch-vh="max-h-[813px]===max-h-[92dvh]">
+      <header class="sticky top-0 z-10 bg-[#0B0A09]/95 backdrop-blur-md border-b border-[#23201E] px-4 pt-2.5 pb-3 flex flex-col gap-2 shrink-0">
+        <div class="w-10 h-1 rounded-full bg-[#23201E] mx-auto"></div>
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-[#24180E] border border-[#FFB77C]/35 flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[#FFB77C] text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;">add_circle</span>
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-[16px] font-bold text-[#ECE0DA] leading-tight truncate">Nuevo Objeto</h3>
+              <p id="new-modal-subtitle" class="text-[11px] font-medium text-[#FFB77C] truncate mt-0.5">Guardar en: Estudio Norte › Armario Estudio (#BX-042)</p>
+            </div>
+          </div>
+          <button aria-label="Cerrar nuevo objeto" class="w-10 h-10 rounded-full bg-[#121110] border border-[#23201E] flex items-center justify-center text-[#A89F95] hover:text-[#ECE0DA] shrink-0" onclick="closeNewObjectSheet()" type="button">
+            <span class="material-symbols-outlined text-[18px]">close</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="flex-1 overflow-y-auto p-4 space-y-3 bg-[#000000]">
+        <section class="bg-[#121110] border border-[#23201E] rounded-2xl p-3 space-y-2.5">
+          <div class="relative h-28 w-full rounded-xl bg-[#090808] border border-[#23201E] overflow-hidden flex items-center justify-center">
+            <div id="new-item-thumb" class="w-full h-full flex items-center justify-center"></div>
+            <button id="new-remove-photo-btn" type="button" onclick="toggleFormPhoto(&#39;new&#39;, false)" aria-label="Quitar foto" class="hidden absolute top-2 right-2 w-8 h-8 rounded-full bg-black/80 border border-[#23201E] text-[#ECE0DA] hover:bg-[#EF4444] flex items-center justify-center">
+              <span class="material-symbols-outlined text-[16px]">close</span>
+            </button>
+            <div class="absolute bottom-2 right-2 flex items-center gap-1.5">
+              <button type="button" onclick="toggleFormPhoto(&#39;new&#39;, true)" class="px-2.5 py-1 rounded-lg bg-black/85 border border-[#23201E] text-[#ECE0DA] text-[11px] font-medium flex items-center gap-1">
+                <span class="material-symbols-outlined text-[14px] text-[#FFB77C]">photo_camera</span><span>Cámara</span>
+              </button>
+              <button type="button" onclick="toggleFormPhoto(&#39;new&#39;, true)" class="px-2.5 py-1 rounded-lg bg-black/85 border border-[#23201E] text-[#ECE0DA] text-[11px] font-medium flex items-center gap-1">
+                <span class="material-symbols-outlined text-[14px] text-[#FFB77C]">photo_library</span><span>Galería</span>
+              </button>
+            </div>
+          </div>
+          <div>
+            <label for="new-item-name" class="block text-[10px] font-semibold uppercase tracking-wider text-[#A89F95] mb-1">Nombre del objeto <span class="text-[#FFB77C]">*</span></label>
+            <input id="new-item-name" type="text" placeholder="Ej. Micrófono Rode NT1-A, Taladro..." class="w-full bg-[#090808] border border-[#23201E] rounded-xl px-3 py-2 text-[14px] font-semibold text-[#ECE0DA] placeholder-[#A89F95]/60 focus:border-[#FFB77C] focus:ring-0">
+          </div>
+          <div>
+            <label for="new-item-subtitle" class="block text-[10px] font-semibold uppercase tracking-wider text-[#A89F95] mb-1">Detalles, modelo o características</label>
+            <input id="new-item-subtitle" type="text" placeholder="Serie, estado o accesorios..." class="w-full bg-[#090808] border border-[#23201E] rounded-xl px-3 py-2 text-[13px] text-[#ECE0DA] placeholder-[#A89F95]/60 focus:border-[#FFB77C] focus:ring-0">
+          </div>
+        </section>
+
+        <section class="bg-[#121110] border border-[#23201E] rounded-2xl p-3 flex items-center justify-between gap-3">
+          <div>
+            <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#ECE0DA]">Cantidad</span>
+            <span class="text-[11px] text-[#A89F95]">Unidades registradas</span>
+          </div>
+          <div class="flex items-center gap-2 bg-[#090808] border border-[#23201E] rounded-xl p-1">
+            <button type="button" aria-label="Restar unidad" onclick="adjustFormQty(&#39;new&#39;, -1)" class="w-9 h-9 rounded-lg bg-[#121110] border border-[#23201E] text-[#ECE0DA] flex items-center justify-center font-bold">−</button>
+            <span id="new-qty-value" class="w-8 text-center text-[15px] font-bold text-[#ECE0DA] tabular-nums">1</span>
+            <button type="button" aria-label="Sumar unidad" onclick="adjustFormQty(&#39;new&#39;, 1)" class="w-9 h-9 rounded-lg bg-[#FFB77C] text-[#2F1500] flex items-center justify-center font-bold">+</button>
+          </div>
+        </section>
+
+        <section class="bg-[#121110] border border-[#23201E] rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#FFB77C] flex items-center gap-1"><span class="material-symbols-outlined text-[15px]">location_on</span>Ubicación</span>
+            <span class="px-2 py-0.5 rounded-full bg-[#24180E] border border-[#FFB77C]/30 text-[10px] font-semibold text-[#FFB77C]">Zona obligatoria</span>
+          </div>
+          <div id="new-zone-pills" class="flex gap-1.5 overflow-x-auto no-scrollbar"></div>
+          <div class="bg-[#090808] border border-[#23201E] rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <span class="text-[12px] font-semibold text-[#ECE0DA] flex items-center gap-1.5"><span class="material-symbols-outlined text-[15px] text-[#FFB77C]">shelves</span>Sin caja (directo en la zona)</span>
+            </div>
+            <button id="new-no-box-switch" type="button" role="switch" aria-checked="false" onclick="toggleFormNoBox(&#39;new&#39;)" class="w-11 h-6 rounded-full bg-[#1C1815] border border-[#23201E] p-0.5 flex items-center transition-colors shrink-0">
+              <span id="new-no-box-thumb" class="w-5 h-5 rounded-full bg-[#A89F95] transform translate-x-0 transition-all"></span>
+            </button>
+          </div>
+          <div id="new-box-selector" class="space-y-2">
+            <div id="new-box-list" class="space-y-1.5"></div>
+            <div id="new-subbox-block" class="bg-[#090808] border border-[#23201E] rounded-xl p-2 flex items-center justify-between gap-2 hidden">
+              <span class="text-[11px] text-[#A89F95] shrink-0">Subcaja:</span>
+              <div id="new-subbox-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+            </div>
+          </div>
+          <div class="bg-[#090808] border border-[#23201E] rounded-xl px-3 py-2 flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[#FFB77C] text-[14px] shrink-0">account_tree</span>
+            <span id="new-path-preview" class="text-[11px] font-medium text-[#ECE0DA] truncate"></span>
+          </div>
+        </section>
+
+        <section class="bg-[#121110] border border-[#23201E] rounded-2xl p-3 space-y-3">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-[#ECE0DA]">Categoría</span>
+              <button type="button" onclick="openTaxonomyManager(&#39;categories&#39;)" class="text-[11px] font-semibold text-[#FFB77C] flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">tune</span>Gestionar</button>
+            </div>
+            <div id="new-cat-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+          </div>
+          <div class="border-t border-[#23201E]"></div>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-[#ECE0DA]">Etiquetas</span>
+              <button type="button" onclick="openTaxonomyManager(&#39;tags&#39;)" class="text-[11px] font-semibold text-[#FFB77C] flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">tune</span>Gestionar</button>
+            </div>
+            <div id="new-active-tags" class="flex flex-wrap gap-1.5"></div>
+            <div class="flex gap-1.5">
+              <input id="new-tag-input" type="text" placeholder="Añadir etiquetas (coma)..." onkeydown="if(event.key===&#39;Enter&#39;){event.preventDefault(); addFormTagFromInput(&#39;new&#39;);}" class="flex-1 bg-[#090808] border border-[#23201E] rounded-xl px-3 py-1.5 text-[12px] text-[#ECE0DA] placeholder-[#A89F95]/60 focus:border-[#FFB77C] focus:ring-0">
+              <button type="button" onclick="addFormTagFromInput(&#39;new&#39;)" class="px-3 rounded-xl bg-[#090808] border border-[#23201E] text-[#FFB77C] text-[11px] font-semibold">Añadir</button>
+            </div>
+            <div id="new-suggested-tags" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </section>
+      </div>
+
+      <footer class="sticky bottom-0 z-10 p-3.5 bg-[#0B0A09]/95 border-t border-[#23201E] grid grid-cols-5 gap-2.5 shrink-0">
+        <button class="col-span-2 py-2.5 px-3 rounded-xl bg-[#121110] border border-[#23201E] text-[13px] font-semibold text-[#ECE0DA]" onclick="closeNewObjectSheet()" type="button">Cancelar</button>
+        <button class="col-span-3 py-2.5 px-4 rounded-xl bg-[#FFB77C] text-[#2F1500] text-[13px] font-bold hover:bg-[#ffc596] flex items-center justify-center gap-1.5" onclick="saveNewObject()" type="button">
+          <span class="material-symbols-outlined text-[17px]">check</span>
+          <span>Guardar Objeto</span>
+        </button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Modal Gestor Rápido: Categorías y Etiquetas (abierto desde Gestionar sin salir del formulario) -->
+  <div id="taxonomy-manager-backdrop" class="fixed inset-0 z-[75] hidden flex-col justify-end bg-black/85 backdrop-blur-sm transition-opacity" onclick="closeTaxonomyManager(event)">
+    <div class="w-full max-w-[460px] mx-auto bg-[#0B0A09] border-t border-x border-[#23201E] rounded-t-[28px] shadow-[0_-16px_40px_rgba(0,0,0,0.95)] flex flex-col max-h-[777px] overflow-hidden" onclick="event.stopPropagation()" data-stitch-vh="max-h-[777px]===max-h-[88dvh]">
+      <header class="sticky top-0 z-10 bg-[#0B0A09]/95 backdrop-blur-md border-b border-[#23201E] px-4 pt-2.5 pb-3 flex flex-col gap-2.5 shrink-0">
+        <div class="w-10 h-1 rounded-full bg-[#23201E] mx-auto"></div>
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-[#24180E] border border-[#FFB77C]/35 flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[#FFB77C] text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;">tune</span>
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-[16px] font-bold text-[#ECE0DA] leading-tight truncate">Categorías y Etiquetas</h3>
+              <p id="tax-summary" class="text-[11px] font-medium text-[#FFB77C] truncate mt-0.5 tabular-nums"></p>
+            </div>
+          </div>
+          <button aria-label="Cerrar gestor" class="w-10 h-10 rounded-full bg-[#121110] border border-[#23201E] flex items-center justify-center text-[#A89F95] hover:text-[#ECE0DA] shrink-0" onclick="closeTaxonomyManager()" type="button">
+            <span class="material-symbols-outlined text-[18px]">close</span>
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#090808] border border-[#23201E]">
+          <button id="tax-tab-categories" type="button" onclick="switchTaxonomyTab(&#39;categories&#39;)" class="py-2 px-3 rounded-xl text-[12px] font-bold flex items-center justify-center gap-1.5 transition-colors bg-[#FFB77C] text-[#2F1500]">
+            <span class="material-symbols-outlined text-[16px]">category</span><span>Categorías</span>
+          </button>
+          <button id="tax-tab-tags" type="button" onclick="switchTaxonomyTab(&#39;tags&#39;)" class="py-2 px-3 rounded-xl text-[12px] font-semibold flex items-center justify-center gap-1.5 transition-colors text-[#ECE0DA]">
+            <span class="material-symbols-outlined text-[16px]">label</span><span>Etiquetas</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="flex-1 overflow-y-auto p-4 space-y-3 bg-[#000000]">
+        <div id="tax-panel-categories" class="space-y-3">
+          <div class="bg-[#121110] border border-[#23201E] rounded-2xl p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-[#FFB77C]">Nueva categoría</span>
+            </div>
+            <div class="flex gap-2">
+              <input id="tax-new-cat-name" type="text" onkeydown="if(event.key===&#39;Enter&#39;){event.preventDefault(); createTaxonomyCategory();}" placeholder="Ej. ILUMINACIÓN, SONIDO..." class="flex-1 bg-[#090808] border border-[#23201E] rounded-xl px-3 py-2 text-[13px] font-semibold text-[#ECE0DA] placeholder-[#A89F95] focus:border-[#FFB77C] focus:ring-0">
+              <button type="button" onclick="createTaxonomyCategory()" class="px-3.5 py-2 rounded-xl bg-[#FFB77C] text-[#2F1500] text-[12px] font-bold shrink-0">+ Crear</button>
+            </div>
+            <div id="tax-new-cat-colors" class="flex items-center gap-2 pt-0.5"></div>
+          </div>
+          <div id="tax-categories-list" class="space-y-2"></div>
+        </div>
+
+        <div id="tax-panel-tags" class="hidden space-y-3">
+          <div class="bg-[#121110] border border-[#23201E] rounded-2xl p-3 space-y-2.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-[#FFB77C]">Nueva etiqueta</span>
+            <div class="flex gap-2">
+              <input id="tax-new-tag-name" type="text" onkeydown="if(event.key===&#39;Enter&#39;){event.preventDefault(); createTaxonomyTag();}" placeholder="Ej. Exterior, Repuesto..." class="flex-1 bg-[#090808] border border-[#23201E] rounded-xl px-3 py-2 text-[13px] text-[#ECE0DA] placeholder-[#A89F95] focus:border-[#FFB77C] focus:ring-0">
+              <button type="button" onclick="createTaxonomyTag()" class="px-3.5 py-2 rounded-xl bg-[#FFB77C] text-[#2F1500] text-[12px] font-bold shrink-0">+ Añadir</button>
+            </div>
+          </div>
+          <div id="tax-tags-list" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <footer class="sticky bottom-0 z-10 p-3.5 bg-[#0B0A09]/95 border-t border-[#23201E] shrink-0">
+        <button class="w-full py-2.5 px-4 rounded-xl bg-[#FFB77C] text-[#2F1500] text-[13px] font-bold hover:bg-[#ffc596] flex items-center justify-center gap-1.5" onclick="closeTaxonomyManager()" type="button">
+          <span class="material-symbols-outlined text-[17px]">check</span>
+          <span>Listo</span>
+        </button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Feedback Toast sutil para acciones de demostración -->
+  <div id="action-toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-[85] hidden px-4 py-2 rounded-full bg-[#241B14] border border-[#FFB77C]/50 text-[#FFDCC1] text-[12px] font-semibold shadow-xl whitespace-nowrap"></div>
+
+  <script data-stitch-original-script="957f3ce740fa0f5d===../../assets/6b099be8c89558c5f631c3402bb9fcc91a6a3d4753dbd0ec7ef37ee1acc369ff.png">
+    const ITEMS = [
+      {
+        id: 'obj-1',
+        name: 'Cámara Sony Alpha A7 IV',
+        qty: 1,
+        unitLabel: '1 ud',
+        category: 'CREATIVO',
+        catBg: 'bg-tag-purple/20 text-[#D8B4FE] border border-tag-purple/40',
+        status: 'Disponible',
+        loanedTo: null,
+        hasPhoto: true,
+        photo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAKxFD54tc28xYmnT97ORVR7HFis5UqGix91-C4IlpW34rM40qpgxMMm_yJdxDz6rNT4OK5DDjeziwgny7XH-WvTvyKkqwa8IWTUF0IBgSvqlzpgrhBqSeYbZxEPYOSnSmkvZe7kNA5RSOXhlRA1pXgOi-_iCuRwKNkKjQ93-FRIYTPB22lC_94UFTq5Miyj3C5hbPpoONukBG3YiO3GovFTcugXPW6vpkSuHgzbHsa',
+        fallbackIcon: 'photo_camera',
+        fallbackTone: 'bg-[#22192E] text-[#D8B4FE] border-tag-purple/30',
+        zone: 'Estudio Norte',
+        zoneIcon: 'desk',
+        zoneColor: 'text-tag-purple',
+        boxCode: '#BX-042',
+        boxName: 'Armario Estudio',
+        boxTotalItems: '7 objetos · 1 subcaja',
+        subBox: 'Subcaja Audio & Óptica',
+        recentOrder: 1
+      },
+      {
+        id: 'obj-2',
+        name: 'Hub Thunderbolt 4 Pro',
+        qty: 1,
+        unitLabel: '1 ud',
+        category: 'TECH',
+        catBg: 'bg-tag-blue/20 text-[#93C5FD] border border-tag-blue/40',
+        status: 'Prestado',
+        loanedTo: 'Carlos M.',
+        hasPhoto: true,
+        photo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCwGG9MFpf9WwOu3ZL75k0krKqy0zmCxgDHtUmYyhb6dKdw-vfqp2ESIxPkF6yXFeuwky8u7PnsVcimaBUZgTjxQ5u4JVSB6nWrkavZ6G3T3w0uiDcFhDO02YaUUVZARTNOhpWsPT03wIq7PbMPu-yzaAeDpwnzjFZx0F7TkKpludARadErqEvSQraw5LIcw0Ud9MSVfktD-h9jViPmlQ0CW0tZBw4eUwfrq77nf1DW',
+        fallbackIcon: 'cable',
+        fallbackTone: 'bg-[#1B2230] text-[#93C5FD] border-tag-blue/30',
+        zone: 'Estudio Norte',
+        zoneIcon: 'desk',
+        zoneColor: 'text-tag-purple',
+        boxCode: '#BX-019',
+        boxName: 'Cables & Conexiones',
+        boxTotalItems: '14 objetos · 0 subcajas',
+        subBox: null,
+        recentOrder: 2
+      },
+      {
+        id: 'obj-3',
+        name: 'Taladro Inalámbrico 18V',
+        qty: 1,
+        unitLabel: '1 ud',
+        category: 'TALLER',
+        catBg: 'bg-tag-amber/20 text-tag-amber border border-tag-amber/40',
+        status: 'Disponible',
+        loanedTo: null,
+        hasPhoto: true,
+        photo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDoVEkclDKMb9BTfFCYSmvHONVR1nJWJVBpdwojrk5lX3Q1LdlZB87Kyr3Wbg9GjWgXTbY2d8zaT_WiBdT9SeU3CsdK1N1JoCKmLngcWSbHYIt_-fKzgsAN7E_4d5dYg0YhU8CN74VEpk-acfTPbZN4sU7kAcwEsVjIXMmMznjpnVZO9iFnqsOOsqkMjIHbKD4mnIGZCxOygEeQ0Ee4Cu7ZIyHUGhUKWTlOdWE8EMOv',
+        fallbackIcon: 'build',
+        fallbackTone: 'bg-[#261E14] text-tag-amber border-tag-amber/30',
+        zone: 'Trastero Principal',
+        zoneIcon: 'warehouse',
+        zoneColor: 'text-tag-amber',
+        boxCode: '#BX-088',
+        boxName: 'Caja de Herramientas',
+        boxTotalItems: '5 objetos · 0 subcajas',
+        subBox: null,
+        recentOrder: 3
+      },
+      {
+        id: 'obj-4',
+        name: 'Auriculares Referencia Studio',
+        qty: 2,
+        unitLabel: '2 uds',
+        category: 'CREATIVO',
+        catBg: 'bg-tag-purple/20 text-[#D8B4FE] border border-tag-purple/40',
+        status: 'Disponible',
+        loanedTo: null,
+        hasPhoto: true,
+        photo: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAeYUk90g2_8FknxjsRir3RD_OWeUBAa_3zxdWWRmoXKSlVa85rhqlYEU3W7QrVYCRI86yh7IXEarQQZm_gdPAeI-LH57JKuq5P8T9h7BRF5anJKq9Jw4NJyQtIPuz4XG4TWVkPt0bMR4R-rw0_HmDMMh-Hfh5wBIsaZhVUcDEQLPpP-ppAHoR-7lHxkG84bvGmhbzUOoxhKEeKxxGogBJnzdg-h6YFi4o7fvkD0XqR',
+        fallbackIcon: 'headphones',
+        fallbackTone: 'bg-[#22192E] text-[#D8B4FE] border-tag-purple/30',
+        zone: 'Estudio Norte',
+        zoneIcon: 'desk',
+        zoneColor: 'text-tag-purple',
+        boxCode: '#BX-042',
+        boxName: 'Armario Estudio',
+        boxTotalItems: '7 objetos · 1 subcaja',
+        subBox: 'Subcaja Audio & Óptica',
+        recentOrder: 4
+      },
+      {
+        id: 'obj-5',
+        name: 'Escrituras y Contratos 2018-2022',
+        qty: 4,
+        unitLabel: '4 uds',
+        category: 'ARCHIVO',
+        catBg: 'bg-tag-teal/20 text-tag-teal border border-tag-teal/40',
+        status: 'Disponible',
+        loanedTo: null,
+        hasPhoto: false,
+        photo: null,
+        fallbackIcon: 'description',
+        fallbackTone: 'bg-[#122624] text-tag-teal border-tag-teal/30',
+        zone: 'Trastero Principal',
+        zoneIcon: 'warehouse',
+        zoneColor: 'text-tag-amber',
+        boxCode: '#BX-012',
+        boxName: 'Documentación Antigua',
+        boxTotalItems: '52 docs · 2 subcajas',
+        subBox: null,
+        recentOrder: 5
+      },
+      {
+        id: 'obj-6',
+        name: 'Adaptadores HDMI a USB-C',
+        qty: 2,
+        unitLabel: '2 uds',
+        category: 'TECH',
+        catBg: 'bg-tag-blue/20 text-[#93C5FD] border border-tag-blue/40',
+        status: 'Disponible',
+        loanedTo: null,
+        hasPhoto: false,
+        photo: null,
+        fallbackIcon: 'settings_input_hdmi',
+        fallbackTone: 'bg-[#1B2230] text-[#93C5FD] border-tag-blue/30',
+        zone: 'Estudio Norte',
+        zoneIcon: 'desk',
+        zoneColor: 'text-tag-purple',
+        boxCode: '#BX-019',
+        boxName: 'Cables & Conexiones',
+        boxTotalItems: '14 objetos · 0 subcajas',
+        subBox: null,
+        recentOrder: 6
+      }
+    ];
+
+    let currentLayout = 'list'; // 'list' | 'grid'
+    let currentChip = 'all';
+    const sortModes = [
+      { id: 'az', label: 'Nombre A-Z' },
+      { id: 'box', label: 'Caja' },
+      { id: 'qty', label: 'Cantidad' },
+      { id: 'recent', label: 'Recientes' }
+    ];
+    let sortIndex = 0;
+
+    function getFilteredItems() {
+      const q = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+      const zoneFilter = document.getElementById('filter-zone')?.value || 'all';
+      const boxFilter = document.getElementById('filter-box')?.value || 'all';
+
+      let list = ITEMS.filter(item => {
+        if (currentChip === 'loaned' && item.status !== 'Prestado') return false;
+        if (currentChip === 'photo' && !item.hasPhoto) return false;
+        if (currentChip === 'subbox' && !item.subBox) return false;
+        if (zoneFilter !== 'all' && item.zone !== zoneFilter) return false;
+        if (boxFilter !== 'all' && item.boxCode !== boxFilter) return false;
+        if (q) {
+          const hay = `${item.name} ${item.category} ${item.boxCode} ${item.boxName} ${item.zone} ${item.subBox || ''} ${item.loanedTo || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const mode = sortModes[sortIndex].id;
+      list.sort((a, b) => {
+        if (mode === 'az') return a.name.localeCompare(b.name, 'es');
+        if (mode === 'box') return a.boxCode.localeCompare(b.boxCode);
+        if (mode === 'qty') return b.qty - a.qty;
+        return a.recentOrder - b.recentOrder;
+      });
+
+      return list;
+    }
+
+    function renderCatalog() {
+      const container = document.getElementById('items-container');
+      const items = getFilteredItems();
+
+      if (currentLayout === 'grid') {
+        container.className = 'grid grid-cols-2 gap-3 pb-6';
+      } else {
+        container.className = 'flex flex-col gap-3 pb-6';
+      }
+
+      if (items.length === 0) {
+        container.className = 'flex flex-col gap-3 pb-6';
+        container.innerHTML = `
+          <div class="p-6 rounded-2xl bg-[#141414] border border-[#262626] flex flex-col items-center text-center gap-2">
+            <span class="material-symbols-outlined text-[#FFB77C] text-[32px]">search_off</span>
+            <p class="text-[14px] font-semibold text-white">Sin objetos que coincidan</p>
+            <p class="text-[12px] text-[#A89F95]">Prueba limpiando la búsqueda o cambiando los filtros.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = items.map(item => {
+        const routeText = item.subBox
+          ? `${item.zone} › ${item.boxName} › ${item.subBox}`
+          : `${item.zone} › ${item.boxName}`;
+
+        const statusBadge = item.status === 'Prestado'
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#2B1B15] text-[#FF9E80] border border-[#592F1F] shrink-0"><span class="material-symbols-outlined text-[11px]">schedule</span><span>Prestado a ${item.loanedTo}</span></span>`
+          : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#1C2618] text-[#86EFAC] border border-[#2E4822] shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-[#4ADE80]"></span><span>Disponible</span></span>`;
+
+        const thumbHtml = item.hasPhoto
+          ? `<img src="${item.photo}" alt="${item.name}" class="w-full h-full object-cover">`
+          : `<span class="material-symbols-outlined text-[24px]" style="font-variation-settings: 'FILL' 1;">${item.fallbackIcon}</span>`;
+
+        const thumbClasses = item.hasPhoto
+          ? 'bg-[#241B14] border-[#2C2622]'
+          : `${item.fallbackTone} border`;
+
+        if (currentLayout === 'grid') {
+          return `
+            <article onclick="openLocationSheet('${item.id}')" class="cursor-pointer rounded-2xl bg-[#141414] border border-[#262626] hover:border-[#FFB77C]/50 active:scale-[0.98] transition-all p-3 flex flex-col gap-2.5 shadow-[0_4px_20px_rgba(0,0,0,0.75)]">
+              <div class="relative w-full h-28 rounded-xl overflow-hidden ${thumbClasses} flex items-center justify-center">
+                ${thumbHtml}
+                <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/85 border border-[#2C2622] text-[#FFB77C] text-[10px] font-bold tabular-nums">${item.boxCode}</span>
+                <span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/85 border border-[#2C2622] text-white text-[10px] font-semibold tabular-nums">${item.unitLabel}</span>
+              </div>
+              <div class="flex flex-col gap-1 min-w-0">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider ${item.catBg}">${item.category}</span>
+                </div>
+                <h2 class="text-[13px] font-bold text-white leading-snug line-clamp-2">${item.name}</h2>
+                <div class="flex items-center gap-1 text-[10px] text-[#ECE0DA] bg-[#1C1C1C] border border-[#2A2A2A] rounded-lg px-2 py-1 mt-0.5">
+                  <span class="material-symbols-outlined text-[12px] text-[#FFB77C] shrink-0">inventory_2</span>
+                  <span class="truncate">${item.boxName}</span>
+                </div>
+              </div>
+            </article>
+          `;
+        }
+
+        return `
+          <article onclick="openLocationSheet('${item.id}')" class="cursor-pointer rounded-2xl bg-[#141414] border border-[#262626] hover:border-[#FFB77C]/50 active:scale-[0.99] transition-all p-3.5 flex flex-col gap-2.5 shadow-[0_4px_24px_rgba(0,0,0,0.8)]">
+            <div class="flex items-start gap-3">
+              <div class="w-14 h-14 rounded-xl overflow-hidden shrink-0 ${thumbClasses} flex items-center justify-center relative">
+                ${thumbHtml}
+              </div>
+              <div class="min-w-0 flex-1 flex flex-col gap-1">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider ${item.catBg}">${item.category}</span>
+                    <span class="px-2 py-0.5 rounded-md bg-[#1C1C1C] border border-[#2A2A2A] text-[#ECE0DA] text-[10px] font-semibold tabular-nums">${item.unitLabel}</span>
+                  </div>
+                  ${statusBadge}
+                </div>
+                <h2 class="text-[15px] font-bold text-white truncate leading-snug">${item.name}</h2>
+              </div>
+            </div>
+
+            <!-- Indicador explícito de ubicación ("Dónde está") -->
+            <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[#0D0C0A] border border-[#24201C]">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="material-symbols-outlined text-[15px] text-[#FFB77C] shrink-0" style="font-variation-settings: 'FILL' 1;">inventory_2</span>
+                <span class="px-1.5 py-0.5 rounded bg-[#241B14] border border-[#FFB77C]/30 text-[#FFB77C] text-[10px] font-bold tabular-nums shrink-0">${item.boxCode}</span>
+                <span class="text-[11px] text-[#ECE0DA] truncate">${routeText}</span>
+              </div>
+              <span class="material-symbols-outlined text-[16px] text-[#A89F95] shrink-0">chevron_right</span>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    let activeSheetItemId = null;
+
+    function openLocationSheet(itemId) {
+      const item = ITEMS.find(i => i.id === itemId);
+      if (!item) return;
+      activeSheetItemId = itemId;
+
+      const statusPill = document.getElementById('sheet-status-pill');
+      statusPill.innerHTML = item.status === 'Prestado'
+        ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#2A1F16] text-[#FFB77C] border border-[#FFB77C]/40"><span class="w-1.5 h-1.5 rounded-full bg-[#FFB77C]"></span>En Préstamo</span>`
+        : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#162618] text-[#4ADE80] border border-[#2E4822]"><span class="w-1.5 h-1.5 rounded-full bg-[#4ADE80]"></span>En Inventario</span>`;
+
+      const thumb = document.getElementById('sheet-thumb');
+      const photoCount = document.getElementById('sheet-photo-count');
+      if (item.hasPhoto) {
+        thumb.innerHTML = `<img src="${item.photo}" alt="${item.name}" class="w-full h-full object-cover">`;
+        photoCount.innerHTML = `<span class="material-symbols-outlined text-[15px]">photo_library</span><span>1 Fotografía</span>`;
+      } else {
+        thumb.innerHTML = `<div class="w-full h-full ${item.fallbackTone} flex items-center justify-center"><span class="material-symbols-outlined text-[48px]" style="font-variation-settings: 'FILL' 1;">${item.fallbackIcon}</span></div>`;
+        photoCount.innerHTML = `<span class="material-symbols-outlined text-[15px]">hide_image</span><span>Sin fotografía</span>`;
+      }
+
+      document.getElementById('sheet-item-name').textContent = item.name;
+      document.getElementById('sheet-item-subtitle').textContent = item.subtitle || (
+        item.status === 'Prestado'
+          ? `Prestado a ${item.loanedTo} · Guardado en ${item.boxName}`
+          : `Guardado en ${item.boxName} · ${item.zone}`
+      );
+
+      const breadcrumbs = document.getElementById('sheet-breadcrumbs');
+      let crumbsHtml = `
+        <button type="button" onclick="navigateAction('Zona: ${item.zone}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#1C1C1C] border border-[#2A2A2A] hover:border-[#FFB77C]/50 text-[11px] text-[#ECE0DA] font-medium transition-colors">
+          <span class="material-symbols-outlined text-[13px] ${item.zoneColor}" style="font-variation-settings: 'FILL' 1;">${item.zoneIcon}</span>
+          <span>${item.zone}</span>
+        </button>
+        <span class="material-symbols-outlined text-[14px] text-[#A89F95]">chevron_right</span>
+        <button type="button" onclick="navigateAction('Caja ${item.boxCode}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#241B14] border border-[#FFB77C]/40 hover:bg-[#2E2319] text-[11px] text-[#FFDCC1] font-semibold transition-colors">
+          <span class="material-symbols-outlined text-[13px] text-[#FFB77C]">inventory_2</span>
+          <span>${item.boxName} (${item.boxCode})</span>
+        </button>
+      `;
+      if (item.subBox) {
+        crumbsHtml += `
+          <span class="material-symbols-outlined text-[14px] text-[#A89F95]">chevron_right</span>
+          <button type="button" onclick="navigateAction('${item.subBox}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#1C1C1C] border border-[#2A2A2A] hover:border-[#FFB77C]/50 text-[11px] text-[#ECE0DA] font-medium transition-colors">
+            <span class="material-symbols-outlined text-[13px] text-[#FFB77C]">folder_open</span>
+            <span>${item.subBox}</span>
+          </button>
+        `;
+      }
+      breadcrumbs.innerHTML = crumbsHtml;
+
+      document.getElementById('sheet-tags-row').innerHTML = `
+        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider ${item.catBg}">${item.category}</span>
+        <span class="px-2 py-0.5 rounded-md bg-[#1C1C1C] border border-[#2A2A2A] text-[#A89F95] text-[10px] font-semibold tabular-nums">${item.boxTotalItems}</span>
+      `;
+
+      const loanCard = document.getElementById('sheet-loan-card');
+      const primaryLoanBtn = document.getElementById('sheet-primary-loan-btn');
+      if (item.status === 'Prestado') {
+        loanCard.classList.remove('hidden');
+        loanCard.classList.add('flex');
+        document.getElementById('sheet-loan-person').textContent = `Prestado a ${item.loanedTo}`;
+        document.getElementById('sheet-loan-note').textContent = item.loanNote || 'Registro activo · Devolución pendiente';
+        primaryLoanBtn.className = 'py-2.5 px-3 rounded-xl bg-[#162618] border border-[#2E4822] text-[#4ADE80] hover:bg-[#1E3320] font-semibold text-[13px] flex items-center justify-center gap-1.5 transition-colors';
+        primaryLoanBtn.innerHTML = `<span class="material-symbols-outlined text-[17px]">assignment_return</span><span>Marcar Devuelto</span>`;
+      } else {
+        loanCard.classList.add('hidden');
+        loanCard.classList.remove('flex');
+        primaryLoanBtn.className = 'py-2.5 px-3 rounded-xl bg-[#241B14] border border-[#FFB77C]/40 text-[#FFB77C] hover:bg-[#2E2319] font-semibold text-[13px] flex items-center justify-center gap-1.5 transition-colors';
+        primaryLoanBtn.innerHTML = `<span class="material-symbols-outlined text-[17px]">outbound</span><span>Prestar Objeto</span>`;
+      }
+
+      document.getElementById('sheet-qty-value').textContent = item.qty;
+      cancelDeleteActiveItem();
+
+      const backdrop = document.getElementById('location-sheet-backdrop');
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+    }
+
+    function adjustSheetQty(delta) {
+      if (!activeSheetItemId) return;
+      const item = ITEMS.find(i => i.id === activeSheetItemId);
+      if (!item) return;
+      item.qty = Math.max(0, item.qty + delta);
+      item.unitLabel = item.qty === 1 ? '1 ud' : `${item.qty} uds`;
+      document.getElementById('sheet-qty-value').textContent = item.qty;
+      renderCatalog();
+    }
+
+    function toggleLoanStatus() {
+      if (!activeSheetItemId) return;
+      const item = ITEMS.find(i => i.id === activeSheetItemId);
+      if (!item) return;
+
+      if (item.status === 'Prestado') {
+        item.status = 'Disponible';
+        item.loanedTo = null;
+        item.loanNote = null;
+        openLocationSheet(item.id);
+        renderCatalog();
+        navigateAction('Devuelto al inventario');
+      } else {
+        item.status = 'Prestado';
+        item.loanedTo = 'Carlos M.';
+        item.loanNote = 'Préstamo activo · Devolución pendiente';
+        openLocationSheet(item.id);
+        renderCatalog();
+        navigateAction('Prestado a Carlos M.');
+      }
+    }
+
+    function closeLocationSheet() {
+      const backdrop = document.getElementById('location-sheet-backdrop');
+      backdrop.classList.add('hidden');
+      backdrop.classList.remove('flex');
+    }
+
+    let activeBoxDetailCode = null;
+
+    function requestDeleteActiveItem() {
+      const confirmEl = document.getElementById('sheet-delete-confirm');
+      if (!confirmEl) return;
+      confirmEl.classList.remove('hidden');
+      confirmEl.classList.add('flex');
+    }
+
+    function cancelDeleteActiveItem() {
+      const confirmEl = document.getElementById('sheet-delete-confirm');
+      if (!confirmEl) return;
+      confirmEl.classList.add('hidden');
+      confirmEl.classList.remove('flex');
+    }
+
+    function confirmDeleteActiveItem() {
+      if (!activeSheetItemId) return;
+      const idx = ITEMS.findIndex(i => i.id === activeSheetItemId);
+      if (idx === -1) return;
+      const removed = ITEMS.splice(idx, 1)[0];
+      cancelDeleteActiveItem();
+      closeLocationSheet();
+      activeSheetItemId = null;
+      renderCatalog();
+      navigateAction(`Eliminado: ${removed.name}`);
+    }
+
+    function openBoxDetailSheet() {
+      const item = ITEMS.find(i => i.id === activeSheetItemId);
+      if (!item) return;
+      if (!item.boxCode) {
+        navigateAction(`Sin caja · Directo en ${item.zone}`);
+        return;
+      }
+
+      const boxMeta = AVAILABLE_BOXES.find(b => b.boxCode === item.boxCode) || {
+        boxCode: item.boxCode,
+        boxName: item.boxName,
+        icon: 'inventory_2',
+        iconColor: 'text-[#FFB77C]',
+        badgeBg: 'bg-[#241B14] border-[#FFB77C]/40',
+        zone: item.zone,
+        boxTotalItems: item.boxTotalItems || '',
+        subBoxes: item.subBox ? [item.subBox] : []
+      };
+      activeBoxDetailCode = boxMeta.boxCode;
+
+      const iconWrap = document.getElementById('box-detail-icon-wrap');
+      if (iconWrap) {
+        iconWrap.className = `w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 ${boxMeta.badgeBg}`;
+        iconWrap.innerHTML = `<span class="material-symbols-outlined text-[22px] ${boxMeta.iconColor}" style="font-variation-settings: 'FILL' 1;">${boxMeta.icon}</span>`;
+      }
+      document.getElementById('box-detail-name').textContent = boxMeta.boxName;
+      document.getElementById('box-detail-code').textContent = boxMeta.boxCode;
+      document.getElementById('box-detail-meta').textContent = `${boxMeta.zone} · ${boxMeta.boxTotalItems}`;
+
+      const subWrap = document.getElementById('box-detail-subboxes');
+      if (subWrap) {
+        if (boxMeta.subBoxes && boxMeta.subBoxes.length > 0) {
+          subWrap.classList.remove('hidden');
+          subWrap.classList.add('flex');
+          subWrap.innerHTML = boxMeta.subBoxes.map(s => `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1C1C1C] border border-[#2A2A2A] text-[11px] font-medium text-[#ECE0DA]"><span class="material-symbols-outlined text-[13px] text-[#FFB77C]">folder_open</span><span>${s}</span></span>`).join('');
+        } else {
+          subWrap.classList.add('hidden');
+          subWrap.classList.remove('flex');
+        }
+      }
+
+      const boxItems = ITEMS.filter(i => i.boxCode === boxMeta.boxCode);
+      document.getElementById('box-detail-count').textContent = `${boxItems.length} ${boxItems.length === 1 ? 'objeto' : 'objetos'}`;
+      const listEl = document.getElementById('box-detail-items');
+      if (listEl) {
+        listEl.innerHTML = boxItems.length === 0
+          ? `<div class="p-4 rounded-xl bg-[#1A1816] border border-[#2C2622] text-center text-[12px] text-[#A89F95]">Esta caja no tiene objetos registrados.</div>`
+          : boxItems.map(bi => `
+            <button type="button" onclick="closeBoxDetailSheet(); openLocationSheet('${bi.id}');" class="w-full p-2.5 rounded-xl bg-[#1A1816] border border-[#2C2622] hover:border-[#FFB77C]/50 text-left flex items-center justify-between gap-2.5 transition-colors">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-lg overflow-hidden shrink-0 ${bi.hasPhoto ? 'bg-[#241B14] border border-[#2C2622]' : bi.fallbackTone + ' border'} flex items-center justify-center">
+                  ${bi.hasPhoto ? `<img src="${bi.photo}" alt="${bi.name}" class="w-full h-full object-cover">` : `<span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;">${bi.fallbackIcon}</span>`}
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[13px] font-bold text-white truncate">${bi.name}</p>
+                  <p class="text-[11px] text-[#A89F95] truncate">${bi.subBox ? bi.subBox + ' · ' : ''}${bi.unitLabel}</p>
+                </div>
+              </div>
+              <span class="material-symbols-outlined text-[16px] text-[#A89F95] shrink-0">chevron_right</span>
+            </button>
+          `).join('');
+      }
+
+      const backdrop = document.getElementById('box-detail-sheet-backdrop');
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+    }
+
+    function filterCatalogByActiveBox() {
+      if (!activeBoxDetailCode) return;
+      const boxSel = document.getElementById('filter-box');
+      const zoneSel = document.getElementById('filter-zone');
+      if (zoneSel) zoneSel.value = 'all';
+      if (boxSel) boxSel.value = activeBoxDetailCode;
+      closeBoxDetailSheet();
+      closeLocationSheet();
+      renderCatalog();
+      navigateAction(`Filtrado por ${activeBoxDetailCode}`);
+    }
+
+    function closeBoxDetailSheet(e) {
+      if (e && e.target !== e.currentTarget) return;
+      const backdrop = document.getElementById('box-detail-sheet-backdrop');
+      backdrop.classList.add('hidden');
+      backdrop.classList.remove('flex');
+    }
+
+    function openFullscreenPhoto() {
+      const item = ITEMS.find(i => i.id === activeSheetItemId);
+      if (!item || !item.hasPhoto || !item.photo) {
+        navigateAction('Este objeto no tiene fotografía');
+        return;
+      }
+      const img = document.getElementById('fullscreen-photo-img');
+      img.src = item.photo;
+      img.alt = item.name;
+      document.getElementById('fullscreen-photo-title').textContent = item.name;
+      document.getElementById('fullscreen-photo-subtitle').textContent = item.boxCode ? `${item.boxName} (${item.boxCode})` : item.zone;
+      const route = `${item.zone}${item.boxCode ? ' › ' + item.boxName : ' › Sin caja'}${item.subBox ? ' › ' + item.subBox : ''}`;
+      document.getElementById('fullscreen-photo-route').textContent = route;
+      const backdrop = document.getElementById('fullscreen-photo-backdrop');
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+    }
+
+    function closeFullscreenPhoto(e) {
+      if (e && e.target !== e.currentTarget) return;
+      const backdrop = document.getElementById('fullscreen-photo-backdrop');
+      backdrop.classList.add('hidden');
+      backdrop.classList.remove('flex');
+    }
+
+    const AVAILABLE_BOXES = [
+      {
+        boxCode: '#BX-042',
+        boxName: 'Armario Estudio',
+        icon: 'inventory_2',
+        iconColor: 'text-tag-purple',
+        badgeBg: 'bg-tag-purple/15 border-tag-purple/40',
+        zone: 'Estudio Norte',
+        zoneIcon: 'desk',
+        zoneColor: 'text-tag-purple',
+        boxTotalItems: '7 objetos · 1 subcaja',
+        subBoxes: ['Subcaja Audio & Óptica']
+      },
+      {
+        boxCode: '#BX-019',
+        boxName: 'Cables & Conexiones',
+        icon: 'cable',
+        iconColor: 'text-tag-blue',
+        badgeBg: 'bg-tag-blue/15 border-tag-blue/40',
+        zone: 'Estudio Norte',
+        zoneIcon: 'desk',
+        zoneColor: 'text-tag-purple',
+        boxTotalItems: '14 objetos · 0 subcajas',
+        subBoxes: []
+      },
+      {
+        boxCode: '#BX-088',
+        boxName: 'Caja de Herramientas',
+        icon: 'build',
+        iconColor: 'text-tag-amber',
+        badgeBg: 'bg-tag-amber/15 border-tag-amber/40',
+        zone: 'Trastero Principal',
+        zoneIcon: 'warehouse',
+        zoneColor: 'text-tag-amber',
+        boxTotalItems: '5 objetos · 0 subcajas',
+        subBoxes: []
+      },
+      {
+        boxCode: '#BX-012',
+        boxName: 'Documentación Antigua',
+        icon: 'folder_special',
+        iconColor: 'text-tag-teal',
+        badgeBg: 'bg-tag-teal/15 border-tag-teal/40',
+        zone: 'Trastero Principal',
+        zoneIcon: 'warehouse',
+        zoneColor: 'text-tag-amber',
+        boxTotalItems: '52 docs · 2 subcajas',
+        subBoxes: ['Subcaja Facturas 2024', 'Subcaja Escrituras']
+      }
+    ];
+
+    let selectedTargetBoxCode = null;
+    let selectedTargetSubBox = null;
+    let moveZoneFilter = 'all';
+
+    function openMoveBoxSheet() {
+      const item = ITEMS.find(i => i.id === activeSheetItemId);
+      if (!item) return;
+
+      const thumb = document.getElementById('move-item-thumb');
+      thumb.innerHTML = item.hasPhoto
+        ? `<img src="${item.photo}" alt="${item.name}" class="w-full h-full object-cover">`
+        : `<span class="material-symbols-outlined text-[22px] text-[#FFB77C]" style="font-variation-settings: 'FILL' 1;">${item.fallbackIcon}</span>`;
+      document.getElementById('move-item-name').textContent = item.name;
+      const originSub = item.subBox ? ` › ${item.subBox}` : '';
+      document.getElementById('move-item-origin').textContent = `Actual: ${item.zone} › ${item.boxName} (${item.boxCode})${originSub}`;
+
+      moveZoneFilter = 'all';
+      const searchEl = document.getElementById('move-box-search');
+      if (searchEl) searchEl.value = '';
+
+      const firstAvailable = AVAILABLE_BOXES.find(b => b.boxCode !== item.boxCode);
+      selectedTargetBoxCode = firstAvailable ? firstAvailable.boxCode : null;
+      selectedTargetSubBox = null;
+
+      renderMoveZoneChips();
+      renderMoveBoxOptions();
+
+      const backdrop = document.getElementById('move-box-sheet-backdrop');
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+    }
+
+    function setMoveZoneFilter(zoneName) {
+      moveZoneFilter = zoneName;
+      renderMoveZoneChips();
+      renderMoveBoxOptions();
+    }
+
+    function renderMoveZoneChips() {
+      const chipsEl = document.getElementById('move-zone-chips');
+      if (!chipsEl) return;
+      const zones = ['all', ...new Set(AVAILABLE_BOXES.map(b => b.zone))];
+      chipsEl.innerHTML = zones.map(z => {
+        const active = moveZoneFilter === z;
+        const label = z === 'all' ? 'Todas las zonas' : z;
+        return `
+          <button type="button" onclick="setMoveZoneFilter('${z}')" class="px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 transition-colors ${active ? 'bg-[#FFB77C] text-[#2F1500]' : 'bg-[#1A1816] border border-[#2C2622] text-[#ECE0DA] hover:border-[#FFB77C]/40'}">
+            ${label}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function updateMoveDestPreview() {
+      const destEl = document.getElementById('move-dest-path');
+      const confirmBtn = document.getElementById('btn-confirm-move-box');
+      const targetBox = AVAILABLE_BOXES.find(b => b.boxCode === selectedTargetBoxCode);
+      if (!targetBox) {
+        destEl.textContent = 'Selecciona un destino';
+        confirmBtn.disabled = true;
+        return;
+      }
+      const subText = selectedTargetSubBox ? ` › ${selectedTargetSubBox}` : '';
+      destEl.textContent = `Destino: ${targetBox.zone} › ${targetBox.boxName}${subText}`;
+      confirmBtn.disabled = false;
+    }
+
+    function renderMoveBoxOptions() {
+      const item = ITEMS.find(i => i.id === activeSheetItemId);
+      const container = document.getElementById('move-box-options');
+      if (!item || !container) return;
+
+      const q = (document.getElementById('move-box-search')?.value || '').trim().toLowerCase();
+      updateMoveDestPreview();
+
+      const filtered = AVAILABLE_BOXES.filter(box => {
+        if (moveZoneFilter !== 'all' && box.zone !== moveZoneFilter) return false;
+        if (!q) return true;
+        const matchBox = box.boxName.toLowerCase().includes(q) || box.boxCode.toLowerCase().includes(q) || box.zone.toLowerCase().includes(q);
+        const matchSub = box.subBoxes.some(s => s.toLowerCase().includes(q));
+        return matchBox || matchSub;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="p-4 rounded-xl bg-[#1A1816] border border-[#2C2622] text-center text-[12px] text-[#A89F95]">No hay cajas que coincidan con "${q}".</div>`;
+        return;
+      }
+
+      const grouped = {};
+      filtered.forEach(box => {
+        if (!grouped[box.zone]) {
+          grouped[box.zone] = { zoneIcon: box.zoneIcon, zoneColor: box.zoneColor, boxes: [] };
+        }
+        grouped[box.zone].boxes.push(box);
+      });
+
+      container.innerHTML = Object.entries(grouped).map(([zoneName, group]) => {
+        const boxesHtml = group.boxes.map(box => {
+          const isCurrentRoot = box.boxCode === item.boxCode && !item.subBox;
+          const isSelectedRoot = box.boxCode === selectedTargetBoxCode && !selectedTargetSubBox;
+
+          const subHtml = box.subBoxes.length > 0 ? `
+            <div class="ml-5 pl-3 border-l-2 border-[#2C2622] flex flex-col gap-1.5 mt-1.5">
+              ${box.subBoxes.map(subName => {
+                const isCurrentSub = box.boxCode === item.boxCode && item.subBox === subName;
+                const isSelectedSub = box.boxCode === selectedTargetBoxCode && selectedTargetSubBox === subName;
+                if (isCurrentSub) {
+                  return `
+                    <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-[#141210] border border-[#2C2622] cursor-not-allowed">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="material-symbols-outlined text-[15px] text-[#A89F95]">folder_open</span>
+                        <span class="text-[12px] font-medium text-[#A89F95] truncate">${subName}</span>
+                      </div>
+                      <span class="px-2 py-0.5 rounded-full bg-[#241B14] border border-[#3A2E24] text-[10px] font-semibold text-[#ECE0DA] shrink-0">Actual</span>
+                    </div>
+                  `;
+                }
+                return `
+                  <button type="button" onclick="selectTargetBox('${box.boxCode}', '${subName}')" class="w-full text-left flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg ${isSelectedSub ? 'bg-[#241B14] border border-[#FFB77C]/50' : 'bg-[#181512] border border-[#2C2622] hover:border-[#FFB77C]/30'} transition-all">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="material-symbols-outlined text-[15px] ${isSelectedSub ? 'text-[#FFB77C]' : 'text-[#ECE0DA]'}">folder_open</span>
+                      <span class="text-[12px] font-medium ${isSelectedSub ? 'text-[#FFDCC1]' : 'text-[#ECE0DA]'} truncate">${subName}</span>
+                    </div>
+                    <div class="w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${isSelectedSub ? 'bg-[#FFB77C]' : 'bg-[#2C2622]'}">
+                      ${isSelectedSub ? '<div class="w-1.5 h-1.5 rounded-full bg-[#2F1500]"></div>' : ''}
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          ` : '';
+
+          if (isCurrentRoot) {
+            return `
+              <div class="flex flex-col">
+                <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[#141210] border border-[#2C2622] cursor-not-allowed">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl border ${box.badgeBg} flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[19px] ${box.iconColor}" style="font-variation-settings: 'FILL' 1;">${box.icon}</span></div>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <p class="text-[13px] font-semibold text-[#A89F95] truncate">${box.boxName}</p>
+                        <span class="text-[10px] font-bold text-[#A89F95] tabular-nums shrink-0">${box.boxCode}</span>
+                      </div>
+                      <p class="text-[11px] text-[#A89F95] truncate">${box.boxTotalItems}</p>
+                    </div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full bg-[#241B14] border border-[#3A2E24] text-[10px] font-semibold text-[#ECE0DA] shrink-0">Actual</span>
+                </div>
+                ${subHtml}
+              </div>
+            `;
+          }
+
+          return `
+            <div class="flex flex-col">
+              <button type="button" onclick="selectTargetBox('${box.boxCode}', null)" class="w-full text-left flex items-center justify-between gap-3 p-2.5 rounded-xl ${isSelectedRoot ? 'bg-[#241B14] border border-[#FFB77C]/50' : 'bg-[#1A1816] border border-[#2C2622] hover:border-[#FFB77C]/30'} transition-all">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-9 h-9 rounded-xl border ${box.badgeBg} flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[19px] ${box.iconColor}" style="font-variation-settings: 'FILL' 1;">${box.icon}</span></div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <p class="text-[13px] font-semibold ${isSelectedRoot ? 'text-[#FFDCC1]' : 'text-white'} truncate">${box.boxName}</p>
+                      <span class="text-[10px] font-bold ${isSelectedRoot ? 'text-[#FFB77C]' : 'text-[#A89F95]'} tabular-nums shrink-0">${box.boxCode}</span>
+                    </div>
+                    <p class="text-[11px] text-[#A89F95] truncate">${box.boxTotalItems}</p>
+                  </div>
+                </div>
+                <div class="w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${isSelectedRoot ? 'bg-[#FFB77C]' : 'bg-[#2C2622]'}">
+                  ${isSelectedRoot ? '<div class="w-2 h-2 rounded-full bg-[#2F1500]"></div>' : ''}
+                </div>
+              </button>
+              ${subHtml}
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between px-1">
+              <div class="flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[15px] ${group.zoneColor}" style="font-variation-settings: 'FILL' 1;">${group.zoneIcon}</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-[#ECE0DA]">${zoneName}</span>
+              </div>
+              <span class="text-[10px] font-semibold text-[#A89F95]">${group.boxes.length} ${group.boxes.length === 1 ? 'caja' : 'cajas'}</span>
+            </div>
+            <div class="flex flex-col gap-2">
+              ${boxesHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectTargetBox(boxCode, subBoxName) {
+      const item = ITEMS.find(i => i.id === activeSheetItemId);
+      if (!item) return;
+      if (boxCode === item.boxCode && (subBoxName || null) === (item.subBox || null)) return;
+      selectedTargetBoxCode = boxCode;
+      selectedTargetSubBox = subBoxName || null;
+      renderMoveBoxOptions();
+    }
+
+    function confirmMoveBox() {
+      const item = ITEMS.find(i => i.id === activeSheetItemId);
+      const targetBox = AVAILABLE_BOXES.find(b => b.boxCode === selectedTargetBoxCode);
+      if (!item || !targetBox) return;
+
+      item.boxCode = targetBox.boxCode;
+      item.boxName = targetBox.boxName;
+      item.zone = targetBox.zone;
+      item.zoneIcon = targetBox.zoneIcon;
+      item.zoneColor = targetBox.zoneColor;
+      item.boxTotalItems = targetBox.boxTotalItems;
+      item.subBox = selectedTargetSubBox;
+
+      closeMoveBoxSheet();
+      openLocationSheet(item.id);
+      renderCatalog();
+      const destLabel = selectedTargetSubBox ? `${targetBox.boxName} › ${selectedTargetSubBox}` : `${targetBox.boxName} (${targetBox.boxCode})`;
+      navigateAction(`Movido a ${destLabel}`);
+    }
+
+    function closeMoveBoxSheet() {
+      const backdrop = document.getElementById('move-box-sheet-backdrop');
+      backdrop.classList.add('hidden');
+      backdrop.classList.remove('flex');
+    }
+
+    const FORM_ZONES = [
+      { name: 'Estudio Norte', icon: 'desk', color: 'text-tag-purple' },
+      { name: 'Trastero Principal', icon: 'warehouse', color: 'text-tag-amber' },
+      { name: 'Garaje', icon: 'garage_home', color: 'text-tag-teal' }
+    ];
+    const FORM_CATS = [
+      { id: 'CREATIVO', catBg: 'bg-tag-purple/20 text-[#D8B4FE] border border-tag-purple/40' },
+      { id: 'TECH', catBg: 'bg-tag-blue/20 text-[#93C5FD] border border-tag-blue/40' },
+      { id: 'TALLER', catBg: 'bg-tag-amber/20 text-tag-amber border border-tag-amber/40' },
+      { id: 'ARCHIVO', catBg: 'bg-tag-teal/20 text-tag-teal border border-tag-teal/40' }
+    ];
+    const FORM_TAG_SUGGESTIONS = ['Óptica', 'Garantías', 'Frágil', 'Batería', 'Audio', 'Uso diario', 'Cableado'];
+
+    const formStates = {
+      edit: { qty: 1, category: 'CREATIVO', zone: 'Estudio Norte', noBox: false, boxCode: '#BX-042', subBox: null, tags: [], hasPhoto: false, photo: null, fallbackIcon: 'inventory_2', fallbackTone: 'bg-[#241B14] text-[#FFB77C] border-[#2C2622]' },
+      new: { qty: 1, category: 'CREATIVO', zone: 'Estudio Norte', noBox: false, boxCode: '#BX-042', subBox: null, tags: ['Audio'], hasPhoto: false, photo: null, fallbackIcon: 'inventory_2', fallbackTone: 'bg-[#241B14] text-[#FFB77C] border-[#2C2622]' }
+    };
+
+    function renderObjectForm(p) {
+      const st = formStates[p];
+      const thumb = document.getElementById(`${p}-item-thumb`);
+      const removeBtn = document.getElementById(`${p}-remove-photo-btn`);
+      if (thumb) {
+        if (st.hasPhoto && st.photo) {
+          thumb.innerHTML = `<img src="${st.photo}" alt="Vista previa" class="w-full h-full object-cover">`;
+          if (removeBtn) removeBtn.classList.remove('hidden');
+        } else {
+          thumb.innerHTML = `<div class="flex flex-col items-center gap-1 text-[#A89F95]"><span class="material-symbols-outlined text-[28px] text-[#FFB77C]" style="font-variation-settings: 'FILL' 1;">${st.fallbackIcon}</span><span class="text-[11px]">Sin fotografía</span></div>`;
+          if (removeBtn) removeBtn.classList.add('hidden');
+        }
+      }
+
+      const qtyEl = document.getElementById(`${p}-qty-value`);
+      if (qtyEl) qtyEl.textContent = st.qty;
+
+      const zonePills = document.getElementById(`${p}-zone-pills`);
+      if (zonePills) {
+        zonePills.innerHTML = FORM_ZONES.map(z => {
+          const active = z.name === st.zone;
+          return `
+            <button type="button" onclick="selectFormZone('${p}', '${z.name}')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold shrink-0 flex items-center gap-1.5 transition-colors ${active ? 'bg-[#FFB77C] text-[#2F1500]' : 'bg-[#090808] border border-[#23201E] text-[#ECE0DA] hover:border-[#FFB77C]/40'}">
+              <span class="material-symbols-outlined text-[14px] ${active ? 'text-[#2F1500]' : z.color}">${z.icon}</span>
+              <span>${z.name}</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      const sw = document.getElementById(`${p}-no-box-switch`);
+      const swThumb = document.getElementById(`${p}-no-box-thumb`);
+      const boxSel = document.getElementById(`${p}-box-selector`);
+      if (sw && swThumb) {
+        sw.setAttribute('aria-checked', st.noBox ? 'true' : 'false');
+        sw.className = `w-11 h-6 rounded-full p-0.5 flex items-center transition-colors shrink-0 ${st.noBox ? 'bg-[#FFB77C] border border-[#FFB77C]' : 'bg-[#1C1815] border border-[#23201E]'}`;
+        swThumb.className = `w-5 h-5 rounded-full transition-all transform ${st.noBox ? 'bg-[#2F1500] translate-x-5' : 'bg-[#A89F95] translate-x-0'}`;
+      }
+      if (boxSel) boxSel.classList.toggle('hidden', st.noBox);
+
+      const zoneBoxes = AVAILABLE_BOXES.filter(b => b.zone === st.zone);
+      const boxList = document.getElementById(`${p}-box-list`);
+      if (boxList) {
+        if (zoneBoxes.length === 0) {
+          boxList.innerHTML = `<div class="p-2.5 rounded-xl bg-[#090808] border border-[#23201E] text-[11px] text-[#A89F95]">No hay cajas registradas en ${st.zone}. Activa "Sin caja" o elige otra zona.</div>`;
+        } else {
+          boxList.innerHTML = zoneBoxes.map(b => {
+            const active = !st.noBox && st.boxCode === b.boxCode;
+            return `
+              <button type="button" onclick="selectFormBox('${p}', '${b.boxCode}')" class="w-full p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors ${active ? 'bg-[#1A1410] border-[#FFB77C]/60' : 'bg-[#090808] border-[#23201E] hover:border-[#FFB77C]/30'}">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${b.badgeBg}">
+                    <span class="material-symbols-outlined text-[16px] ${b.iconColor}" style="font-variation-settings: 'FILL' 1;">${b.icon}</span>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-[12px] font-bold text-[#ECE0DA] truncate">${b.boxName}</span>
+                      <span class="text-[10px] font-bold text-[#FFB77C] tabular-nums shrink-0">${b.boxCode}</span>
+                    </div>
+                    <p class="text-[10px] text-[#A89F95] truncate">${b.boxTotalItems}</p>
+                  </div>
+                </div>
+                <span class="material-symbols-outlined text-[18px] shrink-0 ${active ? 'text-[#FFB77C]' : 'text-[#A89F95]/40'}">${active ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
+              </button>
+            `;
+          }).join('');
+        }
+      }
+
+      const selectedBox = AVAILABLE_BOXES.find(b => b.boxCode === st.boxCode);
+      const subBlock = document.getElementById(`${p}-subbox-block`);
+      const subChips = document.getElementById(`${p}-subbox-chips`);
+      if (subBlock && subChips) {
+        if (!st.noBox && selectedBox && selectedBox.subBoxes && selectedBox.subBoxes.length > 0) {
+          subBlock.classList.remove('hidden');
+          const opts = [{ label: 'Caja raíz', val: '' }, ...selectedBox.subBoxes.map(s => ({ label: s, val: s }))];
+          subChips.innerHTML = opts.map(o => {
+            const active = (o.val === '' && !st.subBox) || st.subBox === o.val;
+            return `<button type="button" onclick="selectFormSubBox('${p}', '${o.val}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 transition-colors ${active ? 'bg-[#FFB77C] text-[#2F1500]' : 'bg-[#121110] border border-[#23201E] text-[#ECE0DA]'}">${o.label}</button>`;
+          }).join('');
+        } else {
+          subBlock.classList.add('hidden');
+        }
+      }
+
+      const pathText = st.noBox || !selectedBox
+        ? `${st.zone} › Sin caja`
+        : `${st.zone} › ${selectedBox.boxName} (${selectedBox.boxCode})${st.subBox ? ' › ' + st.subBox : ''}`;
+      const pathPreview = document.getElementById(`${p}-path-preview`);
+      const modalSub = document.getElementById(`${p}-modal-subtitle`);
+      if (pathPreview) pathPreview.textContent = pathText;
+      if (modalSub) modalSub.textContent = `Guardar en: ${pathText}`;
+
+      const catChips = document.getElementById(`${p}-cat-chips`);
+      if (catChips) {
+        catChips.innerHTML = FORM_CATS.map(c => {
+          const active = c.id === st.category;
+          return `<button type="button" onclick="selectFormCat('${p}', '${c.id}')" class="px-2.5 py-1 rounded-lg text-[10px] font-bold tracking-wider shrink-0 transition-all ${active ? c.catBg : 'bg-[#090808] border border-[#23201E] text-[#A89F95] hover:text-white'}">${c.id}</button>`;
+        }).join('');
+      }
+
+      const activeTagsEl = document.getElementById(`${p}-active-tags`);
+      if (activeTagsEl) {
+        activeTagsEl.innerHTML = st.tags.length === 0
+          ? `<span class="text-[11px] text-[#A89F95]">Sin etiquetas añadidas</span>`
+          : st.tags.map(t => `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#24180E] border border-[#FFB77C]/35 text-[#FFDCC1] text-[11px] font-semibold"><span>${t}</span><button type="button" onclick="removeFormTag('${p}', '${t}')" class="text-[#FFB77C] hover:text-white flex items-center" aria-label="Quitar ${t}"><span class="material-symbols-outlined text-[13px]">close</span></button></span>`).join('');
+      }
+
+      const sugTagsEl = document.getElementById(`${p}-suggested-tags`);
+      if (sugTagsEl) {
+        sugTagsEl.innerHTML = FORM_TAG_SUGGESTIONS.map(t => {
+          const already = st.tags.includes(t);
+          return `<button type="button" onclick="${already ? '' : `addFormTag('${p}', '${t}')`}" class="px-2 py-0.5 rounded-full text-[10px] font-medium border transition-colors ${already ? 'bg-[#090808] border-[#23201E] text-[#A89F95] opacity-80 cursor-default' : 'bg-[#090808] border-[#23201E] text-[#ECE0DA] hover:border-[#FFB77C]/40'}">+ ${t}</button>`;
+        }).join('');
+      }
+    }
+
+    function selectFormZone(p, zName) {
+      const st = formStates[p];
+      st.zone = zName;
+      const firstBox = AVAILABLE_BOXES.find(b => b.zone === zName);
+      if (firstBox) {
+        st.noBox = false;
+        st.boxCode = firstBox.boxCode;
+        st.subBox = null;
+      } else {
+        st.noBox = true;
+        st.boxCode = null;
+        st.subBox = null;
+      }
+      renderObjectForm(p);
+    }
+
+    function toggleFormNoBox(p) {
+      const st = formStates[p];
+      st.noBox = !st.noBox;
+      if (!st.noBox && !st.boxCode) {
+        const firstBox = AVAILABLE_BOXES.find(b => b.zone === st.zone) || AVAILABLE_BOXES[0];
+        if (firstBox) {
+          st.zone = firstBox.zone;
+          st.boxCode = firstBox.boxCode;
+        }
+      }
+      renderObjectForm(p);
+    }
+
+    function selectFormBox(p, bCode) {
+      const st = formStates[p];
+      st.noBox = false;
+      st.boxCode = bCode;
+      st.subBox = null;
+      renderObjectForm(p);
+    }
+
+    function selectFormSubBox(p, subName) {
+      formStates[p].subBox = subName || null;
+      renderObjectForm(p);
+    }
+
+    function adjustFormQty(p, delta) {
+      formStates[p].qty = Math.max(0, formStates[p].qty + delta);
+      const qtyEl = document.getElementById(`${p}-qty-value`);
+      if (qtyEl) qtyEl.textContent = formStates[p].qty;
+    }
+
+    function selectFormCat(p, catId) {
+      formStates[p].category = catId;
+      renderObjectForm(p);
+    }
+
+    function toggleFormPhoto(p, hasPhoto) {
+      const st = formStates[p];
+      st.hasPhoto = hasPhoto;
+      if (hasPhoto && !st.photo) {
+        st.photo = 'https://lh3.googleusercontent.com/aida/ALJJyrBFGNnNd29cepWYwWMw-3Sq5L-5ydXzJ4mlgy3SQkGwtQ8PWRfOoRvtijBbBVe9l00pq5A1sLl4Mw_V61ELuGMuLUONzuMBCptFHjZrEp8DJYc_vcJk0cEX0X5EfEk9NuhWYfJJ3b910G1YDktRvRKlP0H0rbpuWPhs8OsI1MK7E_aPum-ts-Wsyq4ATIJ2i8JC7NIF7tD3gMMES4cKh9w4cB92jTDOrVIxun0GbfzTRv96jUM';
+      }
+      renderObjectForm(p);
+    }
+
+    function addFormTag(p, tag) {
+      const clean = tag.trim();
+      if (!clean || formStates[p].tags.includes(clean)) return;
+      formStates[p].tags.push(clean);
+      renderObjectForm(p);
+    }
+
+    function addFormTagFromInput(p) {
+      const input = document.getElementById(`${p}-tag-input`);
+      if (!input) return;
+      input.value.split(',').forEach(part => addFormTag(p, part));
+      input.value = '';
+    }
+
+    function removeFormTag(p, tag) {
+      formStates[p].tags = formStates[p].tags.filter(t => t !== tag);
+      renderObjectForm(p);
+    }
+
+    function openEditDetailsSheet() {
+      const item = ITEMS.find(i => i.id === activeSheetItemId);
+      if (!item) return;
+
+      formStates.edit = {
+        qty: item.qty,
+        category: item.category,
+        zone: item.zone || 'Estudio Norte',
+        noBox: !item.boxCode,
+        boxCode: item.boxCode || null,
+        subBox: item.subBox || null,
+        tags: [...(item.tags || [])],
+        hasPhoto: !!item.hasPhoto,
+        photo: item.photo || null,
+        fallbackIcon: item.fallbackIcon || 'inventory_2',
+        fallbackTone: item.fallbackTone || 'bg-[#241B14] text-[#FFB77C] border-[#2C2622]'
+      };
+
+      document.getElementById('edit-item-name').value = item.name;
+      document.getElementById('edit-item-subtitle').value = item.subtitle || '';
+      document.getElementById('edit-tag-input').value = '';
+      renderObjectForm('edit');
+
+      const backdrop = document.getElementById('edit-details-sheet-backdrop');
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+    }
+
+    function saveEditDetails() {
+      const item = ITEMS.find(i => i.id === activeSheetItemId);
+      if (!item) return;
+
+      const st = formStates.edit;
+      const nameVal = document.getElementById('edit-item-name').value.trim();
+      const subtitleVal = document.getElementById('edit-item-subtitle').value.trim();
+      const catMeta = FORM_CATS.find(c => c.id === st.category);
+      const zoneMeta = FORM_ZONES.find(z => z.name === st.zone) || FORM_ZONES[0];
+      const boxMeta = st.noBox ? null : AVAILABLE_BOXES.find(b => b.boxCode === st.boxCode);
+
+      if (nameVal) item.name = nameVal;
+      item.subtitle = subtitleVal || null;
+      item.qty = st.qty;
+      item.unitLabel = item.qty === 1 ? '1 ud' : `${item.qty} uds`;
+      if (catMeta) {
+        item.category = catMeta.id;
+        item.catBg = catMeta.catBg;
+      }
+      item.hasPhoto = st.hasPhoto;
+      item.photo = st.hasPhoto ? st.photo : null;
+      item.zone = zoneMeta.name;
+      item.zoneIcon = zoneMeta.icon;
+      item.zoneColor = zoneMeta.color;
+      item.boxCode = boxMeta ? boxMeta.boxCode : '';
+      item.boxName = boxMeta ? boxMeta.boxName : 'Sin caja';
+      item.boxTotalItems = boxMeta ? boxMeta.boxTotalItems : 'Directo en zona';
+      item.subBox = boxMeta ? st.subBox : null;
+      item.tags = [...st.tags];
+
+      closeEditDetailsSheet();
+      openLocationSheet(item.id);
+      renderCatalog();
+      navigateAction('Cambios guardados');
+    }
+
+    function closeEditDetailsSheet(e) {
+      if (e && e.target !== e.currentTarget) return;
+      const backdrop = document.getElementById('edit-details-sheet-backdrop');
+      backdrop.classList.add('hidden');
+      backdrop.classList.remove('flex');
+    }
+
+    function openNewObjectSheet() {
+      formStates.new = {
+        qty: 1,
+        category: 'CREATIVO',
+        zone: 'Estudio Norte',
+        noBox: false,
+        boxCode: '#BX-042',
+        subBox: null,
+        tags: ['Audio'],
+        hasPhoto: false,
+        photo: null,
+        fallbackIcon: 'inventory_2',
+        fallbackTone: 'bg-[#241B14] text-[#FFB77C] border-[#2C2622]'
+      };
+      document.getElementById('new-item-name').value = '';
+      document.getElementById('new-item-subtitle').value = '';
+      document.getElementById('new-tag-input').value = '';
+      renderObjectForm('new');
+
+      const backdrop = document.getElementById('new-object-sheet-backdrop');
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+    }
+
+    function saveNewObject() {
+      const nameInput = document.getElementById('new-item-name');
+      const nameVal = nameInput.value.trim();
+      if (!nameVal) {
+        nameInput.focus();
+        navigateAction('Escribe el nombre del objeto');
+        return;
+      }
+
+      const st = formStates.new;
+      const subtitleVal = document.getElementById('new-item-subtitle').value.trim();
+      const catMeta = FORM_CATS.find(c => c.id === st.category) || FORM_CATS[0];
+      const zoneMeta = FORM_ZONES.find(z => z.name === st.zone) || FORM_ZONES[0];
+      const boxMeta = st.noBox ? null : AVAILABLE_BOXES.find(b => b.boxCode === st.boxCode);
+
+      ITEMS.unshift({
+        id: `obj-${Date.now()}`,
+        name: nameVal,
+        subtitle: subtitleVal || null,
+        qty: st.qty,
+        unitLabel: st.qty === 1 ? '1 ud' : `${st.qty} uds`,
+        category: catMeta.id,
+        catBg: catMeta.catBg,
+        status: 'Disponible',
+        loanedTo: null,
+        hasPhoto: st.hasPhoto,
+        photo: st.hasPhoto ? st.photo : null,
+        fallbackIcon: st.fallbackIcon,
+        fallbackTone: st.fallbackTone,
+        zone: zoneMeta.name,
+        zoneIcon: zoneMeta.icon,
+        zoneColor: zoneMeta.color,
+        boxCode: boxMeta ? boxMeta.boxCode : '',
+        boxName: boxMeta ? boxMeta.boxName : 'Sin caja',
+        boxTotalItems: boxMeta ? boxMeta.boxTotalItems : 'Directo en zona',
+        subBox: boxMeta ? st.subBox : null,
+        tags: [...st.tags],
+        recentOrder: 0
+      });
+
+      closeNewObjectSheet();
+      renderCatalog();
+      navigateAction('Objeto guardado');
+    }
+
+    function closeNewObjectSheet(e) {
+      if (e && e.target !== e.currentTarget) return;
+      const backdrop = document.getElementById('new-object-sheet-backdrop');
+      backdrop.classList.add('hidden');
+      backdrop.classList.remove('flex');
+    }
+
+    const TAX_COLOR_OPTIONS = [
+      { id: 'purple', label: 'Morado', dot: 'bg-tag-purple', catBg: 'bg-tag-purple/20 text-[#D8B4FE] border border-tag-purple/40' },
+      { id: 'blue', label: 'Azul', dot: 'bg-tag-blue', catBg: 'bg-tag-blue/20 text-[#93C5FD] border border-tag-blue/40' },
+      { id: 'amber', label: 'Ámbar', dot: 'bg-tag-amber', catBg: 'bg-tag-amber/20 text-tag-amber border border-tag-amber/40' },
+      { id: 'teal', label: 'Turquesa', dot: 'bg-tag-teal', catBg: 'bg-tag-teal/20 text-tag-teal border border-tag-teal/40' },
+      { id: 'green', label: 'Verde', dot: 'bg-[#4ADE80]', catBg: 'bg-[#162618] text-[#4ADE80] border border-[#2E4822]' },
+      { id: 'rose', label: 'Coral', dot: 'bg-[#FDA4AF]', catBg: 'bg-[#2A1519] text-[#FDA4AF] border border-[#5A262E]' }
+    ];
+    let taxActiveTab = 'categories';
+    let taxNewColorId = 'amber';
+
+    function openTaxonomyManager(tab) {
+      taxActiveTab = tab === 'tags' ? 'tags' : 'categories';
+      switchTaxonomyTab(taxActiveTab);
+      renderTaxonomyManager();
+      const backdrop = document.getElementById('taxonomy-manager-backdrop');
+      if (backdrop) {
+        backdrop.classList.remove('hidden');
+        backdrop.classList.add('flex');
+      }
+    }
+
+    function closeTaxonomyManager(e) {
+      if (e && e.target !== e.currentTarget) return;
+      const backdrop = document.getElementById('taxonomy-manager-backdrop');
+      if (backdrop) {
+        backdrop.classList.add('hidden');
+        backdrop.classList.remove('flex');
+      }
+    }
+
+    function switchTaxonomyTab(tab) {
+      taxActiveTab = tab === 'tags' ? 'tags' : 'categories';
+      const panelCats = document.getElementById('tax-panel-categories');
+      const panelTags = document.getElementById('tax-panel-tags');
+      const tabCats = document.getElementById('tax-tab-categories');
+      const tabTags = document.getElementById('tax-tab-tags');
+      if (!panelCats || !panelTags || !tabCats || !tabTags) return;
+
+      const isCats = taxActiveTab === 'categories';
+      panelCats.classList.toggle('hidden', !isCats);
+      panelTags.classList.toggle('hidden', isCats);
+      tabCats.className = `py-2 px-3 rounded-xl text-[12px] flex items-center justify-center gap-1.5 transition-colors ${isCats ? 'bg-[#FFB77C] text-[#2F1500] font-bold' : 'text-[#ECE0DA] font-semibold hover:text-[#FFB77C]'}`;
+      tabTags.className = `py-2 px-3 rounded-xl text-[12px] flex items-center justify-center gap-1.5 transition-colors ${!isCats ? 'bg-[#FFB77C] text-[#2F1500] font-bold' : 'text-[#ECE0DA] font-semibold hover:text-[#FFB77C]'}`;
+    }
+
+    function selectTaxonomyColor(colorId) {
+      taxNewColorId = colorId;
+      renderTaxonomyManager();
+    }
+
+    function syncFormsAfterTaxonomyChange() {
+      if (typeof renderObjectForm === 'function') {
+        if (document.getElementById('edit-cat-chips')) renderObjectForm('edit');
+        if (document.getElementById('new-cat-chips')) renderObjectForm('new');
+      }
+    }
+
+    function renderTaxonomyManager() {
+      const summary = document.getElementById('tax-summary');
+      if (summary) {
+        summary.textContent = `${FORM_CATS.length} categorías · ${FORM_TAG_SUGGESTIONS.length} etiquetas`;
+      }
+
+      const colorsRow = document.getElementById('tax-new-cat-colors');
+      if (colorsRow) {
+        colorsRow.innerHTML = `<span class="text-[11px] text-[#A89F95] mr-1">Color:</span>` + TAX_COLOR_OPTIONS.map(c => {
+          const active = taxNewColorId === c.id;
+          return `<button type="button" onclick="selectTaxonomyColor('${c.id}')" title="${c.label}" class="w-6 h-6 rounded-full ${c.dot} flex items-center justify-center transition-transform ${active ? 'ring-2 ring-[#ECE0DA] ring-offset-2 ring-offset-[#121110] scale-110' : 'opacity-70 hover:opacity-100'}"></button>`;
+        }).join('');
+      }
+
+      const catsList = document.getElementById('tax-categories-list');
+      if (catsList) {
+        catsList.innerHTML = FORM_CATS.map(c => {
+          const count = ITEMS.filter(i => i.category === c.id).length;
+          const canDelete = FORM_CATS.length > 1;
+          return `
+            <div class="p-3 rounded-2xl bg-[#121110] border border-[#23201E] flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold tracking-wider ${c.catBg}">${c.id}</span>
+                <span class="text-[11px] text-[#A89F95] tabular-nums">${count} ${count === 1 ? 'objeto' : 'objetos'}</span>
+              </div>
+              ${canDelete ? `<button type="button" onclick="deleteTaxonomyCategory('${c.id}')" aria-label="Eliminar ${c.id}" class="w-8 h-8 rounded-lg bg-[#090808] border border-[#23201E] text-[#A89F95] hover:text-[#FFB4AB] hover:border-[#690005] flex items-center justify-center transition-colors"><span class="material-symbols-outlined text-[16px]">delete</span></button>` : `<span class="text-[10px] text-[#A89F95]/60 px-2">Base</span>`}
+            </div>
+          `;
+        }).join('');
+      }
+
+      const tagsList = document.getElementById('tax-tags-list');
+      if (tagsList) {
+        if (FORM_TAG_SUGGESTIONS.length === 0) {
+          tagsList.innerHTML = `<div class="p-3 rounded-2xl bg-[#121110] border border-[#23201E] text-[12px] text-[#A89F95] text-center">No hay etiquetas guardadas. Crea la primera arriba.</div>`;
+        } else {
+          tagsList.innerHTML = FORM_TAG_SUGGESTIONS.map(t => {
+            const safeTag = t.replace(/'/g, "\\'");
+            return `
+              <div class="p-3 rounded-2xl bg-[#121110] border border-[#23201E] flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="material-symbols-outlined text-[15px] text-[#FFB77C]">label</span>
+                  <span class="text-[13px] font-semibold text-[#ECE0DA] truncate">${t}</span>
+                </div>
+                <button type="button" onclick="deleteTaxonomyTag('${safeTag}')" aria-label="Eliminar ${t}" class="w-8 h-8 rounded-lg bg-[#090808] border border-[#23201E] text-[#A89F95] hover:text-[#FFB4AB] hover:border-[#690005] flex items-center justify-center transition-colors"><span class="material-symbols-outlined text-[16px]">delete</span></button>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    }
+
+    function createTaxonomyCategory() {
+      const input = document.getElementById('tax-new-cat-name');
+      if (!input) return;
+      const name = input.value.trim().toUpperCase();
+      if (!name) return;
+      if (FORM_CATS.some(c => c.id === name)) {
+        navigateAction(`La categoría ${name} ya existe`);
+        return;
+      }
+      const colorMeta = TAX_COLOR_OPTIONS.find(c => c.id === taxNewColorId) || TAX_COLOR_OPTIONS[2];
+      FORM_CATS.unshift({ id: name, catBg: colorMeta.catBg });
+      input.value = '';
+      renderTaxonomyManager();
+      syncFormsAfterTaxonomyChange();
+      navigateAction(`Categoría ${name} creada`);
+    }
+
+    function deleteTaxonomyCategory(catId) {
+      if (FORM_CATS.length <= 1) return;
+      const idx = FORM_CATS.findIndex(c => c.id === catId);
+      if (idx === -1) return;
+      FORM_CATS.splice(idx, 1);
+      if (formStates.edit && formStates.edit.category === catId) formStates.edit.category = FORM_CATS[0].id;
+      if (formStates.new && formStates.new.category === catId) formStates.new.category = FORM_CATS[0].id;
+      renderTaxonomyManager();
+      syncFormsAfterTaxonomyChange();
+      navigateAction(`Categoría ${catId} eliminada`);
+    }
+
+    function createTaxonomyTag() {
+      const input = document.getElementById('tax-new-tag-name');
+      if (!input) return;
+      const raw = input.value.split(',').map(s => s.trim()).filter(Boolean);
+      if (raw.length === 0) return;
+      let added = 0;
+      raw.forEach(tag => {
+        if (!FORM_TAG_SUGGESTIONS.some(t => t.toLowerCase() === tag.toLowerCase())) {
+          FORM_TAG_SUGGESTIONS.unshift(tag);
+          added++;
+        }
+      });
+      input.value = '';
+      renderTaxonomyManager();
+      syncFormsAfterTaxonomyChange();
+      navigateAction(added > 0 ? 'Etiqueta añadida' : 'Etiqueta ya existente');
+    }
+
+    function deleteTaxonomyTag(tag) {
+      const idx = FORM_TAG_SUGGESTIONS.indexOf(tag);
+      if (idx === -1) return;
+      FORM_TAG_SUGGESTIONS.splice(idx, 1);
+      renderTaxonomyManager();
+      syncFormsAfterTaxonomyChange();
+      navigateAction(`Etiqueta "${tag}" eliminada`);
+    }
+
+    function toggleCatalogLayout() {
+      currentLayout = currentLayout === 'list' ? 'grid' : 'list';
+      document.getElementById('icon-toggle-view').textContent = currentLayout === 'list' ? 'view_day' : 'grid_view';
+      renderCatalog();
+    }
+
+    function toggleSearchBar() {
+      const drawer = document.getElementById('search-drawer');
+      const main = document.getElementById('main-content');
+      const isHidden = drawer.classList.contains('hidden');
+      if (isHidden) {
+        drawer.classList.remove('hidden');
+        main.classList.remove('pt-20');
+        main.classList.add('pt-32');
+        setTimeout(() => document.getElementById('search-input')?.focus(), 50);
+      } else {
+        drawer.classList.add('hidden');
+        main.classList.remove('pt-32');
+        main.classList.add('pt-20');
+      }
+    }
+
+    function clearSearch() {
+      const input = document.getElementById('search-input');
+      if (input) input.value = '';
+      applyFilters();
+    }
+
+    function toggleAdvancedFilters() {
+      const panel = document.getElementById('advanced-filters-panel');
+      panel.classList.toggle('hidden');
+      panel.classList.toggle('flex');
+    }
+
+    function setQuickChip(chipId) {
+      currentChip = chipId;
+      document.querySelectorAll('.filter-chip').forEach(btn => {
+        if (btn.getAttribute('data-chip') === chipId) {
+          btn.className = 'filter-chip px-3 py-1.5 rounded-full text-[12px] font-semibold bg-[#FFB77C] text-[#2F1500] shrink-0 transition-colors';
+        } else {
+          btn.className = 'filter-chip px-3 py-1.5 rounded-full text-[12px] font-medium bg-[#141414] border border-[#262626] text-[#ECE0DA] hover:border-[#FFB77C]/40 shrink-0 transition-colors';
+        }
+      });
+      renderCatalog();
+    }
+
+    function cycleSort() {
+      sortIndex = (sortIndex + 1) % sortModes.length;
+      document.getElementById('sort-label').textContent = sortModes[sortIndex].label;
+      renderCatalog();
+    }
+
+    function applyFilters() {
+      renderCatalog();
+    }
+
+    function resetAllFilters() {
+      document.getElementById('filter-zone').value = 'all';
+      document.getElementById('filter-box').value = 'all';
+      clearSearch();
+      setQuickChip('all');
+    }
+
+    function navigateAction(label) {
+      const toast = document.getElementById('action-toast');
+      toast.textContent = `Abriendo: ${label}`;
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 1800);
+    }
+
+    renderCatalog();
+    openLocationSheet('obj-1');
+    openMoveBoxSheet();
+  </script>
+
+
+</body></html>
